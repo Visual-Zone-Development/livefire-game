@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Livefire HUD mockup</title>
+<!--
+  Visor HUD mockup for Livefire (see ../../HUD.md). 1280×800 reference stage, drawn over the
+  generated first-person concept frame. Pick a state with ?state=combat | shieldbreak | lastalive |
+  roundstart | spectating | roundwon. Rendered to PNGs next to this file by render.mjs.
+  Every piece of text is ≥ 24 px at 1280×800.
+-->
+<style>
+@font-face { font-family: Rajdhani; font-weight: 500; src: url(fonts/rajdhani-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Rajdhani; font-weight: 600; src: url(fonts/rajdhani-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Rajdhani; font-weight: 700; src: url(fonts/rajdhani-latin-700-normal.woff2) format('woff2'); }
+:root {
+  --visor: #7fe9ff; --visor-dim: rgba(127, 233, 255, .45); --shield: #d6ecff; --health: #ffb347; --danger: #ff4d5e;
+  --red: #ff5a3c; --blue: #2f6bff; --blue-text: #5f8dff; --gold: #ffc845; --core: #f6f3ea; --core-glow: #b48cff;
+  --ink: #eef3f8; --halo: rgba(5, 10, 18, .85);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0d141d; }
+body { width: 1280px; height: 800px; overflow: hidden; font-family: Rajdhani, 'Arial Narrow', sans-serif; color: var(--visor); }
+#stage { position: relative; width: 1280px; height: 800px; overflow: hidden; }
+#world { position: absolute; inset: 0; background: url(../fp-view.png) center / cover; }
+.blur #world { filter: blur(6px) brightness(.55) saturate(.8); }
+.dim #world { filter: brightness(.7); }
+/* Visor glass: curved edge vignette, rim, faint reflection */
+#glass { position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 78% 72% at 50% 50%, transparent 62%, rgba(6, 14, 24, .55) 86%, rgba(4, 8, 14, .92) 100%),
+    linear-gradient(115deg, transparent 18%, rgba(190, 240, 255, .05) 24%, transparent 30%, transparent 70%, rgba(190, 240, 255, .04) 76%, transparent 82%); }
+#hud { position: absolute; inset: 0; text-shadow: 0 0 1px var(--halo), 0 0 3px var(--halo), 0 0 8px rgba(127, 233, 255, .35); }
+#hud svg { position: absolute; inset: 0; overflow: visible; }
+.glow { filter: drop-shadow(0 0 4px rgba(127, 233, 255, .55)); }
+.split #hud { filter: drop-shadow(3px 0 0 rgba(255, 60, 60, .55)) drop-shadow(-3px 0 0 rgba(60, 140, 255, .55)); }
+.t { position: absolute; font-weight: 600; font-size: 24px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; line-height: 1; }
+.big { font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; }
+.btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 2px solid currentColor; border-radius: 50%; font-weight: 700; font-size: 22px; margin: 0 6px; vertical-align: -5px; text-shadow: none; }
+.splash { position: absolute; left: 0; right: 0; text-align: center; text-transform: uppercase; font-weight: 700; letter-spacing: .12em; }
+.ribbon { display: inline-block; padding: 8px 28px; border-top: 2px solid; border-bottom: 2px solid; }
+.feed { position: absolute; right: 64px; top: 140px; text-align: right; }
+.feed div { margin-bottom: 8px; }
+.card { position: absolute; left: 64px; width: 230px; }
+.card .name { font-size: 24px; font-weight: 600; text-transform: uppercase; }
+.bar { height: 6px; margin-top: 6px; background: rgba(127, 233, 255, .2); clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
+.bar i { display: block; height: 100%; background: var(--shield); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world"></div>
+  <div id="glass"></div>
+  <div id="hud"></div>
+</div>
+<script>
+const state = new URLSearchParams(location.search).get('state') || 'combat'
+const W = 1280, H = 800, CX = 640, CY = 400
+const hud = document.getElementById('hud')
+const stage = document.getElementById('stage')
+let svg = ''
+let html = ''
+const T = (x, y, text, style = '', cls = '') => (html += `<div class="t ${cls}" style="left:${x}px;top:${y}px;${style}">${text}</div>`)
+const TR = (x, y, text, style = '', cls = '') => (html += `<div class="t ${cls}" style="right:${W - x}px;top:${y}px;${style}">${text}</div>`)
+const TC = (y, text, style = '', cls = '') => (html += `<div class="t ${cls}" style="left:0;right:0;text-align:center;top:${y}px;${style}">${text}</div>`)
+const arcPt = (r, deg, cx = CX, cy = CY) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)]
+function arcPath(r, a0, a1, cx = CX, cy = CY) {
+  const [x0, y0] = arcPt(r, a0, cx, cy), [x1, y1] = arcPt(r, a1, cx, cy)
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`
+}
+function band(r0, r1, a0, a1, cx = CX, cy = CY) {
+  const [ax, ay] = arcPt(r1, a0, cx, cy), [bx, by] = arcPt(r1, a1, cx, cy), [cx2, cy2] = arcPt(r0, a1, cx, cy), [dx, dy] = arcPt(r0, a0, cx, cy)
+  return `M${ax} ${ay} A${r1} ${r1} 0 0 1 ${bx} ${by} L${cx2} ${cy2} A${r0} ${r0} 0 0 0 ${dx} ${dy} Z`
+}
+const diamond = (x, y, s, fill, stroke = fill, sw = 2) => (svg += `<path d="M${x} ${y - s} L${x + s} ${y} L${x} ${y + s} L${x - s} ${y} Z" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`)
+
+// ---- building blocks -------------------------------------------------------------------------
+function compass(heading = 0) {
+  const y = 44, w = 520, x0 = CX - w / 2
+  svg += `<path d="M${x0} ${y} L${x0 + w} ${y}" stroke="var(--visor-dim)" stroke-width="1.5"/>`
+  for (let d = -60; d <= 60; d += 5) {
+    const x = CX + (d / 60) * (w / 2), major = (d + heading) % 15 === 0
+    svg += `<path d="M${x} ${y} L${x} ${y - (major ? 10 : 5)}" stroke="var(--visor)" stroke-opacity="${1 - Math.abs(d) / 75}" stroke-width="1.5"/>`
+  }
+  svg += `<path d="M${CX - 6} ${y + 10} L${CX} ${y + 3} L${CX + 6} ${y + 10}" fill="none" stroke="var(--visor)" stroke-width="2"/>`
+  // markers on the strip: teammates (gold ticks), Core diamond, death ping
+  for (const d of [-38, 22]) svg += `<rect x="${CX + (d / 60) * 260 - 2}" y="${y - 16}" width="4" height="12" fill="var(--gold)"/>`
+  diamond(CX + (4 / 60) * 260, y - 12, 6, 'var(--core)', 'var(--core-glow)')
+}
+function topBand({ red = 3, blue = 2, time = '1:24', redAlive = 4, blueAlive = 3, timeColor = 'var(--ink)', mine = 'red' } = {}) {
+  const y = 72
+  // timer
+  TC(y, time, `font-size:40px;color:${timeColor}`, 'big num')
+  // team names and scores
+  TR(CX - 70, y + 6, `<span style="color:var(--red)">RED</span> <span style="color:var(--ink);font-size:32px">${red}</span>`, 'font-size:28px', 'big')
+  T(CX + 70, y + 6, `<span style="color:var(--ink);font-size:32px">${blue}</span> <span style="color:var(--blue-text)">BLUE</span>`, 'font-size:28px', 'big')
+  // round pips: 5 per team, filled for rounds won
+  for (let i = 0; i < 5; i++) {
+    diamond(CX - 196 - i * 22, y + 20, 7, i < red ? 'var(--red)' : 'none', 'var(--red)')
+    diamond(CX + 196 + i * 22, y + 20, 7, i < blue ? 'var(--blue)' : 'none', 'var(--blue)')
+  }
+  // alive ticks
+  for (let i = 0; i < 4; i++) {
+    const alive = i < redAlive, x = CX - 92 - i * 16
+    svg += `<rect x="${x}" y="${y + 50}" width="8" height="18" fill="${alive ? 'var(--red)' : 'none'}" stroke="var(--red)" stroke-width="1.5"/>`
+    if (!alive) svg += `<path d="M${x - 3} ${y + 70} L${x + 11} ${y + 48}" stroke="var(--red)" stroke-width="2"/>`
+    const alive2 = i < blueAlive, x2 = CX + 84 + i * 16
+    svg += `<rect x="${x2}" y="${y + 50}" width="8" height="18" fill="${alive2 ? 'var(--blue)' : 'none'}" stroke="var(--blue-text)" stroke-width="1.5"/>`
+    if (!alive2) svg += `<path d="M${x2 - 3} ${y + 70} L${x2 + 11} ${y + 48}" stroke="var(--blue-text)" stroke-width="2"/>`
+  }
+  // bracket under the band
+  svg += `<path d="M${CX - 300} ${y + 82} L${CX - 280} ${y + 92} L${CX + 280} ${y + 92} L${CX + 300} ${y + 82}" fill="none" stroke="var(--visor-dim)" stroke-width="1.5"/>`
+}
+function teamCards(list) {
+  list.forEach((m, i) => {
+    const y = 150 + i * 62
+    html += `<div class="card" style="top:${y}px;${m.down ? 'opacity:.45' : ''}"><div class="name" style="color:${m.down ? 'var(--ink)' : 'var(--red)'}">${m.down ? '✕ ' : '▸ '}${m.name}</div>
+      <div class="bar"><i style="width:${m.down ? 0 : m.shield}%;${m.shield < 30 ? 'background:var(--health)' : ''}"></i></div></div>`
+    if (!m.down) for (let p = 0; p < 3; p++) svg += `<rect x="${64 + 236 + p * 12}" y="${y + 26}" width="8" height="8" fill="${p < m.hp ? 'var(--health)' : 'none'}" stroke="var(--health)" stroke-width="1.5"/>`
+  })
+}
+function killFeed(lines) {
+  html += `<div class="feed">${lines.map((l) => `<div class="t" style="position:static;${l.me ? 'background:rgba(127,233,255,.12);padding:4px 8px' : ''}">${l.html}</div>`).join('')}</div>`
+}
+function crosshair({ enemy = false, dot = false } = {}) {
+  const c = enemy ? 'var(--danger)' : 'var(--visor)', g = 7, L = 12
+  svg += `<g class="glow" stroke="${c}" stroke-width="2.2">
+    <path d="M${CX - g - L} ${CY} L${CX - g} ${CY} M${CX + g} ${CY} L${CX + g + L} ${CY} M${CX} ${CY - g - L} L${CX} ${CY - g} M${CX} ${CY + g} L${CX} ${CY + g + L}"/></g>`
+  if (dot) svg += `<circle cx="${CX}" cy="${CY}" r="2" fill="${c}"/>`
+}
+function hitMarker(kind) {
+  const s = { shield: [11, 19, 'var(--shield)', 2], health: [10, 20, 'var(--health)', 4], kill: [8, 24, '#ffffff', 4] }[kind]
+  const [a, b, c, w] = s
+  svg += `<g stroke="${c}" stroke-width="${w}" stroke-linecap="square" class="glow">
+    <path d="M${CX - a} ${CY - a} L${CX - b} ${CY - b} M${CX + a} ${CY - a} L${CX + b} ${CY - b} M${CX - a} ${CY + a} L${CX - b} ${CY + b} M${CX + a} ${CY + a} L${CX + b} ${CY + b}"/></g>`
+  if (kind === 'kill') svg += `<circle cx="${CX}" cy="${CY}" r="30" fill="none" stroke="var(--danger)" stroke-width="2" opacity=".8"/>`
+}
+// Shield arc: 100° under the crosshair, 10 segments of 7 points.
+const AR = 150, A0 = 40, A1 = 140
+function shieldArc({ shield = 70, held = false, sweep = false, broken = false } = {}) {
+  const segs = 10, gap = 1.6, span = (A1 - A0) / segs, lit = Math.ceil(shield / 7)
+  for (let i = 0; i < segs; i++) {
+    // fill from the right (A0) to the left so it drains toward the centre-left like a gauge
+    const a1 = A1 - i * span, a0 = a1 - span + gap
+    const on = i < lit && !broken
+    svg += `<path d="${band(AR, AR + 12, a0, a1)}" fill="${on ? 'var(--shield)' : 'rgba(127,233,255,.12)'}" stroke="${on ? 'none' : 'var(--visor-dim)'}" stroke-width="1" opacity="${held && on ? .5 : 1}"/>`
+  }
+  svg += `<path d="${arcPath(AR + 20, A0 + 4, A1 - 4)}" fill="none" stroke="var(--visor-dim)" stroke-width="1.2"/>`
+  if (held) {
+    // pause glyph just past the left end of the arc, label under the health pips
+    const [x, y] = arcPt(AR + 6, A1 + 9)
+    svg += `<g fill="var(--visor)"><rect x="${x - 8}" y="${y - 10}" width="5" height="20"/><rect x="${x + 3}" y="${y - 10}" width="5" height="20"/></g>`
+    TC(CY + AR + 56, 'Recharge held · sprinting', 'color:var(--visor);opacity:.85')
+  }
+  if (sweep) {
+    const a = A1 - (lit - 0.5) * span
+    svg += `<path d="${band(AR - 4, AR + 16, a - 6, a + 2)}" fill="url(#sweep)" opacity=".9"/>`
+  }
+}
+function thrust(fill = 1) {
+  // two chevrons just past the right end of the shield arc; outlined and filling while on cooldown
+  const [x, y] = arcPt(AR + 6, A0 - 11)
+  for (let i = 0; i < 2; i++) {
+    const cx = x + i * 14 - 4, ready = fill >= 1
+    const d = `M${cx - 6} ${y - 11} L${cx + 4} ${y} L${cx - 6} ${y + 11}`
+    svg += `<path d="${d}" fill="none" stroke="${ready ? 'var(--visor)' : 'var(--visor-dim)'}" stroke-width="${ready ? 4 : 2}" stroke-linejoin="miter" ${ready ? 'class="glow"' : ''}/>`
+  }
+  if (fill < 1) svg += `<rect x="${x - 10}" y="${y + 16}" width="30" height="4" fill="rgba(127,233,255,.2)"/><rect x="${x - 10}" y="${y + 16}" width="${30 * fill}" height="4" fill="var(--visor)"/>`
+}
+function healthPips(n = 3, show = true) {
+  if (!show) return
+  for (let i = 0; i < 3; i++) {
+    const x = CX - 30 + i * 30, y = CY + AR + 34
+    svg += `<path d="M${x - 10} ${y} L${x} ${y - 10} L${x + 10} ${y} L${x} ${y + 10} Z" fill="${i < n ? 'var(--health)' : 'none'}" stroke="var(--health)" stroke-width="2"/>`
+  }
+}
+function ammo({ weapon = 'SMG', mag = 31, max = 48, reserve = 144, other = 'Sidearm', frags = 2, burst = false } = {}) {
+  const x1 = 1216, y = 700
+  TR(x1, y - 64, weapon, 'font-size:30px;color:var(--ink)', 'big')
+  TR(x1, y - 30, `<span class="num" style="font-size:40px;color:${mag / max < .25 ? 'var(--health)' : 'var(--ink)'}">${mag}</span><span class="num" style="opacity:.7"> / ${reserve}</span>`, 'font-size:28px', 'big')
+  // magazine ticks
+  const n = max, w = 4, gap = burst ? 2 : 2, step = w + gap
+  let x = x1 - 150 - n * step
+  for (let i = 0; i < n; i++) {
+    if (burst && i % 3 === 0) x += 3
+    svg += `<rect x="${x}" y="${y - 22}" width="${w}" height="16" fill="${i < mag ? 'var(--visor)' : 'rgba(127,233,255,.18)'}"/>`
+    x += step
+  }
+  TR(x1, y + 20, `${other}`, 'font-size:24px;opacity:.75')
+  for (let i = 0; i < 2; i++) svg += `<circle cx="${x1 - 160 - i * 26}" cy="${y + 32}" r="9" fill="${i < frags ? 'var(--visor)' : 'none'}" stroke="var(--visor)" stroke-width="2"/>`
+  svg += `<path d="M${x1 + 12} ${y - 76} L${x1 + 12} ${y + 50} L${x1 - 8} ${y + 62}" fill="none" stroke="var(--visor-dim)" stroke-width="1.5"/>`
+}
+function coreMarker(x, y, dist, mode = 'neutral') {
+  const c = { neutral: 'var(--core)', enemy: 'var(--blue-text)', team: 'var(--red)' }[mode]
+  svg += `<g class="glow"><path d="M${x} ${y - 16} L${x + 12} ${y} L${x} ${y + 16} L${x - 12} ${y} Z" fill="none" stroke="${c}" stroke-width="2.5"/>
+    <path d="M${x} ${y - 7} L${x + 5} ${y} L${x} ${y + 7} L${x - 5} ${y} Z" fill="${c}"/></g>`
+  T(x + 22, y - 12, `Core <span class="num">${dist} m</span>`, `color:${c}`)
+}
+function damageArc(angleDeg, color) {
+  svg += `<path d="${arcPath(300, angleDeg - 16, angleDeg + 16)}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" opacity=".85" class="glow"/>`
+}
+function prompt(text, y = 560) {
+  TC(y, text, 'color:var(--ink)')
+}
+function corners() {
+  // thin visor brackets that sell the projection
+  const p = 40, l = 70
+  svg += `<g fill="none" stroke="var(--visor-dim)" stroke-width="1.5">
+    <path d="M${p} ${p + l} L${p} ${p + 18} Q${p} ${p} ${p + 18} ${p} L${p + l} ${p}"/>
+    <path d="M${W - p} ${p + l} L${W - p} ${p + 18} Q${W - p} ${p} ${W - p - 18} ${p} L${W - p - l} ${p}"/>
+    <path d="M${p} ${H - p - l} L${p} ${H - p - 18} Q${p} ${H - p} ${p + 18} ${H - p} L${p + l} ${H - p}"/>
+    <path d="M${W - p} ${H - p - l} L${W - p} ${H - p - 18} Q${W - p} ${H - p} ${W - p - 18} ${H - p} L${W - p - l} ${H - p}"/></g>`
+}
+function cracks(opacity = .25) {
+  let d = ''
+  const rnd = mulberry(7)
+  for (const [sx, sy] of [[0, 0], [W, 0], [0, H], [W, H]]) {
+    for (let k = 0; k < 5; k++) {
+      let x = sx, y = sy
+      d += `M${x} ${y}`
+      for (let s = 0; s < 4; s++) {
+        x += (sx ? -1 : 1) * (30 + rnd() * 70); y += (sy ? -1 : 1) * (20 + rnd() * 60) * (k / 3 + .3)
+        d += ` L${x.toFixed(0)} ${y.toFixed(0)}`
+      }
+    }
+  }
+  svg += `<path d="${d}" fill="none" stroke="#e8f8ff" stroke-width="1.6" opacity="${opacity}"/>`
+}
+function shards() {
+  const rnd = mulberry(3)
+  for (let i = 0; i < 26; i++) {
+    const a = 30 + rnd() * 120, r = AR + 10 + rnd() * 120
+    const [x, y] = arcPt(r, a)
+    const s = 4 + rnd() * 10, rot = rnd() * 180
+    svg += `<path d="M${x} ${y - s} L${x + s * .6} ${y + s * .4} L${x - s * .5} ${y + s * .7} Z" fill="var(--shield)" opacity="${.5 + rnd() * .5}" transform="rotate(${rot} ${x} ${y})"/>`
+  }
+}
+function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+const team = [
+  { name: 'Kestrel', shield: 100, hp: 3 },
+  { name: 'Vega', shield: 40, hp: 2 },
+  { name: 'Rook', shield: 0, hp: 0, down: true }
+]
+const R = (s) => `<span style="color:var(--red)">${s}</span>`, B = (s) => `<span style="color:var(--blue-text)">${s}</span>`
+const CORE = [CX, 175] // where the crystal sits in fp-view.png at 1280×800 (cover crop)
+
+// ---- states ----------------------------------------------------------------------------------
+const STATES = {
+  combat() {
+    compass(); topBand(); teamCards(team); corners()
+    killFeed([{ html: `${R('You')} ⟶ ${B('Nova')}`, me: true }, { html: `${B('Ion')} ⟶ ${R('Rook')}` }])
+    coreMarker(...CORE, 24); crosshair({ enemy: true }); hitMarker('shield')
+    shieldArc({ shield: 49, sweep: false }); thrust(1); healthPips(3, false)
+    damageArc(-35, 'var(--shield)')
+    ammo({ weapon: 'SMG', mag: 31, max: 48, reserve: 144 })
+    T(64, 650, `Hold <span class="btn">X</span> to take Carbine`, 'color:var(--gold)')
+  },
+  shieldbreak() {
+    stage.classList.add('split')
+    compass(); topBand({ redAlive: 3 }); teamCards(team); corners()
+    killFeed([{ html: `${B('Ion')} ⟶ ${R('Rook')}` }])
+    crosshair(); shieldArc({ shield: 0, broken: true }); thrust(0.35); shards(); healthPips(2)
+    damageArc(200, 'var(--health)'); damageArc(160, 'var(--shield)')
+    cracks(.3)
+    TC(CY + AR + 64, 'Shield down', 'color:var(--health);font-size:28px', 'big')
+    ammo({ weapon: 'SMG', mag: 9, max: 48, reserve: 96 })
+  },
+  lastalive() {
+    stage.classList.add('dim')
+    compass(); topBand({ red: 4, blue: 4, time: '0:08', redAlive: 1, blueAlive: 2, timeColor: 'var(--danger)' })
+    teamCards([{ name: 'Kestrel', down: true }, { name: 'Vega', down: true }, { name: 'Rook', down: true }]); corners()
+    TC(250, '<span class="ribbon" style="border-color:var(--red);color:var(--ink)">Last one standing</span>', 'font-size:44px;letter-spacing:.14em', 'big')
+    TC(316, 'Match point · both teams', 'color:var(--gold)')
+    crosshair({ dot: true }); shieldArc({ shield: 70, held: true }); thrust(1); healthPips(1)
+    ammo({ weapon: 'Carbine', mag: 21, max: 36, reserve: 36, other: 'SMG', frags: 0, burst: true })
+  },
+  roundstart() {
+    stage.classList.add('blur')
+    corners()
+    html += `<div class="splash" style="top:150px;font-size:32px;color:var(--visor)">Bastion</div>`
+    html += `<div class="splash" style="top:200px;font-size:110px;color:var(--ink)">Round 8</div>`
+    html += `<div class="splash" style="top:340px;font-size:40px">${R('Red 4')} <span style="color:var(--ink)">·</span> ${B('3 Blue')}</div>`
+    // countdown ring
+    svg += `<circle cx="${CX}" cy="520" r="62" fill="none" stroke="var(--visor-dim)" stroke-width="3"/>
+            <path d="${arcPath(62, -90, 126, CX, 520)}" fill="none" stroke="var(--visor)" stroke-width="6" class="glow"/>`
+    html += `<div class="splash num" style="top:486px;font-size:70px;color:var(--ink)">3</div>`
+    html += `<div class="splash" style="top:610px;font-size:28px"><span class="ribbon" style="border-color:var(--gold);color:var(--gold)">Match point · Red</span></div>`
+    TC(690, `Wipe the other team or carry the Core to their base`, 'color:var(--ink);opacity:.85')
+  },
+  spectating() {
+    compass(); topBand({ redAlive: 2, blueAlive: 2 }); corners()
+    crosshair()
+    shieldArc({ shield: 28 }); healthPips(2, false)
+    html += `<div style="position:absolute;left:0;right:0;top:612px;height:84px;background:linear-gradient(90deg,transparent,rgba(5,10,18,.6) 25%,rgba(5,10,18,.6) 75%,transparent)"></div>`
+    TC(624, `Spectating · ${R('Vega')}`, 'font-size:30px;color:var(--ink)', 'big')
+    TC(662, `<span class="btn">◀</span> switch teammate <span class="btn">▶</span>`, 'color:var(--visor)')
+    // death ping on the killer (3 s)
+    const [px, py] = [905, 330]
+    svg += `<g class="glow"><circle cx="${px}" cy="${py}" r="20" fill="none" stroke="var(--danger)" stroke-width="3"/><path d="M${px} ${py - 30} L${px} ${py - 22} M${px} ${py + 22} L${px} ${py + 30} M${px - 30} ${py} L${px - 22} ${py} M${px + 22} ${py} L${px + 30} ${py}" stroke="var(--danger)" stroke-width="3"/></g>`
+    T(px + 30, py - 40, 'Your killer · Ion', 'color:var(--danger)')
+    killFeed([{ html: `${B('Ion')} ⟶ ${R('You')}`, me: true }])
+  },
+  roundwon() {
+    stage.classList.add('blur')
+    corners()
+    html += `<div class="splash" style="top:210px;font-size:96px;color:var(--red)">Round won</div>`
+    html += `<div class="splash" style="top:330px;font-size:32px;color:var(--ink)">Core captured by Kestrel · 0:41 left</div>`
+    for (let i = 0; i < 5; i++) {
+      diamond(CX - 60 - i * 40, 440, 13, i < 4 ? 'var(--red)' : 'none', 'var(--red)', 3)
+      diamond(CX + 60 + i * 40, 440, 13, i < 3 ? 'var(--blue)' : 'none', 'var(--blue)', 3)
+    }
+    html += `<div class="splash num" style="top:480px;font-size:40px">${R('4')} <span style="color:var(--ink)">–</span> ${B('3')}</div>`
+    html += `<div class="splash" style="top:560px;font-size:26px;color:var(--ink);opacity:.9">Kestrel 2 kills · Vega 1 kill · You 1 kill · Rook 0</div>`
+    TC(640, 'Next round in 4', 'color:var(--visor)')
+  }
+}
+;(STATES[state] || STATES.combat)()
+hud.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>
+  <linearGradient id="sweep" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  </defs>${svg}</svg>${html}`
+document.fonts.ready.then(() => (document.body.dataset.ready = '1'))
+</script>
+</body>
+</html>

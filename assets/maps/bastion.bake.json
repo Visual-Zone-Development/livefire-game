@@ -1,0 +1,46 @@
+{
+  "plan": "concept/maps/bastion.json",
+  "sha256": "2c5a399e1d526229a439f0236e01bcb5993cfb5c6b1c735c371a9897ecc17a59",
+  "size": 2048,
+  "samples": 256,
+  "light": {
+    "sun": [
+      0,
+      -1,
+      0.45
+    ],
+    "sunColor": [
+      0.98,
+      0.98,
+      1.0
+    ],
+    "sunEnergy": 1.6,
+    "skyTop": [
+      0.82,
+      0.84,
+      0.88
+    ],
+    "skyMid": [
+      0.42,
+      0.43,
+      0.45
+    ],
+    "sky": 1.5,
+    "glow": 1.3,
+    "skyLow": [
+      0.2,
+      0.2,
+      0.21
+    ]
+  },
+  "surfaces": {
+    "white": "#eceef1",
+    "grey": "#d6d8dc",
+    "steel": "#9a9ea6",
+    "dark": "#50545c",
+    "floor": "#a9acb2",
+    "trench": "#7a7e86",
+    "outer": "#e2e4e8",
+    "deck": "#c2c5ca"
+  }
+}

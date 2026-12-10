@@ -1,0 +1,36 @@
+{
+  "plan": "concept/maps/grid.json",
+  "sha256": "e7c2f3a516a1063a7b1188e811524b879aaa84c2f29d81f29f9623c4d3a27399",
+  "size": 2048,
+  "samples": 256,
+  "light": {
+    "sun": [
+      0,
+      -1,
+      0
+    ],
+    "sunColor": [
+      0.7,
+      0.9,
+      1.0
+    ],
+    "sunEnergy": 1.5,
+    "skyTop": [
+      0.44,
+      0.58,
+      0.64
+    ],
+    "skyMid": [
+      0.16,
+      0.21,
+      0.24
+    ],
+    "sky": 1.5,
+    "glow": 0.7,
+    "skyLow": [
+      0.07,
+      0.09,
+      0.1
+    ]
+  }
+}

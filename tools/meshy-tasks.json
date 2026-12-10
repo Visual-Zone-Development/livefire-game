@@ -1,0 +1,396 @@
+{
+  "soldier": {
+    "id": "01a1ea2a-319d-76ef-a2dd-40b275891a73",
+    "kind": "multi-image-to-3d",
+    "before": 1015,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "rig": {
+    "id": "01a1ea2e-e54b-745c-8b9f-87b19f8dd498",
+    "kind": "rigging",
+    "before": 985,
+    "est": 5,
+    "cost": 5,
+    "done": true
+  },
+  "animations": {
+    "id": "01a1ea2f-468e-7056-88e2-f64b53fafe4a",
+    "kind": "animations",
+    "before": 980,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "weapon-smg": {
+    "id": "01a1ea33-2573-73e8-b894-890f6a719f8f",
+    "kind": "multi-image-to-3d",
+    "before": 950,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "weapon-sidearm": {
+    "id": "01a1ea34-9221-7405-ba93-888fbc471e18",
+    "kind": "multi-image-to-3d",
+    "before": 920,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "weapon-carbine": {
+    "id": "01a1ea36-1b8c-743e-b9e1-407c72a7233e",
+    "kind": "multi-image-to-3d",
+    "before": 890,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "weapon-scattergun": {
+    "id": "01a1ea37-a5c2-7575-8573-e103b017cdf6",
+    "kind": "multi-image-to-3d",
+    "before": 860,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "weapon-longshot": {
+    "id": "01a1ea39-0ea1-73f0-8560-b00e4e583935",
+    "kind": "multi-image-to-3d",
+    "before": 830,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "soldier2": {
+    "id": "01a1eb1c-98ef-774d-b2bd-23dcf78795e9",
+    "kind": "multi-image-to-3d",
+    "before": 800,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "soldier2-rig": {
+    "id": "01a1eb1f-803d-7163-bd7c-25556d8e6cc0",
+    "kind": "rigging",
+    "before": 770,
+    "est": 5,
+    "cost": 5,
+    "done": true
+  },
+  "soldier2-animations": {
+    "id": "01a1eb20-1213-7793-8cf9-c53a84bdf3e4",
+    "kind": "animations",
+    "before": 765,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "soldier2-actions": {
+    "id": "01a1eeed-94fe-71a6-ac86-49f7e1d83225",
+    "kind": "animations",
+    "before": 670,
+    "est": 15,
+    "actions": [
+      [
+        170,
+        "Standing_Reload"
+      ],
+      [
+        421,
+        "Over_Shoulder_Throw"
+      ],
+      [
+        89,
+        "Combat_Stance"
+      ],
+      [
+        104,
+        "Side_Shot"
+      ],
+      [
+        236,
+        "Draw_and_Shoot_Left"
+      ]
+    ],
+    "cost": 15,
+    "done": true
+  },
+  "soldier2-backruns": {
+    "id": "01a1ef41-bc93-7739-a7bc-33d963ca3ece",
+    "kind": "animations",
+    "before": 655,
+    "est": 6,
+    "actions": [
+      [
+        5,
+        "BackLeft_run"
+      ],
+      [
+        6,
+        "BackRight_Run"
+      ]
+    ],
+    "cost": 6,
+    "done": true
+  },
+  "gun2-smg-concept": {
+    "id": "01a1ef5a-a7cd-715f-ba1f-94e5a88370a5",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-sidearm-concept": {
+    "id": "01a1ef5a-a932-75f5-b6c2-7578c303555b",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-carbine-concept": {
+    "id": "01a1ef5a-ab2c-7762-9c04-07aee33f9992",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-scattergun-concept": {
+    "id": "01a1ef5a-acd6-72eb-a198-9d4551ef54b1",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-longshot-concept": {
+    "id": "01a1ef5a-aec0-7219-adc1-8209bf0971f3",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-smg-concept-scifi": {
+    "id": "01a1ef5c-9574-762d-9e01-3d92acd892ff",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-sidearm-concept-scifi": {
+    "id": "01a1ef5c-98c4-7255-9c7a-353ff7d62f6f",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-carbine-concept-scifi": {
+    "id": "01a1ef5c-9b92-7261-8fae-3c124854c0d9",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-scattergun-concept-scifi": {
+    "id": "01a1ef5c-9d7c-7545-8209-7c1170d25f83",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-longshot-concept-scifi": {
+    "id": "01a1ef5c-a05f-7054-9750-831ce6891a1c",
+    "kind": "text-to-image",
+    "model": "nano-banana-2",
+    "est": 6,
+    "cost": 6,
+    "done": true
+  },
+  "gun2-smg": {
+    "id": "01a1ef5e-1063-76d4-b692-ea6e78d45e97",
+    "kind": "image-to-3d",
+    "model": "meshy-7.1+meshy-7 4k pbr",
+    "est": 30,
+    "from": "gun2-smg-concept-scifi",
+    "cost": 30,
+    "done": true
+  },
+  "gun2-sidearm": {
+    "id": "01a1ef5e-185b-72c5-a936-e55584b79ef2",
+    "kind": "image-to-3d",
+    "model": "meshy-7.1+meshy-7 4k pbr",
+    "est": 30,
+    "from": "gun2-sidearm-concept-scifi",
+    "cost": 30,
+    "done": true
+  },
+  "gun2-carbine": {
+    "id": "01a1ef5e-1f31-7165-95e8-b39f2f054deb",
+    "kind": "image-to-3d",
+    "model": "meshy-7.1+meshy-7 4k pbr",
+    "est": 30,
+    "from": "gun2-carbine-concept-scifi",
+    "cost": 30,
+    "done": true
+  },
+  "gun2-scattergun": {
+    "id": "01a1ef5e-25fe-75e9-b2f7-f574bb97883e",
+    "kind": "image-to-3d",
+    "model": "meshy-7.1+meshy-7 4k pbr",
+    "est": 30,
+    "from": "gun2-scattergun-concept-scifi",
+    "cost": 30,
+    "done": true
+  },
+  "gun2-longshot": {
+    "id": "01a1ef5e-2dc7-74bb-9d2a-ab3302c73095",
+    "kind": "image-to-3d",
+    "model": "meshy-7.1+meshy-7 4k pbr",
+    "est": 30,
+    "from": "gun2-longshot-concept-scifi",
+    "cost": 30,
+    "done": true
+  },
+  "gun2-smg-remesh": {
+    "id": "01a1ef9b-4737-7229-a73e-b8bb0fbf1685",
+    "kind": "remesh",
+    "est": 5,
+    "from": "gun2-smg",
+    "polycount": 20000,
+    "cost": 5,
+    "done": true
+  },
+  "gun2-sidearm-remesh": {
+    "id": "01a1efa2-9b29-73cc-9107-e6e6ac09c108",
+    "kind": "remesh",
+    "est": 5,
+    "from": "gun2-sidearm",
+    "polycount": 12000,
+    "cost": 5,
+    "done": true
+  },
+  "gun2-carbine-remesh": {
+    "id": "01a1efa2-9ce1-7700-88d8-2712ef48fd8e",
+    "kind": "remesh",
+    "est": 5,
+    "from": "gun2-carbine",
+    "polycount": 20000,
+    "cost": 5,
+    "done": true
+  },
+  "gun2-scattergun-remesh": {
+    "id": "01a1efa2-9da6-70b5-8dcf-370385f9eeed",
+    "kind": "remesh",
+    "est": 5,
+    "from": "gun2-scattergun",
+    "polycount": 18000,
+    "cost": 5,
+    "done": true
+  },
+  "gun2-longshot-remesh": {
+    "id": "01a1efa2-9ee1-76b9-9e1c-05b7f494d2a0",
+    "kind": "remesh",
+    "est": 5,
+    "from": "gun2-longshot",
+    "polycount": 20000,
+    "cost": 5,
+    "done": true
+  },
+  "soldier3": {
+    "id": "01a1f3f3-f9d8-7704-ab58-8132c5f57ab6",
+    "kind": "multi-image-to-3d",
+    "model": "meshy-7.1+meshy-7 4k pbr, no remesh",
+    "note": "dense Breacher from the same three views, to bake detail from (owner approved 30 credits, 2026-11-19)"
+  },
+  "soldier3-remesh": {
+    "id": "01a1f3f9-d155-756b-ac79-7addfece1233",
+    "kind": "remesh",
+    "note": "36,000 triangles (owner approved 64 credits for remesh, rig and 18 clips, 2026-11-19)"
+  },
+  "soldier3-rig": {
+    "id": "01a1f3fc-6feb-7034-a3d9-cf462da37687",
+    "kind": "rigging"
+  },
+  "soldier3-animations": {
+    "id": "01a1f3fd-6929-720d-808c-4a0880931fdd",
+    "kind": "animations",
+    "actions": [
+      0,
+      98,
+      511,
+      529,
+      528,
+      524,
+      466,
+      516,
+      177,
+      183
+    ]
+  },
+  "soldier3-actions": {
+    "id": "01a1f3fd-7c7b-772d-b078-84c7fe734944",
+    "kind": "animations",
+    "actions": [
+      170,
+      421,
+      104,
+      89,
+      236,
+      5,
+      6,
+      234
+    ],
+    "note": "reload, throw, fire, aim, draw, the two back runs, and Walk_Forward_While_Shooting (new)"
+  },
+  "soldier4": {
+    "id": "01a24704-5aa9-7370-a043-59d48d4d045d",
+    "kind": "multi-image-to-3d",
+    "before": 254,
+    "est": 35,
+    "cost": 35,
+    "done": true,
+    "note": "the key-art soldier from concept/meshy/soldier4-*.png, dense (4k geometry and textures, no remesh); owner agreed about 110 credits for the new soldier, 2026-12-05"
+  },
+  "soldier4-remesh": {
+    "id": "01a24706-9e93-70ae-b74c-9e384e822eea",
+    "kind": "remesh",
+    "before": 219,
+    "est": 5,
+    "cost": 5,
+    "done": true,
+    "note": "36,000 triangles"
+  },
+  "soldier4-rig": {
+    "id": "01a2470b-69bb-7433-ae8c-ef751b01c8ec",
+    "kind": "rigging",
+    "before": 214,
+    "est": 5,
+    "cost": 5,
+    "done": true
+  },
+  "soldier4-animations": {
+    "id": "01a2470c-2f5b-746f-83d5-31719d7fcc59",
+    "kind": "animations",
+    "before": 209,
+    "est": 30,
+    "cost": 30,
+    "done": true
+  },
+  "soldier4-actions": {
+    "id": "01a2470f-1436-7368-8e41-5221d8ceda52",
+    "kind": "animations",
+    "before": 179,
+    "est": 24,
+    "cost": 24,
+    "done": true
+  }
+}

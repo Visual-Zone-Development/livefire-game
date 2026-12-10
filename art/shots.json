@@ -1,0 +1,6 @@
+[
+  {"name": "team-push", "steps": [{"press": "down"}, {"press": "a"}, {"wait": 2500}, {"press": "a"}, {"wait": 6000}, {"press": "a"}, {"wait": 11000}, {"stick": "left", "x": 0, "y": -1, "ms": 1200}, {"stick": "right", "x": -1, "y": 0, "ms": 700}, {"wait": 500}]},
+  {"name": "atrium-deathmatch", "steps": [{"press": "down"}, {"press": "a"}, {"wait": 2500}, {"press": "down"}, {"press": "right"}, {"wait": 800}, {"press": "down"}, {"press": "right"}, {"wait": 3000}, {"press": "up"}, {"press": "up"}, {"press": "a"}, {"wait": 6000}, {"press": "a"}, {"wait": 14000}, {"stick": "left", "x": 0, "y": -1, "ms": 1500}, {"wait": 500}]},
+  {"name": "shooting-range", "steps": [{"press": "down"}, {"press": "down"}, {"press": "a"}, {"wait": 6000}, {"press": "a"}, {"wait": 4000}, {"stick": "right", "x": 0.4, "y": 0, "ms": 500}, {"hold": "rt", "ms": 700}, {"snap": true}]},
+  {"name": "match-setup", "steps": [{"press": "down"}, {"press": "a"}, {"wait": 2500}, {"press": "down"}, {"press": "right"}, {"wait": 800}, {"press": "down"}, {"press": "right"}, {"wait": 4000}]}
+]

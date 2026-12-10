@@ -1,0 +1,186 @@
+// First-person clips written as data: a gun's own reload as key poses over the reload's 0..1, for the
+// gun, the left hand and the gun's moving parts (the nodes its model is built with, concept/guns/<code>.json),
+// plus the beats where its sounds land. A gun without a clip of its own plays the shared reload
+// (fpanim.js reloadPose). Pure numbers, no Babylon: viewmodel.js turns a pose into transforms.
+//
+//   reloadPose(r, code)   r 0..1 through the reload (or -1) → {
+//                           yaw, pitch, roll (rad), drop, side, push (rig units): the gun's move;
+//                           toMag 0..1: the left hand from the fore-grip to the magazine (and grab [x, y, z]
+//                           from it: where on the magazine it holds it); handOff [x, y, z]
+//                           added to it there; handTurn [pitch, yaw, roll]: the hand's turn there;
+//                           handFlat 0..1: the hand laid open (finger-poses.js handWeights.left flat);
+//                           handTwist (rad): the hand turned on about the gun's long axis, after handTurn;
+//                           parts: { node: { pos: [x, y, z], rot: [pitch, yaw, roll], show } } offsets of the
+//                           gun's moving parts in the gun's own axes (x right, y up, z toward the muzzle);
+//                           show false hides a part, true shows it, null leaves it to the ammo }
+//   reloadBeats(code)     [[name, at], ...]: where the reload's sounds land (sound/events.js reloadBeat)
+//   rocketsShown(ammo)    which of the Hammer's two rockets show in its bores with this many in the clip
+//   firePose(t, code)     t seconds since the shot (or -1) → { yaw, pitch, roll, drop, side, push }: a gun's own
+//                         firing kick laid over the springs (FEEL.recoil), or all zero for a gun without one
+//
+// A track is a list of keys [t, value], eased (smoothstep) from one key to the next and held before the
+// first and after the last. A value is a number or a list of numbers; a `show` track steps instead.
+import { reloadPose as sharedReload, RELOAD_BEATS } from './fpanim.js'
+import { clamp01 } from '../core/math.js'
+
+const smooth = (t) => {
+  t = clamp01(t)
+  return t * t * (3 - 2 * t)
+}
+
+/** A track's value at t: eased between keys, held at the ends. */
+export function sampleTrack(keys, t) {
+  if (!keys?.length) return 0
+  if (t <= keys[0][0]) return keys[0][1]
+  for (let k = 1; k < keys.length; k++) {
+    const [t1, b] = keys[k]
+    if (t > t1) continue
+    const [t0, a] = keys[k - 1]
+    const u = smooth((t - t0) / (t1 - t0))
+    return Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * u) : a + (b - a) * u
+  }
+  return keys[keys.length - 1][1]
+}
+/** A step track's value at t: the last key at or before t. */
+function stepTrack(keys, t) {
+  let v = null
+  for (const [at, s] of keys) if (t >= at) v = s
+  return v
+}
+
+const ZERO = [0, 0, 0]
+
+/**
+ * The Hammer's reload (2.5 s, WEAPONS.hammer.reload), the clip changed from the back. The launcher comes
+ * off the shoulder, muzzle tipped up and turned so its rear sits low and right of centre, where you can
+ * see it. The left hand closes on the clip's handle (the bright pull bar) and turns it a quarter turn to
+ * unlock it, draws the spent clip back out of the tubes (the launcher lifts as it comes free), holds it
+ * up a moment, its rocket bases toward you, and drops it away below. A fresh one comes
+ * up (the launcher dips with its weight) and lines up behind the tubes; the hand opens flat on its back
+ * face and shoves it home, bouncing off as the launcher kicks forward and settles. The hand takes the
+ * handle again and turns it back to lock, swings down clear of the launcher and back under the sleeve, and the launcher comes back
+ * up onto the shoulder from below. The clip's offsets are where the hand holds it: the hand follows the
+ * clip.
+ */
+const CLIP_PATH = [
+  [0.29, ZERO],
+  [0.37, [0, 0.01, -0.14]], // drawn back out of the tubes
+  [0.41, [-0.1, -0.01, -0.12]], // turned to show its side and both rocket bases, clear of the crosshair,
+  [0.47, [-0.11, -0.02, -0.12]], // and held a moment, in view
+  [0.54, [-0.16, -0.42, -0.26]], // then dropped away below, out of sight
+  [0.58, [-0.16, -0.42, -0.26]],
+  [0.62, [-0.11, -0.02, -0.12]], // the fresh one, up the way the spent one went
+  [0.68, [-0.04, 0, -0.14]],
+  [0.71, [0, 0.015, -0.13]], // and slid across behind the tubes
+  [0.735, [0, 0.008, -0.1]], // lined up
+  [0.77, ZERO] // shoved home
+]
+// Where the left hand holds on, from the clip's middle (GRIPS mag), and how it is turned there.
+const AT_BAR = [0, -0.02, -0.08] // the handle (the pull bar)
+const AT_FACE = [0, 0.03, -0.075] // the heel on the back plate between the rocket bases, above the handle
+const HOLDING = [-1.4, 0, 0] // palm up under the clip, fingers over its rim
+const PUSHING = [-1.2, 0.4, 0.4] // the palm flat on the back plate, the back of the glove toward you
+const UNLOCKED = Math.PI / 2 // the handle turned a quarter turn, about the tubes' axis
+const HAMMER_RELOAD = {
+  gun: {
+    yaw: [[0, 0], [0.16, 0.45], [0.86, 0.45], [1, 0]],
+    pitch: [[0, 0], [0.16, -0.42], [0.35, -0.42], [0.39, -0.56], [0.43, -0.38], [0.47, -0.42], [0.58, -0.42], [0.64, -0.36], [0.72, -0.42], [0.77, -0.43], [0.785, -0.52], [0.82, -0.39], [0.85, -0.42], [0.875, -0.36], [0.96, 0]],
+    roll: [[0, 0], [0.16, 0.3], [0.88, 0.3], [1, 0]],
+    drop: [[0, 0], [0.07, 0.1], [0.16, -0.2], [0.2, -0.16], [0.26, -0.16], [0.3, -0.2], [0.35, -0.2], [0.39, -0.24], [0.43, -0.19], [0.47, -0.2], [0.58, -0.2], [0.64, -0.17], [0.72, -0.2], [0.81, -0.16], [0.87, -0.16], [0.94, 0.22], [1, 0]],
+    side: [[0, 0], [0.16, 0], [0.88, 0], [1, 0]],
+    push: [[0, 0], [0.16, 0.15], [0.77, 0.15], [0.785, 0.18], [0.82, 0.14], [0.85, 0.15], [0.93, 0.2], [0.975, 0]] // back to its distance first, then it rises (no lunge at you)
+  },
+  hand: {
+    toMag: [[0.06, 0], [0.17, 1], [0.91, 1], [0.98, 0]],
+    grab: [[0.71, AT_BAR], [0.735, AT_FACE], [0.79, AT_FACE], [0.82, AT_BAR]],
+    turn: [[0.06, ZERO], [0.17, HOLDING], [0.71, HOLDING], [0.735, PUSHING], [0.79, PUSHING], [0.82, HOLDING], [0.91, HOLDING], [0.98, ZERO]],
+    twist: [[0.19, 0], [0.24, UNLOCKED], [0.71, UNLOCKED], [0.735, 0], [0.79, 0], [0.82, UNLOCKED], [0.87, 0]], // turning the handle, with it
+    flat: [[0.71, 0], [0.735, 0.6], [0.8, 0.6], [0.83, 0]], // opened, fingers together and a little curled, to shove the clip home
+    // added to where the hand is: the bounce off the shove, and a drop down the clip's left edge, clear of
+    // the launcher, on the way back to the sleeve
+    off: [[0.77, ZERO], [0.8, [0, 0, -0.04]], [0.83, ZERO], [0.89, ZERO], [0.93, [-0.08, -0.12, 0]], [0.98, ZERO]]
+  },
+  parts: {
+    clip: { pos: CLIP_PATH, rot: [[0.37, ZERO], [0.41, [0.6, -0.4, 0.3]], [0.47, [0.62, -0.42, 0.32]], [0.54, [0.7, 0, 0.4]], [0.58, [0.7, 0, 0.4]], [0.62, [0.6, -0.4, 0.3]], [0.71, ZERO]] },
+    handle: { rot: [[0.19, ZERO], [0.24, [0, 0, UNLOCKED]], [0.82, [0, 0, UNLOCKED]], [0.87, ZERO]] },
+    rocket_top: { show: [[0, null], [0.29, false], [0.77, true]] },
+    rocket_bot: { show: [[0, null], [0.29, false], [0.77, true]] }
+  },
+  beats: [
+    ['latch', 0.235], // the handle unlocks
+    ['magOut', 0.3],
+    ['magIn', 0.77],
+    ['chamber', 0.87] // and locks
+  ]
+}
+
+/**
+ * The Hammer's shot (0.6 s): the launcher slams back into the shoulder and the tubes jump up and a little
+ * right as the rocket leaves, hang there a beat, then sink back down past rest with the weight and settle.
+ * Seconds, not a share: the shot is the same length whatever the gun's fire rate. In rig units and radians,
+ * as the reload (push negative is back toward you; pitch negative is the muzzle up).
+ */
+const HAMMER_FIRE = {
+  len: 0.6,
+  gun: {
+    push: [[0, 0], [0.035, -0.11], [0.12, -0.085], [0.32, 0.008], [0.6, 0]],
+    pitch: [[0, 0], [0.04, -0.2], [0.14, -0.15], [0.36, 0.025], [0.6, 0]],
+    roll: [[0, 0], [0.05, 0.07], [0.2, 0.03], [0.42, -0.012], [0.6, 0]],
+    drop: [[0, 0], [0.045, -0.035], [0.18, -0.02], [0.38, 0.018], [0.6, 0]], // up with the kick, then down with the weight
+    side: [[0, 0], [0.05, 0.022], [0.25, 0.01], [0.6, 0]],
+    yaw: [[0, 0], [0.05, -0.035], [0.3, -0.01], [0.6, 0]]
+  }
+}
+
+/** The guns with clips of their own: a reload, and a firing kick. */
+export const FP_CLIPS = { hammer: { reload: HAMMER_RELOAD, fire: HAMMER_FIRE } }
+
+const STILL_GUN = { yaw: 0, pitch: 0, roll: 0, drop: 0, side: 0, push: 0 }
+
+export function firePose(t, code) {
+  const clip = FP_CLIPS[code]?.fire
+  if (!clip || !(t >= 0) || t >= clip.len) return STILL_GUN
+  const out = {}
+  for (const k of Object.keys(STILL_GUN)) out[k] = clip.gun[k] ? sampleTrack(clip.gun[k], t) : 0
+  return out
+}
+
+const REST = { yaw: 0, pitch: 0, roll: 0, drop: 0, side: 0, push: 0, toMag: 0, grab: ZERO, handOff: ZERO, handTurn: ZERO, handFlat: 0, handTwist: 0, parts: {} }
+
+export function reloadPose(r, code) {
+  const clip = FP_CLIPS[code]?.reload
+  if (!clip) return { ...REST, ...sharedReload(r) }
+  if (!(r >= 0)) return { ...REST }
+  r = clamp01(r)
+  const g = clip.gun
+  const parts = {}
+  for (const [name, p] of Object.entries(clip.parts)) {
+    parts[name] = { pos: p.pos ? sampleTrack(p.pos, r) : ZERO, rot: p.rot ? sampleTrack(p.rot, r) : ZERO, show: p.show ? stepTrack(p.show, r) : null }
+  }
+  const toMag = sampleTrack(clip.hand.toMag, r)
+  return {
+    yaw: sampleTrack(g.yaw, r),
+    pitch: sampleTrack(g.pitch, r),
+    roll: sampleTrack(g.roll, r),
+    drop: sampleTrack(g.drop, r),
+    side: sampleTrack(g.side, r),
+    push: sampleTrack(g.push, r),
+    toMag,
+    grab: sampleTrack(clip.hand.grab, r),
+    // the hand holds the clip: it goes where the clip goes, plus its own moves
+    handOff: (parts.clip?.pos ?? ZERO).map((v, i) => v + (clip.hand.off ? sampleTrack(clip.hand.off, r)[i] : 0)),
+    handTurn: sampleTrack(clip.hand.turn, r),
+    handFlat: clip.hand.flat ? sampleTrack(clip.hand.flat, r) : 0,
+    handTwist: clip.hand.twist ? sampleTrack(clip.hand.twist, r) : 0,
+    parts
+  }
+}
+
+export function reloadBeats(code) {
+  return FP_CLIPS[code]?.reload.beats ?? RELOAD_BEATS
+}
+
+/** The Hammer fires its top rocket first: with one left, only the bottom one shows. */
+export function rocketsShown(ammo) {
+  return { rocket_top: ammo >= 2, rocket_bot: ammo >= 1 }
+}

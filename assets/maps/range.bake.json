@@ -1,0 +1,46 @@
+{
+  "plan": "concept/maps/range.json",
+  "sha256": "99f3e08466dc5e307bce37005195c4a08764990b3d0cd14cc9fb603ce5e0e85b",
+  "size": 2048,
+  "samples": 256,
+  "light": {
+    "sun": [
+      0.45,
+      -1,
+      0
+    ],
+    "sunColor": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sunEnergy": 1.7,
+    "skyTop": [
+      0.66,
+      0.68,
+      0.72
+    ],
+    "skyMid": [
+      0.17,
+      0.18,
+      0.2
+    ],
+    "sky": 1.3,
+    "glow": 0.7,
+    "skyLow": [
+      0.05,
+      0.05,
+      0.055
+    ]
+  },
+  "surfaces": {
+    "white": "#eceef0",
+    "grey": "#c8ccd1",
+    "steel": "#8b929b",
+    "dark": "#52575e",
+    "floor": "#565c64",
+    "trench": "#3a3f46",
+    "outer": "#d3d6da",
+    "deck": "#81878d"
+  }
+}

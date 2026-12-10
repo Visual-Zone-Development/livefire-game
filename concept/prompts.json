@@ -1,0 +1,260 @@
+{
+  "model": "gpt-image-2.5-sunburst",
+  "quality": "medium",
+  "style": "Concept art for an original sci-fi first-person arena shooter set inside a training simulation. Clean, sleek, premium look: matte off-white and light-grey surfaces with crisp bevelled hard edges, a charcoal undersuit, and small glowing emissive accent strips. Team colours are a bright orange-red (#ff5a3c) and a deep royal blue (#2f6bff); gold (#ffc845) is used only to mark pickup weapons. Everything is designed to be built as a clean low-poly 3D game model: big simple planes, chunky bevels, flat colour areas, no tiny greebles, no loose cloth, no wear or grime. Original design that does not resemble any existing game franchise. No text, letters, numbers, logos, emblems, insignia or symbols anywhere in the image.",
+  "clauses": {
+    "flat": "Orthographic model-sheet presentation: no perspective, flat even studio lighting, no cast shadows, plain light grey background, nothing else in the image.",
+    "soldier": "The soldier design, identical in every view: an athletic armoured soldier about 7.5 heads tall with a narrow waist, matte off-white armour plates over a flexible charcoal undersuit visible at the joints; a smooth rounded helmet with one narrow horizontal wraparound visor band, two small vertical vent slits on each cheek and a short low dorsal fin along the top; a sculpted two-piece chest plate with a small round chest light; compact rounded shoulder plates of the same size on both sides painted in the team colour; team-colour forearm guards; a thin team-colour stripe down the centre of the helmet; slim segmented abdomen; thigh plates, knee caps, shin guards and sleek armoured boots. Fully symmetric. Team-colour areas are flat clean paint so they can be recoloured. Confident and agile, not bulky.",
+    "weapon": "Video game prop sheet for a stylised, clearly fictional sci-fi blaster with chunky toy-like proportions and rounded bevels, like a collectible game asset. Show the same prop twice at the same scale: a large clean side view on top and a three-quarter hero view below. Off-white and dark graphite plastic-like shell panels with thin glowing cyan energy strips. Not a real firearm.",
+    "scene": "Rendered like a polished in-engine game screenshot: soft global light, light bloom on emissive strips, gentle fog fading into a dark blue-black simulation chamber with a faint glowing grid floor in the far distance.",
+    "arena": "The arena is a bare-bones blockout built from simple matte white and light-grey blocks, ramps, platforms and railings on a 1 metre grid, floating in a dark simulation chamber; red-orange glowing trim on the left team's half and blue glowing trim on the right team's half; the layout is perfectly mirror-symmetric left to right.",
+    "iso": "Prop-sheet presentation: even soft studio lighting, very soft contact shadows only, plain light grey background, nothing else in the image.",
+    "sheet": "Orthographic character model sheet: three full-body views of the same soldier side by side, evenly spaced and the same height: front view, left side view, back view. Neutral A-pose with arms slightly away from the body, feet flat on one shared ground line. No weapon. No perspective, flat even studio lighting, no cast shadows, plain light grey background, nothing else in the image.",
+    "soldier4": "The soldier design, identical in every view, is the sliding soldier in the reference image with its colours swapped: every plate that is white in the reference is painted in the team colour, and every plate that is orange-red in the reference is matte off-white. An athletic armoured soldier about 7.5 heads tall with a narrow waist; smooth team-colour armour plates over a flexible charcoal undersuit visible at every joint; a smooth rounded team-colour helmet with one narrow horizontal wraparound visor band that glows, two small vertical vent slits on each cheek, round ear caps and a short low off-white dorsal fin along the top; a sculpted two-piece team-colour chest plate with a small round chest light; large rounded off-white shoulder plates of the same size on both sides; off-white forearm guards; big off-white knee caps; slim segmented charcoal abdomen; team-colour thigh plates and shin guards; dark gunmetal gloves and sleek dark gunmetal armoured boots. Fully symmetric. Colour areas are flat clean paint so they can be recoloured. Confident and agile, not bulky.",
+    "gunortho": "Orthographic technical prop sheet of ONE weapon, three views at exactly the same scale, aligned to each other: a large left side view across the top half, a top view directly below it (muzzle pointing the same way, lined up with the side view), and a small front view (looking straight down the muzzle) in the lower right corner. No perspective, flat even studio lighting, no cast shadows, plain light grey background, nothing else in the image.",
+    "gunhero": "A single three-quarter hero view of the weapon, seen from the front-left and slightly above, on a plain light grey background, soft studio light, nothing else in the image."
+  },
+  "assets": [
+    {
+      "id": "soldier-sheet",
+      "size": "1536x1024",
+      "use": [
+        "soldier",
+        "flat"
+      ],
+      "prompt": "Final orthographic character model sheet with three full-body views of the same soldier side by side, evenly spaced and the same height: front view, left side view, back view. Neutral A-pose with arms slightly away from the body, feet flat on one shared ground line. The team colour is a neutral mid grey. No weapon."
+    },
+    {
+      "id": "soldier-teams",
+      "size": "1536x1024",
+      "use": [
+        "soldier",
+        "flat"
+      ],
+      "prompt": "Two full-body front views of the same soldier standing side by side in the same neutral A-pose at the same height, identical in every detail except the team colour: on the left the team colour is bright orange-red with an amber glowing visor, on the right the team colour is deep royal blue with a cyan glowing visor. No weapons."
+    },
+    {
+      "id": "weapon-smg",
+      "size": "1024x1024",
+      "use": [
+        "weapon"
+      ],
+      "prompt": "A compact sci-fi rapid-fire energy blaster, the starting weapon: short boxy body, a straight energy cell slotted in front of the handle, a stubby shrouded emitter, a small folded rear brace, a tiny open holographic sight. Plain off-white and graphite with no gold."
+    },
+    {
+      "id": "weapon-sidearm",
+      "size": "1024x1024",
+      "use": [
+        "weapon"
+      ],
+      "prompt": "A sci-fi precision hand blaster, the starting sidearm: a long slab-sided body, a squared-off emitter, an angular handle guard, a small top-mounted scope with a cyan lens. Plain off-white and graphite with no gold."
+    },
+    {
+      "id": "weapon-carbine",
+      "size": "1024x1024",
+      "use": [
+        "weapon"
+      ],
+      "prompt": "A sci-fi burst-fire energy carbine, a pickup weapon: a long sleek body, the energy cell behind the handle, a medium scope on top, an angular front grip. Off-white and graphite with one clear gold band wrapped around the middle of the body that marks it as a pickup."
+    },
+    {
+      "id": "weapon-scattergun",
+      "size": "1024x1024",
+      "use": [
+        "weapon"
+      ],
+      "prompt": "A sci-fi close-range scatter blaster, a pickup weapon: a thick heavy body, a wide flat twin emitter shroud, a chunky sliding fore-grip, a short rear brace. Off-white and graphite with one clear gold band wrapped around the middle of the body that marks it as a pickup."
+    },
+    {
+      "id": "weapon-longshot",
+      "size": "1024x1024",
+      "use": [
+        "weapon"
+      ],
+      "prompt": "The rarest power-up prop in the game: an elegant, extra-long sci-fi charge lance blaster, about twice as long as the others, a slim finned front rail, a big round cyan lens on top, a skeletal rear brace. Off-white and graphite with two clear gold bands, on the body and near the tip, that mark it as a pickup."
+    },
+    {
+      "id": "equipment",
+      "size": "1024x1024",
+      "use": [
+        "iso"
+      ],
+      "prompt": "Prop model sheet with four separate objects arranged in a two by two grid, each centred in its quarter with empty space around it, all viewed from a three-quarter angle above: top left a compact round frag grenade with a white shell and graphite bands and a cyan indicator light; top right the Core, a floating faceted white crystal octahedron about the size of a basketball inside two thin rotating rings, glowing soft violet; bottom left an ammo cache, a low rounded white crate with a graphite lid and a cyan strip; bottom right a weapon pad, a flat round platform in light grey with a glowing gold ring and a gold holographic weapon outline hovering above it."
+    },
+    {
+      "id": "map-kit",
+      "size": "1024x1024",
+      "use": [
+        "iso"
+      ],
+      "prompt": "Modular level-design kit sheet for a bare-bones arena blockout, viewed from a three-quarter isometric angle above, pieces laid out neatly in a grid with space between them: a 2 metre wall section, a 4 metre wall section, a 1:2 ramp, a short straight staircase, a waist-high cover block, a head-high cover block, a square raised platform with a ladder-free edge, a straight railing, a doorway frame, and two thin glowing trim strips, one red-orange and one blue. All pieces matte white and light grey with crisp bevels and a subtle 1 metre panel line grid on their faces."
+    },
+    {
+      "id": "map-bastion-overview",
+      "size": "1536x1024",
+      "use": [
+        "arena",
+        "scene"
+      ],
+      "prompt": "Isometric three-quarter overview from high above of a small rectangular three-lane arena map about 48 by 32 metres: an open spawn base at the far left end and a mirrored one at the far right end; in the exact middle a raised square platform with ramps up from the left and right, a glowing violet crystal hovering on top; along the top edge a long raised catwalk with railings reached by ramps near each base; along the bottom edge a long enclosed low tunnel with a flat walkable roof and two doorways per side; scattered waist-high cover blocks between bases and the middle. No characters."
+    },
+    {
+      "id": "map-grid-overview",
+      "size": "1536x1024",
+      "use": [
+        "arena",
+        "scene"
+      ],
+      "prompt": "Isometric three-quarter overview from high above of a small square arena map about 40 by 40 metres: a courtyard of evenly spaced waist-high and head-high cover blocks around a sunken plus-shaped trench in the centre, with a glowing violet crystal hovering at the centre of the plus; a short square tower with a ramp in each of the four corners; a spawn area at the middle of the left edge and a mirrored one at the middle of the right edge. The layout is mirror-symmetric both left to right and top to bottom. No characters."
+    },
+    {
+      "id": "keyart",
+      "size": "1536x1024",
+      "use": [
+        "soldier",
+        "scene"
+      ],
+      "prompt": "Dynamic action key art in a low three-quarter angle: a red-orange team soldier, as described, mid knee-slide across a matte white arena floor, firing a compact submachine gun, sparks and a faint motion trail behind them; just past them a floating faceted violet glowing crystal hovers above a raised white platform; in the background on a raised catwalk a blue team soldier aims a long gold-banded sniper rifle, and a shimmering blue energy shield ripples and cracks around the red soldier as it takes hits. Clean white block architecture with red and blue glowing trims, cinematic depth of field."
+    },
+    {
+      "id": "fp-view",
+      "size": "1536x1024",
+      "use": [
+        "scene",
+        "arena"
+      ],
+      "prompt": "First-person view from the eyes of a player in a shooter game, looking down a wide clean lane of the arena toward a raised central platform with a glowing violet crystal hovering on it, a distant blue team soldier crossing in the middle distance. In the lower right of the frame the player's own gloved hands in off-white armour with orange-red forearm guards hold a compact white and graphite submachine gun with a small reflex sight. The centre of the image and the edges are uncluttered. No HUD, no interface elements, no crosshair."
+    },
+    {
+      "id": "hud-style-combat",
+      "size": "1536x1024",
+      "use": [
+        "scene",
+        "arena"
+      ],
+      "prompt": "First-person view from inside a soldier's helmet in a sci-fi arena shooter, mid-fight in a white block arena with a blue team enemy ahead. The view shows a sleek visor heads-up display projected on the inside of a curved helmet visor: thin glowing pale cyan lines, a segmented curved shield arc beneath the centre of view, small diamond pips along the top, a thin compass strip, slim curved brackets in the corners, faint visor glass reflections and a very subtle curvature at the edges. The display is made only of abstract lines, arcs, ticks and shapes, with absolutely no text, letters or numbers."
+    },
+    {
+      "id": "hud-style-shieldbreak",
+      "size": "1536x1024",
+      "use": [
+        "scene",
+        "arena"
+      ],
+      "prompt": "First-person view from inside a soldier's helmet at the moment their energy shield breaks in a sci-fi arena shooter: the curved visor heads-up display of thin pale cyan lines glitches with a red and blue chromatic split, a segmented shield arc beneath the centre of view shatters into flying glowing shards, cracked-glass light streaks spread from the screen edges, amber warning pips glow below the arc, a white block arena and a red-orange enemy ahead slightly blurred. The display is made only of abstract lines, arcs, ticks and shapes, with absolutely no text, letters or numbers."
+    },
+    {
+      "id": "soldier2-vanguard",
+      "size": "1536x1024",
+      "use": [
+        "sheet"
+      ],
+      "style": "military",
+      "prompt": "Direction A, 'Vanguard': a heavy power-armoured shock trooper about 7.5 heads tall, broad and imposing. Thick layered orange-red chest, shoulder, forearm and shin plates; a large rounded full helmet with one broad tinted wraparound amber visor; a compact armoured backpack power unit; gunmetal abdomen segments, gauntlets and knee guards."
+    },
+    {
+      "id": "soldier2-recon",
+      "size": "1536x1024",
+      "use": [
+        "sheet"
+      ],
+      "style": "military",
+      "prompt": "Direction B, 'Recon': a lean, athletic tactical exosuit soldier about 7.5 heads tall, fast and agile. Sleek angular orange-red armour plates over a fitted charcoal suit, low-profile shoulder plates, armoured thigh and shin guards; a streamlined angular helmet with a narrow horizontal glowing amber visor slit and a short antenna on one side; slim thrusters on the lower back."
+    },
+    {
+      "id": "soldier2-breacher",
+      "size": "1536x1024",
+      "use": [
+        "sheet"
+      ],
+      "style": "military",
+      "prompt": "Direction C, 'Breacher': a mid-weight armoured infantry soldier about 7.5 heads tall, rugged and practical. Faceted orange-red plates on the chest, upper arms, shoulders and legs, a high armoured collar, gunmetal belt with hard-shell pouches and gunmetal boots; a faceted helmet with a T-shaped dark visor glowing faint amber at the edges and small side vents; reinforced gloves."
+    },
+    {
+      "id": "soldier2-teams",
+      "size": "1536x1024",
+      "use": [],
+      "style": "military",
+      "prompt": "Two full-body front views of the same 'Breacher' soldier standing side by side at the same height in the same neutral A-pose, identical in every detail except the team colour. The design: a mid-weight armoured infantry soldier about 7.5 heads tall, faceted armour plates on the chest, upper arms, shoulders and legs, a high armoured collar, a gunmetal belt with hard-shell pouches and gunmetal boots, a faceted helmet with a T-shaped dark visor glowing at its edges and small side vents, reinforced gunmetal gloves. On the left the armour plates are bold orange-red with an amber visor glow; on the right the armour plates are deep royal blue with a cyan visor glow; the gunmetal parts and charcoal undersuit are the same on both. No weapons. Orthographic, flat even studio lighting, no cast shadows, plain light grey background, nothing else in the image."
+    },
+    {
+      "id": "soldier4-sheet",
+      "size": "1536x1024",
+      "use": [
+        "soldier4",
+        "sheet"
+      ],
+      "style": "team-shell",
+      "ref": [
+        "keyart.png"
+      ],
+      "prompt": "Final model sheet of the red team's soldier: the team colour is bright orange-red and the visor band glows amber."
+    },
+    {
+      "id": "soldier4-teams",
+      "size": "1536x1024",
+      "use": [
+        "soldier4",
+        "flat"
+      ],
+      "style": "team-shell",
+      "ref": [
+        "keyart.png"
+      ],
+      "prompt": "Two full-body front views of the same soldier standing side by side at the same height in the same neutral A-pose with arms slightly away from the body, identical in every detail except the team colour: on the left the team colour is bright orange-red with an amber glowing visor band, on the right the team colour is deep royal blue with a cyan glowing visor band; the off-white accent plates, charcoal undersuit and gunmetal gloves and boots are the same on both. No weapons."
+    },
+    {
+      "id": "weapons3/hammer-ortho",
+      "size": "1536x1024",
+      "use": [
+        "gunortho"
+      ],
+      "style": "gun-family",
+      "ref": [
+        "weapons2/scifi/sheet.png"
+      ],
+      "prompt": "The weapon: the Hammer, a shoulder-fired two-shot rocket launcher. A short boxy armoured tube about 1.1 m long, carried over the right shoulder, with a squared-off armoured shroud around twin stacked barrels (an upper and a lower tube, each with a flared square muzzle ring), a pistol grip with trigger below the middle, a fore-grip handle under the front third, a padded shoulder rest under the rear third, a chunky offset 2x optic on the left side, and an open breech at the back where a two-rocket clip slides in from behind (the clip shows as a separate block with two rocket noses visible). The accent stripe runs along the side of the shroud; the counter sits beside the grip and reads 2."
+    },
+    {
+      "id": "weapons3/hammer-hero",
+      "size": "1536x1024",
+      "use": [
+        "gunhero"
+      ],
+      "style": "gun-family",
+      "ref": [
+        "weapons2/scifi/sheet.png"
+      ],
+      "prompt": "The weapon: the Hammer, a shoulder-fired two-shot rocket launcher. A short boxy armoured tube about 1.1 m long, carried over the right shoulder, with a squared-off armoured shroud around twin stacked barrels (an upper and a lower tube, each with a flared square muzzle ring), a pistol grip with trigger below the middle, a fore-grip handle under the front third, a padded shoulder rest under the rear third, a chunky offset 2x optic on the left side, and an open breech at the back where a two-rocket clip slides in from behind (the clip shows as a separate block with two rocket noses visible). The accent stripe runs along the side of the shroud; the counter sits beside the grip and reads 2."
+    },
+    {
+      "id": "weapons3/lance-ortho",
+      "size": "1536x1024",
+      "use": [
+        "gunortho"
+      ],
+      "style": "gun-family",
+      "ref": [
+        "weapons2/scifi/sheet.png"
+      ],
+      "prompt": "The weapon: the Lance, a two-handed charge rail rifle about 1.15 m long. A long slim body with a split rail barrel: two parallel flat rails with a narrow gap between them run the front half, wrapped by three ring-shaped capacitor coils spaced along them (the coils are separate parts that can spin), ending in a blunt square muzzle frame. Behind the rails, a boxy receiver with a pistol grip and trigger, a square battery cell that slots into the underside in front of the grip (a separate block), a short skeletal stock, a vent slot on top of the receiver, and a compact 2x optic. The accent stripe runs along the receiver; the counter on the side reads 5."
+    },
+    {
+      "id": "weapons3/lance-hero",
+      "size": "1536x1024",
+      "use": [
+        "gunhero"
+      ],
+      "style": "gun-family",
+      "ref": [
+        "weapons2/scifi/sheet.png"
+      ],
+      "prompt": "The weapon: the Lance, a two-handed charge rail rifle about 1.15 m long. A long slim body with a split rail barrel: two parallel flat rails with a narrow gap between them run the front half, wrapped by three ring-shaped capacitor coils spaced along them (the coils are separate parts that can spin), ending in a blunt square muzzle frame. Behind the rails, a boxy receiver with a pistol grip and trigger, a square battery cell that slots into the underside in front of the grip (a separate block), a short skeletal stock, a vent slot on top of the receiver, and a compact 2x optic. The accent stripe runs along the receiver; the counter on the side reads 5."
+    }
+  ],
+  "styles": {
+    "military": "Concept art for an original military sci-fi first-person arena shooter. Grounded, premium, battle-ready look: the soldiers wear powered combat armour in their team colour, a bold saturated orange-red (#ff5a3c) for one team and a deep royal blue (#2f6bff) for the other, so the team reads instantly from any distance and in silhouette. The armour plates are mostly team colour with dark gunmetal (#30353d) secondary plates and a charcoal undersuit at the joints; small glowing visor and light strips. Matte painted metal and composite with subtle edge wear, chunky readable shapes, layered plates, a sense of weight and protection. Designed to be built as a clean game-ready 3D model: big readable forms, bevelled edges, no loose cloth, no tiny greebles. Original design that does not copy any existing game franchise. No text, letters, numbers, logos, emblems, insignia or symbols anywhere in the image.",
+    "team-shell": "Concept art for an original sci-fi first-person arena shooter set inside a training simulation. Clean, sleek, premium look: smooth armour shells with crisp bevelled hard edges over a charcoal undersuit, and small glowing emissive accents. The soldiers' armour shell is painted in their team colour, a bright saturated orange-red (#ff5a3c) for one team and a deep royal blue (#2f6bff) for the other, so the team reads instantly from any distance and in silhouette; a few accent plates are matte off-white. Designed to be built as a clean game-ready 3D model: big simple planes, chunky bevels, flat colour areas, no tiny greebles, no loose cloth, no wear or grime. Original design that does not resemble any existing game franchise. No text, letters, numbers, logos, emblems, insignia or symbols anywhere in the image.",
+    "gun-family": "Concept art for an original grounded sci-fi arena shooter's weapon, from the same family as the guns in the reference image: angular armoured shrouds in matte olive-black composite and satin gunmetal, black polymer grips and fore-ends, one thin painted accent stripe along the body, and one small lit digital counter. Chunky, readable silhouette with crisp bevelled hard edges and clear separate mechanical parts (seams between parts are visible). Designed to be built as a clean game-ready 3D model from simple solids: big readable forms, bevelled edges, no tiny greebles, no wear or grime. A clearly fictional sci-fi prop, not a real firearm. Original design that does not copy any existing game franchise. No text, letters, numbers, logos, emblems, insignia or symbols anywhere in the image, except the digits on the small counter."
+  }
+}

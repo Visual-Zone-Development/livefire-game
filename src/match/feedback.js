@@ -1,0 +1,72 @@
+// What the HUD shows you about the fight, and how long each thing lasts: your hit markers, the arcs
+// toward whoever hit you, the kill feed, splashes, the visor reacting to your shield, your killer's
+// marker, and the shake from shots and blasts. MatchEvents and LocalPlayer set these; tick() fades them.
+
+import { HitPredictor } from './hit-predict.js'
+
+/** Which hit marker wins when several land at once (a Scattergun blast). */
+export const MARKER_RANK = { shield: 1, health: 2, pop: 3, kill: 4 }
+export const HIT_STOP = 0.07 // seconds the effects nearly freeze when you get a kill
+export const POP_STOP = 0.04 // …and, more briefly, when you break a shield
+export const SHARD_TIME = 0.9 // seconds the shards of your own shield fly for when it breaks
+export const FEED_TIME = 6 // seconds a kill stays in the feed
+
+export class Feedback {
+  constructor(world) {
+    this.world = world
+    this.reset()
+  }
+
+  /** A clean slate for a new match. */
+  reset() {
+    this.hit = null // your latest hit marker: { kind, head, t, age, code, n, size }
+    this.predict = new HitPredictor() // your hits as you fire them, awaiting the host's word (hit-predict.js)
+    this.hitFlash = 0 // seconds of the HUD jolt when you're hit
+    this.damage = [] // arcs toward who hit you: { angle, kind, t }
+    this.feed = [] // kill feed lines: { by, to, byTeam, toTeam, head, code, mine, t }
+    this.splash = null // a full-screen moment: { kind, t, ... }
+    this.sway = [0, 0] // the HUD's lag behind fast turns (px)
+    this.killer = null // { id, name, t }: who killed you, marked for a few seconds
+    this.kick = 0 // camera shake, 0..1
+    this.stopT = 0 // seconds left of the hit-stop after a kill
+    this.sprintK = 0 // 0..1, eased: the reticle opens and fades while you sprint
+    this.hudT = Infinity // the clock when the HUD last drew (the reticle's easing steps from it)
+    this.lungeK = 0 // 0..1, eased: the melee chevrons close in when a swing would lunge
+    this.lastRegen = 'full'
+    // Your visor reacting to your shield (hud/visor.js): each counts down from 1.
+    this.fb = { shield: null, broke: 0, shards: 0, health: 0, full: 0 }
+  }
+
+  /** Nearly freeze the effects for a beat (a kill lands with weight; a shield break, a shorter one). */
+  hitStop(seconds = HIT_STOP) {
+    this.stopT = Math.max(this.stopT, seconds)
+    this.world.setEffectsTime(0.12)
+  }
+
+  tick(dt) {
+    if (this.hit) {
+      this.hit.t -= dt
+      this.hit.age = (this.hit.age ?? 0) + dt
+    }
+    if (this.stopT > 0) {
+      this.stopT -= dt
+      if (this.stopT <= 0) this.world.setEffectsTime(1)
+    }
+    this.hitFlash = Math.max(0, this.hitFlash - dt)
+    for (const a of this.damage) a.t -= dt
+    this.damage = this.damage.filter((a) => a.t > 0)
+    for (const f of this.feed) f.t -= dt
+    this.feed = this.feed.filter((f) => f.t > 0)
+    if (this.splash?.t !== undefined && this.splash.kind !== 'pre') this.splash.t -= dt
+    if (this.splash && this.splash.t <= 0) this.splash = null
+    if (this.killer) this.killer.t -= dt
+    const fb = this.fb
+    if (fb.shield) fb.shield.t -= dt / 0.35
+    if (fb.shield?.t <= 0) fb.shield = null
+    fb.broke = Math.max(0, fb.broke - dt / 0.6)
+    fb.shards = Math.max(0, fb.shards - dt / SHARD_TIME)
+    fb.health = Math.max(0, fb.health - dt / 0.6)
+    fb.full = Math.max(0, fb.full - dt / 0.5)
+    this.kick = Math.max(0, this.kick - dt * 3)
+  }
+}

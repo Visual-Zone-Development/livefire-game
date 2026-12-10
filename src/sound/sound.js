@@ -1,0 +1,125 @@
+// Sound for every game event (SOUND.md's event table), placed in 3D with HRTF on the kit's buses.
+//
+// Most events play a sample cut from the Sonniss GDC 2024 bundle (public/audio/sfx, tools/cut_sfx.sh),
+// layered with a little synthesis where it adds weight (your gun's sub). Until a sample has loaded, the
+// synthesised placeholder plays instead, so nothing is ever silent. The announcer lines are the real test takes (public/audio/announcer/*.ogg).
+//
+//   const sound = createSound(audio)       a Sound (or a silent stand-in without Web Audio)
+//   sound.listen(x, y, z, yaw)              each frame, from your eyes
+//   sound.play('shot', { code, pos, own })  see events.js
+//   sound.announce('round-1')               queued (announcer.js): lines never talk over each other
+//   sound.tick()                            each frame, starts the next queued line
+//   const h = sound.loop('rocket', pos)     a looping sound that follows something: h.move(pos), h.stop()
+
+import { Announcer } from '../core/announcer.js'
+import { Mixer } from './mixer.js'
+import { EVENTS, LOOPS } from './events.js'
+
+// Cut from the Sonniss GDC 2024 bundle by tools/cut_sfx.sh (the reload beats and boom by hand), the
+// shield ones layered by tools/shield_sfx.py.
+const SAMPLES = [
+  'mag-out', 'mag-in', 'chamber', 'boom',
+  'shield-hit', 'shield-ricochet', 'shield-break', 'heartbeat', 'heartbeat-heavy', 'recharge', 'recharge-lock',
+  'shot-longshot', 'shot-real', 'shot-deagle', 'shot-ak', 'shot-saiga', 'shot-lynx',
+  'step-1', 'step-2', 'land', 'melee', 'melee-gear', 'melee-hit', 'melee-clang', 'tick-health', 'dry', 'swap', 'bounce', 'ui', 'pickup', 'tick', 'count', 'kill'
+]
+
+// The lines the game says (the Core's lines wait for a Core mode).
+const ANNOUNCER = ['round-1', 'final-round', 'match-point', 'last-one-standing', 'one-enemy-remaining', 'round-won', 'round-lost', 'victory']
+
+export function createSound(audio) {
+  return audio.ctx ? new Sound(audio) : new Silence()
+}
+
+export class Sound {
+  constructor(audio) {
+    this.ctx = audio.ctx
+    this.mixer = new Mixer(audio, SAMPLES)
+    this.voices = {}
+    // Announcer takes load in the background; a line that isn't ready yet is skipped and takes no time.
+    for (const id of ANNOUNCER) audio.load(`audio/announcer/${id}.ogg`).then((b) => (this.voices[id] = b)).catch(() => {})
+    this.announcer = new Announcer({
+      play: (line) => {
+        const b = this.voices[line]
+        if (!b) return 0
+        audio.play(b, { gain: 1.4 })
+        return b.duration
+      }
+    })
+  }
+
+  /** Each frame, from your eyes: where you hear from. */
+  listen(x, y, z, yaw) {
+    // A bad camera value must never stop the frame (an AudioParam set to NaN throws).
+    if (![x, y, z, yaw].every(Number.isFinite)) return
+    try {
+      this.#listen(x, y, z, yaw)
+    } catch {
+      // a sound must never break the game
+    }
+  }
+
+  #listen(x, y, z, yaw) {
+    this.mixer.ear = [x, y, z]
+    const l = this.ctx.listener
+    const fx = Math.sin(yaw), fz = -Math.cos(yaw) // z flipped, as for every sound position
+    if (l.positionX) {
+      l.positionX.value = x
+      l.positionY.value = y
+      l.positionZ.value = -z
+      l.forwardX.value = fx
+      l.forwardY.value = 0
+      l.forwardZ.value = fz
+      l.upX.value = 0
+      l.upY.value = 1
+      l.upZ.value = 0
+    } else {
+      l.setPosition(x, y, -z)
+      l.setOrientation(fx, 0, fz, 0, 1, 0)
+    }
+  }
+
+  play(name, args = {}) {
+    try {
+      EVENTS[name]?.(this.mixer, args)
+    } catch {
+      // a sound must never break the game
+    }
+  }
+
+  /** Queue an announcer line (announcer.js: lines never talk over each other). */
+  announce(line) {
+    this.announcer.say(line, this.ctx.currentTime)
+  }
+
+  /** Each frame: start the next queued line once the last is done. */
+  tick() {
+    try {
+      this.announcer.update(this.ctx.currentTime)
+    } catch {
+      // a sound must never break the game
+    }
+  }
+
+  /** A looping sound that follows something (a rocket's motor): see Mixer.loop. */
+  loop(name, pos) {
+    try {
+      return LOOPS[name]?.(this.mixer, pos) ?? NO_LOOP
+    } catch {
+      return NO_LOOP
+    }
+  }
+}
+
+const NO_LOOP = { move() {}, stop() {} }
+
+/** No Web Audio: every call does nothing. */
+class Silence {
+  listen() {}
+  loop() {
+    return NO_LOOP
+  }
+  play() {}
+  announce() {}
+  tick() {}
+}

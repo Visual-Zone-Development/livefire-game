@@ -1,0 +1,75 @@
+{
+  "relay": {
+    "title": "Late sun",
+    "sky": {"zenith": "#1b2a44", "horizon": "#cdb09a"},
+    "fog": {"color": "#2b2732", "density": 0.009},
+    "grid": "#8a6a52",
+    "surfaces": {"white": "#f1ebe2", "grey": "#cfc8bf", "steel": "#95918e", "dark": "#5d5a5c", "floor": "#6f6b6c", "trench": "#474447", "outer": "#d9d2ca", "deck": "#938e8c"},
+    "grade": {"exposure": 1.3, "contrast": 1.14, "level": 1.88, "vignette": "#0a0806"},
+    "motes": {"color": "#ffe2bd", "count": 90},
+    "backdrop": {"kind": "masts", "tint": "#5e4d5a", "lines": "#e0b88c"},
+    "bake": {"sun": [0, -1, -0.6], "sunColor": [1.0, 0.82, 0.62], "sunEnergy": 2.2, "skyTop": [0.62, 0.63, 0.72], "skyMid": [0.34, 0.3, 0.28], "sky": 1.55, "glow": 0.7, "skyLow": [0.14, 0.125, 0.115]}
+  },
+  "bastion": {
+    "title": "Blue hour",
+    "sky": {"zenith": "#3d4766", "horizon": "#5a6479"},
+    "fog": {"color": "#4b5367", "density": 0.008},
+    "grid": "#4a5a74",
+    "surfaces": {"white": "#eceef1", "grey": "#d6d8dc", "steel": "#9a9ea6", "dark": "#50545c", "floor": "#a9acb2", "trench": "#7a7e86", "outer": "#e2e4e8", "deck": "#c2c5ca"},
+    "grade": {"exposure": 1.15, "contrast": 1.12, "level": 1.88, "vignette": "#05090f", "bloom": {"threshold": 0.85, "weight": 0.22}},
+    "panels": "large",
+    "reflect": {"floor": 0.55, "deck": 0.4, "trench": 0.4},
+    "core": true,
+    "motes": {"color": "#d8e2f0", "count": 70},
+    "backdrop": {"kind": "keep", "tint": "#3a4660", "lines": "#aebbd0"},
+    "bake": {"sun": [0, -1, 0.45], "sunColor": [0.98, 0.98, 1.0], "sunEnergy": 1.6, "skyTop": [0.82, 0.84, 0.88], "skyMid": [0.42, 0.43, 0.45], "sky": 1.5, "glow": 1.3, "skyLow": [0.2, 0.2, 0.21]}
+  },
+  "circuit": {
+    "title": "First light",
+    "sky": {"zenith": "#3b4a66", "horizon": "#c9a7a0"},
+    "fog": {"color": "#4f4c5c", "density": 0.008},
+    "grid": "#7a6a72",
+    "surfaces": {"white": "#f0ede9", "grey": "#d9d5d0", "steel": "#9e9a96", "dark": "#55524f", "floor": "#a8a4a0", "trench": "#807c78", "outer": "#e4e1dc", "deck": "#c4c0bb"},
+    "grade": {"exposure": 1.15, "contrast": 1.12, "level": 1.88, "vignette": "#0b0809", "bloom": {"threshold": 0.85, "weight": 0.22}},
+    "panels": "large",
+    "reflect": {"floor": 0.55, "deck": 0.4, "trench": 0.4},
+    "motes": {"color": "#ffe9dc", "count": 70},
+    "backdrop": {"kind": "span", "tint": "#5a4f5e", "lines": "#e8c2b0"},
+    "bake": {"sun": [0, -1, -0.8], "sunColor": [1.0, 0.9, 0.82], "sunEnergy": 1.7, "skyTop": [0.8, 0.82, 0.88], "skyMid": [0.44, 0.42, 0.42], "sky": 1.5, "glow": 1.3, "skyLow": [0.21, 0.2, 0.2]}
+  },
+  "atrium": {
+    "title": "Lights down",
+    "sky": {"zenith": "#111826", "horizon": "#2c3548"},
+    "fog": {"color": "#1c2433", "density": 0.007},
+    "grid": "#3c5270",
+    "surfaces": {"white": "#eef0f0", "grey": "#d7dbdc", "steel": "#9aa0a3", "dark": "#50565a", "floor": "#a6abad", "trench": "#7c8285", "outer": "#e2e6e7", "deck": "#c2c7c9"},
+    "grade": {"exposure": 1.15, "contrast": 1.12, "level": 1.88, "vignette": "#05070b", "bloom": {"threshold": 0.8, "weight": 0.3}},
+    "panels": "large",
+    "reflect": {"floor": 0.55, "deck": 0.4, "trench": 0.4},
+    "motes": {"color": "#d6e4ff", "count": 60},
+    "backdrop": {"kind": "arcade", "tint": "#1b2332", "lines": "#a9c8ff"},
+    "bake": {"sun": [0, -1, 0.15], "sunColor": [0.97, 0.98, 1.0], "sunEnergy": 1.4, "skyTop": [0.8, 0.83, 0.9], "skyMid": [0.4, 0.42, 0.45], "sky": 1.5, "glow": 1.4, "skyLow": [0.19, 0.2, 0.22]}
+  },
+  "grid": {
+    "title": "Night shift",
+    "sky": {"zenith": "#04070c", "horizon": "#17474d"},
+    "fog": {"color": "#0f2a30", "density": 0.011},
+    "grid": "#2f9c94",
+    "surfaces": {"white": "#dfe8ea", "grey": "#aebbc0", "steel": "#6d7c83", "dark": "#364247", "floor": "#525e66", "trench": "#39444b", "outer": "#bdc8cd", "deck": "#758188"},
+    "grade": {"exposure": 1.3, "contrast": 1.16, "level": 1.88, "vignette": "#020607"},
+    "motes": {"color": "#9dffe6", "count": 110},
+    "backdrop": {"kind": "lattice", "tint": "#2a6a70", "lines": "#58c9b2"},
+    "bake": {"sun": [0, -1, 0], "sunColor": [0.7, 0.9, 1.0], "sunEnergy": 1.5, "skyTop": [0.44, 0.58, 0.64], "skyMid": [0.16, 0.21, 0.24], "sky": 1.5, "glow": 0.7, "skyLow": [0.07, 0.09, 0.1]}
+  },
+  "range": {
+    "title": "Calibration",
+    "sky": {"zenith": "#1c232d", "horizon": "#8d99a8"},
+    "fog": {"color": "#232a33", "density": 0.009},
+    "grid": "#7f8fa1",
+    "surfaces": {"white": "#eceef0", "grey": "#c8ccd1", "steel": "#8b929b", "dark": "#52575e", "floor": "#565c64", "trench": "#3a3f46", "outer": "#d3d6da", "deck": "#81878d"},
+    "grade": {"exposure": 1.3, "contrast": 1.1, "level": 1.88, "vignette": "#07090c"},
+    "motes": {"color": "#ffffff", "count": 40},
+    "backdrop": {"kind": "gates", "tint": "#3a434f", "lines": "#c9d1da"},
+    "bake": {"sun": [0.45, -1, 0], "sunColor": [1.0, 1.0, 1.0], "sunEnergy": 1.7, "skyTop": [0.66, 0.68, 0.72], "skyMid": [0.17, 0.18, 0.2], "sky": 1.3, "glow": 0.7, "skyLow": [0.05, 0.05, 0.055]}
+  }
+}

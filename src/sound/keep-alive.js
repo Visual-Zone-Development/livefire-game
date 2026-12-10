@@ -1,0 +1,82 @@
+// Keeps the game's sound alive through the ways a browser can silence it mid-match.
+//
+// 1. A late pause: the kit (input.js) queues a window pause on a timer but resumes at once, so a quick
+//    alt-tab, a notification or an overlay can run the resume first and the pause after it. The kit's
+//    audio.js then mutes the master bus and nothing unmutes it (the game's own Resume doesn't), so the
+//    whole game goes silent until the next focus change. While the page is visible, focused and not
+//    paused by the launcher, we unmute it again.
+// 2. A suspended or interrupted context (a phone call, Siri, headphones switching, an output device
+//    change): the kit only resumes it on a key or a click, and a controller press isn't a gesture the
+//    browser accepts. We try again when the page comes back, on any tap, and now and then from the frame.
+//
+//   const keep = new AudioKeepAlive(audio, input)   once, after createAudio
+//   keep.tick(now)                                   each frame (now in seconds)
+//   keep.state()                                     { state, gain, muted } for ?debug
+//
+// The rules (shouldUnmute, shouldResume) are pure so they're tested in node; the class touches the DOM
+// only when it's made.
+
+/** Whether the master bus should be unmuted again: it's muted, and nothing that should mute it still holds. */
+export function shouldUnmute({ muted, hidden, focused, launcherPaused }) {
+  return !!muted && !hidden && !!focused && !launcherPaused
+}
+
+/** Whether to ask the context to resume: it isn't running, the page is visible, and we haven't just asked. */
+export function shouldResume({ state, hidden, now, lastTry, every = KEEP_ALIVE.retry }) {
+  if (!state || state === 'running' || state === 'closed' || hidden) return false
+  return now - lastTry >= every
+}
+
+export const KEEP_ALIVE = {
+  retry: 1 // seconds between tries to resume a stopped context from the frame loop
+}
+
+export class AudioKeepAlive {
+  constructor(audio, input) {
+    this.audio = audio
+    this.input = input
+    this.muted = false // what the kit's mute() last did, as far as we can tell (it doesn't say)
+    this.lastTry = -Infinity
+    const ctx = audio.ctx
+    if (!ctx) return
+    // Registered after audio.js's own listeners, so this sees the mute it just made.
+    input.onPause(() => (this.muted = true))
+    input.onResume(() => {
+      if (!document.hidden && !input.paused) this.muted = false // audio.js unmuted it
+    })
+    const wake = () => this.#resume(true)
+    ctx.addEventListener?.('statechange', () => this.#resume(false))
+    document.addEventListener('visibilitychange', wake)
+    addEventListener('focus', wake)
+    addEventListener('pageshow', wake)
+    // iOS only accepts these as gestures that may start audio (not pointerdown on touch).
+    addEventListener('touchend', wake, { passive: true })
+    addEventListener('click', wake)
+  }
+
+  /** Each frame: unmute after a late pause, and retry a stopped context once a second. */
+  tick(now) {
+    if (!this.audio.ctx) return
+    const hidden = document.hidden
+    if (shouldUnmute({ muted: this.muted, hidden, focused: document.hasFocus(), launcherPaused: this.input.paused })) {
+      this.muted = false
+      this.audio.unmute()
+    }
+    if (shouldResume({ state: this.audio.ctx.state, hidden, now, lastTry: this.lastTry })) {
+      this.lastTry = now
+      this.audio.unlock()
+    }
+  }
+
+  /** What the sound is doing, for the ?debug overlay and for checking a silent game by hand. */
+  state() {
+    const ctx = this.audio.ctx
+    return { state: ctx?.state ?? 'none', gain: this.audio.buses.master?.gain.value ?? 0, muted: this.muted }
+  }
+
+  #resume(always) {
+    const ctx = this.audio.ctx
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return
+    if (always || shouldResume({ state: ctx.state, hidden: false, now: performance.now() / 1000, lastTry: this.lastTry })) this.audio.unlock()
+  }
+}

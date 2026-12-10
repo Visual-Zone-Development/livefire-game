@@ -1,0 +1,16 @@
+{
+  "fps": 30,
+  "clips": {
+    "idle_ready": {
+      "seconds": 8.0,
+      "frames": 240
+    },
+    "stop": {
+      "seconds": 0.6,
+      "frames": 18
+    }
+  },
+  "soldier": "d751d1cda5ee4695",
+  "script": "60d198fd271c6b66",
+  "moves": "c3fb38e5a7d200d0"
+}

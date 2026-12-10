@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+html,body{margin:0;height:100%;background:#11151c;color:#e8ecf2;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;display:block;width:100%;height:100%}
+#hud{position:fixed;left:12px;top:12px;background:rgba(10,14,20,.72);padding:8px 12px;border-radius:8px;pointer-events:none;font-variant-numeric:tabular-nums}
+#hud b{font-weight:600}
+#mini{position:fixed;right:12px;top:12px;background:rgba(10,14,20,.72);border-radius:8px}
+#bar{position:fixed;left:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:#e8ecf2;background:#273142;border:1px solid #3b4a61;border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{background:#324058}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(8,11,16,.78);cursor:pointer}
+#start div{max-width:520px;background:#1a212d;border:1px solid #3b4a61;border-radius:12px;padding:20px 24px}
+#start h1{margin:0 0 8px;font-size:20px}
+#start p{margin:6px 0;color:#b9c3d2}
+kbd{background:#273142;border:1px solid #3b4a61;border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;opacity:.7;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="cross"></div>
+<div id="hud"></div>
+<canvas id="mini" width="300" height="130"></canvas>
+<div id="bar">
+  <button id="red">Red spawn (1)</button><button id="blue">Blue spawn (2)</button><button id="fly">Fly: off (F)</button>
+</div>
+<div id="start"><div>
+  <h1 id="h1"></h1>
+  <p>Click to walk the map at the game's own speeds and eye height.</p>
+  <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · mouse looks · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump, or pull up onto a ledge you're facing · <kbd>C</kbd> crouch</p>
+  <p><kbd>1</kbd> Red spawn · <kbd>2</kbd> Blue spawn · <kbd>F</kbd> fly · <kbd>Esc</kbd> frees the mouse. If the mouse can't be captured, drag to look or use the arrow keys.</p>
+  <p>The timer starts when you leave a spawn, so you can see how long a run to a position takes.</p>
+</div></div>
+<script id="data" type="application/json">__DATA__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const { plan, body: B, move: M, colours } = JSON.parse(document.getElementById('data').textContent)
+document.getElementById('h1').textContent = plan.name + ' walkthrough'
+const $ = (id) => document.getElementById(id)
+
+// Plan space is x along, z north, y up. three.js is right-handed with y up, so north is -z here.
+const boxes = plan.boxes.map((b) => ({ kind: b.kind, x0: b.x0, x1: b.x1, z0: -b.z1, z1: -b.z0, y0: b.y0, y1: b.y1 }))
+const ramps = plan.ramps.map((r) => ({ x0: r.x0, x1: r.x1, z0: -r.z1, z1: -r.z0, y0: r.y0, y1: r.y1, rise: r.rise === '+z' ? '-z' : r.rise === '-z' ? '+z' : r.rise }))
+function rampY(r, x, z) {
+  const t = r.rise === '+x' ? (x - r.x0) / (r.x1 - r.x0) : r.rise === '-x' ? (r.x1 - x) / (r.x1 - r.x0) : r.rise === '+z' ? (z - r.z0) / (r.z1 - r.z0) : (r.z1 - z) / (r.z1 - r.z0)
+  return r.y0 + (r.y1 - r.y0) * Math.min(1, Math.max(0, t))
+}
+
+// ---- the scene ----
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true })
+const scene = new THREE.Scene()
+scene.background = new THREE.Color('#aab6c8')
+scene.fog = new THREE.Fog('#aab6c8', 40, 140)
+const camera = new THREE.PerspectiveCamera(80, 1, 0.05, 300)
+camera.rotation.order = 'YXZ'
+scene.add(new THREE.HemisphereLight('#ffffff', '#5a6170', 0.68))
+const sun = new THREE.DirectionalLight('#ffffff', 0.42); sun.position.set(0.3, 1, 0.45); scene.add(sun)
+const mats = new Map()
+const mat = (kind) => { if (!mats.has(kind)) mats.set(kind, new THREE.MeshLambertMaterial({ color: colours[kind] ?? '#8a93a3', side: THREE.DoubleSide })); return mats.get(kind) }
+const edge = new THREE.LineBasicMaterial({ color: '#1c222c', transparent: true, opacity: 0.55 })
+for (const b of boxes) {
+  const g = new THREE.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0)
+  const m = new THREE.Mesh(g, mat(b.kind)); m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); scene.add(m)
+  if (b.kind !== 'floor') { const l = new THREE.LineSegments(new THREE.EdgesGeometry(g), edge); l.position.copy(m.position); scene.add(l) }
+}
+for (const r of ramps) {
+  const c = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(([x, z]) => [x, z, rampY(r, x, z)])
+  const top = c.map(([x, z, y]) => [x, y, z]), bot = c.map(([x, z]) => [x, r.y0, z])
+  const quads = [[top[0], top[3], top[2], top[1]], [bot[0], bot[1], bot[2], bot[3]]]
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quads.push([top[i], top[j], bot[j], bot[i]]) }
+  const v = []
+  for (const [a, b2, c2, d] of quads) v.push(...a, ...b2, ...c2, ...a, ...c2, ...d)
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals()
+  scene.add(new THREE.Mesh(g, mat('ramp')))
+  scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), edge))
+}
+// a 1 m grid on the ground, to judge distances by
+const [W, D] = plan.size
+const grid = new THREE.GridHelper(Math.max(W, D), Math.max(W, D), '#5f6876', '#5f6876'); grid.position.y = 0.01; grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid)
+// markers: the Core, weapon pads, goals and spawns
+const MARK = { core: '#8a5cf0', goal: null, spawn: null }
+const spawns = { red: [], blue: [] }
+for (const p of plan.points) {
+  const x = p.x, z = -p.z, y = p.y ?? 0
+  if (p.kind === 'spawn') spawns[p.team].push({ x, z, y })
+  if (p.kind.startsWith('route-')) continue
+  const colour = p.kind === 'core' ? '#8a5cf0' : p.kind.startsWith('pad-') ? '#ffd166' : colours['team-' + p.team]
+  const flat = p.kind === 'spawn' || p.kind === 'goal'
+  const g = flat ? new THREE.CylinderGeometry(p.kind === 'goal' ? 2 : 0.45, p.kind === 'goal' ? 2 : 0.45, 0.04, 28) : new THREE.OctahedronGeometry(0.3)
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: colour, transparent: flat, opacity: p.kind === 'goal' ? 0.35 : 0.9 }))
+  m.position.set(x, y + (flat ? 0.03 : 1), z); scene.add(m)
+}
+
+// ---- walking: the game's own body and speeds ----
+const P = { x: 0, y: 0, z: 0, vy: 0, yaw: 0, pitch: 0, ground: true, crouch: false, fly: false, t0: null, from: null, pull: null }
+const tall = () => (P.crouch ? B.crouchHeight : B.height)
+function blocked(x, z, feet) {
+  const top = feet + tall(), r = B.radius
+  for (const b of boxes) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 > feet + B.stepHeight && b.y0 < top) return true
+  for (const q of ramps) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && rampY(q, x, z) > feet + B.stepHeight && q.y0 < top) return true
+  return false
+}
+function groundAt(x, z, feet) {
+  let g = -50
+  const r = B.radius * 0.6
+  for (const b of boxes) if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r && b.y1 <= feet + B.stepHeight && b.y1 > g) g = b.y1
+  for (const q of ramps) if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1) { const y = rampY(q, x, z); if (y <= feet + B.stepHeight && y > g) g = y }
+  return g
+}
+function spawn(team) {
+  const s = spawns[team][1] ?? spawns[team][0] ?? { x: 0, z: 0, y: 0 }
+  Object.assign(P, { x: s.x, z: s.z, y: s.y, vy: 0, pitch: 0, yaw: team === 'red' ? -Math.PI / 2 : Math.PI / 2, t0: null, from: { x: s.x, z: s.z, team }, pull: null })
+}
+// Space while facing a ledge within reach pulls you up onto it, as the game's clamber does.
+function ledge() {
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw)
+  for (const d of [B.radius + 0.2, B.radius + 0.5]) {
+    const x = P.x + fx * d, z = P.z + fz * d
+    let top = null
+    for (const b of boxes) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 > P.y + B.stepHeight && b.y1 <= P.y + M.clamberReach && (top === null || b.y1 > top)) top = b.y1
+    if (top !== null && !blocked(x, z, top)) return { x, z, y: top }
+  }
+  return null
+}
+const keys = new Set()
+function step(dt) {
+  if (P.pull) { // the pull-up: a short glide to the top of the ledge
+    P.pull.t += dt / M.clamberTime
+    const k = Math.min(1, P.pull.t), a = P.pull.a, b = P.pull.b
+    P.x = a.x + (b.x - a.x) * k; P.z = a.z + (b.z - a.z) * k; P.y = a.y + (b.y - a.y) * Math.min(1, k * 1.4)
+    if (k >= 1) { P.pull = null; P.vy = 0; P.ground = true }
+    return
+  }
+  const turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0), tilt = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0)
+  P.yaw += turn * 2.2 * dt; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch + tilt * 1.6 * dt))
+  let f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)
+  const n = Math.hypot(f, s) || 1; f /= n; s /= n
+  P.crouch = keys.has('KeyC') && !P.fly
+  const sprinting = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && f > 0 && !P.crouch
+  const speed = P.fly ? 16 : P.crouch ? M.crouchSpeed : sprinting ? M.sprint : M.walk
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw)
+  const dx = (fx * f - fz * s) * speed * dt, dz = (fz * f + fx * s) * speed * dt
+  if (P.fly) {
+    P.x += dx; P.z += dz; P.y += ((keys.has('Space') ? 1 : 0) - (keys.has('KeyC') ? 1 : 0)) * 8 * dt
+  } else {
+    if (!blocked(P.x + dx, P.z, P.y)) P.x += dx
+    if (!blocked(P.x, P.z + dz, P.y)) P.z += dz
+    P.vy -= M.gravity * dt
+    let ny = P.y + P.vy * dt
+    if (P.vy > 0 && blocked(P.x, P.z, ny)) { ny = P.y; P.vy = 0 } // head on a ceiling
+    const g = groundAt(P.x, P.z, P.y)
+    if (ny <= g || (P.ground && P.vy <= 0 && P.y - g <= B.stepHeight)) { P.y = g; P.vy = 0; P.ground = true } else { P.y = ny; P.ground = false }
+    if (P.y < -20) spawn(P.from?.team ?? 'red')
+  }
+  P.x = Math.max(-W / 2 - 3, Math.min(W / 2 + 3, P.x)); P.z = Math.max(-D / 2 - 3, Math.min(D / 2 + 3, P.z))
+  if (P.from && P.t0 === null && Math.hypot(P.x - P.from.x, P.z - P.from.z) > 0.3) P.t0 = performance.now()
+}
+function jump() {
+  if (P.fly || P.pull) return
+  const l = ledge()
+  if (l) { P.pull = { t: 0, a: { x: P.x, y: P.y, z: P.z }, b: l }; return }
+  if (P.ground) { P.vy = M.jumpVel; P.ground = false }
+}
+
+// ---- input ----
+const canvas = $('view')
+let locked = false, dragging = false
+const begin = () => { $('start').style.display = 'none'; try { const p = canvas.requestPointerLock?.(); p?.catch?.(() => {}) } catch {} }
+$('start').onclick = begin
+canvas.onclick = () => { if (!locked) begin() }
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas })
+canvas.addEventListener('mousedown', () => (dragging = true)); addEventListener('mouseup', () => (dragging = false))
+addEventListener('mousemove', (e) => {
+  if (!locked && !dragging) return
+  P.yaw -= e.movementX * 0.0024; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY * 0.0024))
+})
+const setFly = (on) => { P.fly = on; P.vy = 0; $('fly').textContent = `Fly: ${on ? 'on' : 'off'} (F)` }
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+  if (e.repeat) return
+  keys.add(e.code)
+  if (e.code === 'Space') jump()
+  if (e.code === 'Digit1') spawn('red')
+  if (e.code === 'Digit2') spawn('blue')
+  if (e.code === 'KeyF') setFly(!P.fly)
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => keys.clear())
+$('red').onclick = () => spawn('red'); $('blue').onclick = () => spawn('blue'); $('fly').onclick = () => setFly(!P.fly)
+
+// ---- the map in the corner ----
+const mini = $('mini'), mc = mini.getContext('2d')
+const MS = Math.min(300 / (W + 2), 200 / (D + 2)); mini.width = Math.round((W + 2) * MS); mini.height = Math.round((D + 2) * MS)
+const mx = (x) => (x + W / 2 + 1) * MS, mz = (z) => (z + D / 2 + 1) * MS
+function drawMini() {
+  mc.clearRect(0, 0, mini.width, mini.height)
+  for (const upper of [false, true]) for (const b of boxes) {
+    if (b.kind === 'floor' || (b.y1 >= 2.9 && b.y1 - b.y0 < 0.5) !== upper) continue
+    mc.globalAlpha = upper ? 0.45 : 0.9; mc.fillStyle = colours[b.kind] ?? '#8a93a3'
+    mc.fillRect(mx(b.x0), mz(b.z0), Math.max(1, (b.x1 - b.x0) * MS), Math.max(1, (b.z1 - b.z0) * MS))
+  }
+  mc.globalAlpha = 0.6; mc.fillStyle = colours.ramp
+  for (const r of ramps) mc.fillRect(mx(r.x0), mz(r.z0), (r.x1 - r.x0) * MS, (r.z1 - r.z0) * MS)
+  mc.globalAlpha = 1; mc.fillStyle = '#fff'; mc.strokeStyle = '#000'
+  mc.save(); mc.translate(mx(P.x), mz(P.z)); mc.rotate(-P.yaw)
+  mc.beginPath(); mc.moveTo(0, -7); mc.lineTo(4.5, 5); mc.lineTo(-4.5, 5); mc.closePath(); mc.fill(); mc.stroke(); mc.restore()
+}
+
+// ---- the loop ----
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix() }
+addEventListener('resize', resize); resize()
+spawn('red')
+let last = performance.now(), eye = B.eye
+function frame(now) {
+  let dt = Math.min(0.1, (now - last) / 1000); last = now
+  for (; dt > 0; dt -= 1 / 120) step(Math.min(dt, 1 / 120))
+  eye += ((P.crouch ? B.crouchEye : B.eye) - eye) * 0.25
+  camera.position.set(P.x, P.y + eye, P.z); camera.rotation.set(P.pitch, P.yaw, 0)
+  renderer.render(scene, camera)
+  drawMini()
+  const secs = P.t0 === null ? 0 : (now - P.t0) / 1000
+  const far = P.from ? Math.hypot(P.x - P.from.x, P.z - P.from.z) : 0
+  $('hud').innerHTML = `<b>${plan.name}</b> ${W} × ${D} m<br>From ${P.from?.team ?? ''} spawn: <b>${secs.toFixed(1)} s</b>, ${far.toFixed(0)} m away<br>Height ${P.y.toFixed(1)} m${P.fly ? ' · flying' : ''}`
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "plan": "concept/maps/atrium.json",
+  "sha256": "5a5cb8cee180589b6235c2709e0f87bdff84936119a747215f0d39371ea69c6b",
+  "size": 2048,
+  "samples": 256,
+  "light": {
+    "sun": [
+      0,
+      -1,
+      0.15
+    ],
+    "sunColor": [
+      0.97,
+      0.98,
+      1.0
+    ],
+    "sunEnergy": 1.4,
+    "skyTop": [
+      0.8,
+      0.83,
+      0.9
+    ],
+    "skyMid": [
+      0.4,
+      0.42,
+      0.45
+    ],
+    "sky": 1.5,
+    "glow": 1.4,
+    "skyLow": [
+      0.19,
+      0.2,
+      0.22
+    ]
+  },
+  "surfaces": {
+    "white": "#eef0f0",
+    "grey": "#d7dbdc",
+    "steel": "#9aa0a3",
+    "dark": "#50565a",
+    "floor": "#a6abad",
+    "trench": "#7c8285",
+    "outer": "#e2e6e7",
+    "deck": "#c2c7c9"
+  }
+}

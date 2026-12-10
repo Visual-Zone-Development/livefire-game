@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+/* A level editor built for one game (build.mjs inlines its config and level).
+   The level is the picture: it fills the page beside one column of tools. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#15171b);--panel:light-dark(#fff,#20232a);--ink:light-dark(#15171b,#e8eaee);--mute:light-dark(#5d636e,#a2a8b3);--line:light-dark(#d0d3d9,#343842);--floor:light-dark(#f7f7f8,#272a31);--grid:light-dark(#e1e3e8,#343842);--sel:#ff9f1c;--bad:#e5383b;--ok:#2b9348}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+header{padding:14px max(2vw,14px) 6px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
+h1{font-size:24px;line-height:1.1;margin:0}
+header p{margin:0;color:var(--mute);max-width:75ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:6px max(2vw,14px);align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;border-radius:0}
+button,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--mute)}button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+button.go{background:var(--ok);color:#fff;border-color:var(--ok);font-weight:600}
+label.tog{display:inline-flex;gap:6px;align-items:center;min-height:40px;padding:0 4px;cursor:pointer}
+label.tog input{width:18px;height:18px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;padding:6px max(2vw,14px) 24px}
+.mapwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;height:clamp(420px,calc(100vh - 210px),1100px);position:relative;touch-action:none;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.pal{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pal button{display:flex;gap:8px;align-items:center;text-align:left;padding:6px 8px;font-size:14px;touch-action:none}
+.pal h3{grid-column:1/-1;font-size:13px;color:var(--mute);margin:6px 0 0;font-weight:600}
+.sw{width:18px;height:18px;border-radius:3px;flex:none;border:1px solid #0003;background-size:cover;image-rendering:pixelated}
+.ins{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 8px;align-items:center}
+.ins input,.ins select,textarea{font:inherit;font-size:16px;width:100%;min-height:38px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.ins span{color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.muted{color:var(--mute);font-size:13px;margin:4px 0 0}
+ol.ch{margin:0;padding-left:20px;font-size:14px;max-height:230px;overflow:auto}
+ol.ch li{margin:2px 0}
+ul.warn{margin:0;padding-left:18px;font-size:14px;color:var(--bad)}
+#status{font-size:13px;color:var(--mute)}
+svg text{pointer-events:none}
+.pc{stroke:#0007;stroke-width:var(--hair);cursor:grab}
+.pc.slab{fill-opacity:.5}.pc.ghost{opacity:.16;pointer-events:none}.pc.lock{cursor:default;pointer-events:none}
+.pc.sel{stroke:var(--sel);stroke-width:calc(var(--hair)*3)}
+.orig{fill:none;stroke:var(--sel);stroke-width:var(--hair);stroke-dasharray:calc(var(--hair)*4) calc(var(--hair)*3);pointer-events:none}
+.hd{fill:#fff;stroke:var(--sel);stroke-width:var(--hair);cursor:nwse-resize}
+.note{cursor:grab}
+.pa{cursor:grab}
+#tip{position:absolute;left:10px;top:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;pointer-events:none;max-width:calc(100% - 170px)}
+#zoom{position:absolute;right:10px;top:10px;display:flex;gap:4px}
+#zoom button{min-height:34px;padding:2px 10px}
+#drag{position:fixed;pointer-events:none;z-index:9;padding:4px 8px;border-radius:6px;background:var(--ink);color:var(--panel);font-size:13px;display:none}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.mapwrap{height:min(75vh,680px)}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p id="intro"></p>
+</header>
+<div class="bar" id="bar">
+  <span class="seg" id="views" role="group" aria-label="View"></span>
+  <span id="shapebar" style="display:contents"></span>
+  <label class="tog" id="mirrorwrap"><input type="checkbox" id="mirror" checked> Mirror to the other side</label>
+  <label class="tog">Snap <select id="snap"></select></label>
+  <button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Shift+Z">Redo</button>
+  <button id="reset">Reset</button>
+  <button class="go" id="save">Save</button>
+  <span id="status" role="status"></span>
+</div>
+<main>
+  <div class="mapwrap"><svg id="map" aria-label="The level"></svg><div id="tip"></div>
+    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div></div>
+  <div class="side">
+    <section class="card"><h2>Add</h2><div class="pal" id="pal"></div>
+      <p class="muted" id="palhelp">Drag a piece onto the level, or click it to drop it in the middle of the view.</p></section>
+    <section class="card" id="inspector"></section>
+    <section class="card" id="checkcard" hidden><h2>Checks</h2><ul class="warn" id="checks"></ul></section>
+    <section class="card"><h2>Changes</h2><ol class="ch" id="changes"></ol><p class="muted" id="nochange">None yet.</p>
+      <div class="row"><button id="copy">Copy JSON</button></div><textarea id="jsonout" rows="5" hidden readonly aria-label="The level as JSON"></textarea></section>
+    <section class="card"><h2>Key</h2><div id="key" class="pal"></div><p class="muted" id="keyhelp"></p></section>
+  </div>
+</main>
+<div id="drag"></div>
+<script id="le-data" type="application/json">__DATA__</script>
+<script>
+__SCRIPT__
+</script>
+</body>
+</html>

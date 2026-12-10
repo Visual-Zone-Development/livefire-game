@@ -1,0 +1,54 @@
+<!doctype html><meta charset=utf-8>
+<!--
+  Livefire's library art (art/cover.png 720x500, art/hero.png 3840x900), from the game itself.
+  1. node tools/art/shoot.mjs tools/art/action.json renders the firefight on Bastion's Core deck twice (a Red push up the west ramp against Blues holding the deck):
+     hero-raw.png (3840x900) and cover-raw.png (1440x1000), next to this page.
+  2. Open this page from a server on this folder, with chakra-petch-latin-700-normal.woff2 (npm
+     @fontsource/chakra-petch, a font the cover-art rules allow) beside it. It adds the title to the cover and
+     the dark bands the launcher needs (the banner's lower left stays dark for the launcher's own title), and
+     leaves two canvases, #cover and #hero: save them, and resize the cover to 720x500.
+  No generated art: the soldiers, guns, poses and muzzle flashes are the game's own. No tracers (owner's call, 2026-12-03).
+-->
+<style>@font-face{font-family:CP;font-weight:700;src:url(chakra-petch-latin-700-normal.woff2)}body{margin:0;background:#111}</style><body>
+<script>
+const load = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = src })
+async function cover() {
+  const W = 1440, H = 1000
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.id = 'cover'
+  const x = c.getContext('2d')
+  x.drawImage(await load('cover-raw.png'), 0, 0, W, H)
+  let g = x.createLinearGradient(0, 0, 0, 460)
+  g.addColorStop(0, 'rgba(5,8,15,0.85)'); g.addColorStop(1, 'rgba(5,8,15,0)')
+  x.fillStyle = g; x.fillRect(0, 0, W, 460)
+  g = x.createLinearGradient(0, 780, 0, H)
+  g.addColorStop(0, 'rgba(5,8,15,0)'); g.addColorStop(1, 'rgba(5,8,15,0.6)')
+  x.fillStyle = g; x.fillRect(0, 780, W, 220)
+  x.textBaseline = 'alphabetic'
+  x.fillStyle = '#ff5a3c'
+  x.beginPath(); x.moveTo(92, 78); x.lineTo(152, 78); x.lineTo(144, 92); x.lineTo(84, 92); x.closePath(); x.fill()
+  x.font = '700 42px CP'; x.letterSpacing = '10px'; x.fillText('4 V 4 ARENA SHOOTER', 176, 98)
+  x.font = '700 250px CP'; x.letterSpacing = '6px'
+  const tx = 70, ty = 318
+  x.fillStyle = '#05080f'; x.fillText('LIVEFIRE', tx + 10, ty + 12)
+  x.lineJoin = 'round'; x.lineWidth = 24; x.strokeStyle = '#05080f'; x.strokeText('LIVEFIRE', tx, ty)
+  x.fillStyle = '#f4f6fa'; x.fillText('LIVEFIRE', tx, ty)
+  document.body.append(c)
+}
+async function hero() {
+  const W = 3840, H = 900
+  const c = document.createElement('canvas'); c.width = W; c.height = H; c.id = 'hero'
+  const x = c.getContext('2d')
+  x.drawImage(await load('hero-raw.png'), 0, 0, W, H)
+  let g = x.createLinearGradient(0, 0, 1000, 0)
+  g.addColorStop(0, 'rgba(5,8,15,0.88)'); g.addColorStop(1, 'rgba(5,8,15,0)')
+  x.fillStyle = g; x.fillRect(0, 0, 1000, H)
+  g = x.createLinearGradient(W, 0, W - 600, 0)
+  g.addColorStop(0, 'rgba(5,8,15,0.6)'); g.addColorStop(1, 'rgba(5,8,15,0)')
+  x.fillStyle = g; x.fillRect(W - 600, 0, 600, H)
+  g = x.createLinearGradient(0, 560, 0, H)
+  g.addColorStop(0, 'rgba(5,8,15,0)'); g.addColorStop(1, 'rgba(5,8,15,0.75)')
+  x.fillStyle = g; x.fillRect(0, 560, W, H - 560)
+  document.body.append(c)
+}
+document.fonts.load('700 40px CP').then(() => Promise.all([cover(), hero()])).then(() => (window.__done = true))
+</script>

@@ -1,0 +1,60 @@
+{
+  "model": "gpt-4o-mini-tts",
+  "voice": "cedar",
+  "format": "opus",
+  "instructions": "You are the hype announcer of a futuristic esports arena, calling a live match to a roaring crowd. Big, booming, larger than life and full of energy. Punch the key word hard, let the pitch rise and fall dramatically, and stretch the final word for drama. Gritty and commanding, like a stadium fight announcer. Bad news for the listener (round lost, last one standing) is tense and urgent rather than cheerful. Keep it short and crisp, no breath before or after.",
+  "lines": [
+    {
+      "id": "round-1",
+      "text": "Round... ONE!"
+    },
+    {
+      "id": "final-round",
+      "text": "FINAL... ROUND!"
+    },
+    {
+      "id": "match-point",
+      "text": "MATCH... POINT!"
+    },
+    {
+      "id": "engage",
+      "text": "ENGAGE!"
+    },
+    {
+      "id": "last-one-standing",
+      "text": "Last one STANDING!"
+    },
+    {
+      "id": "one-enemy-remaining",
+      "text": "One enemy... REMAINING!"
+    },
+    {
+      "id": "core-taken",
+      "text": "Core TAKEN!"
+    },
+    {
+      "id": "core-dropped",
+      "text": "Core DROPPED!"
+    },
+    {
+      "id": "core-captured",
+      "text": "Core... CAPTURED!"
+    },
+    {
+      "id": "enemy-team-eliminated",
+      "text": "Enemy team... ELIMINATED!"
+    },
+    {
+      "id": "round-won",
+      "text": "Round... WON!"
+    },
+    {
+      "id": "round-lost",
+      "text": "Round... LOST."
+    },
+    {
+      "id": "victory",
+      "text": "VICTORY!"
+    }
+  ]
+}

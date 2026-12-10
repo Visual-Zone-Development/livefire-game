@@ -1,0 +1,115 @@
+// Every menu outside the match: what's on each, and where it sits. The kit's menu.js handles input
+// and layout; hud/ui.js draws them in the cover-art style (screens.js).
+import { createMenu } from '../menu.js'
+import { createSettingsScreen } from '../settings.js'
+import { TUNING } from '../core/tuning.js'
+import { PAD_DEFAULTS } from '../core/aim.js'
+import { MatchSetup } from './match-setup.js'
+import { W } from '../hud/canvas.js'
+
+/** Menus sit in a column on the left, over the title shot's open side. */
+export const LEFT = 96
+export const column = (width) => ({ x: LEFT + width / 2, width, height: 58, gap: 10 })
+
+/** Where match setup's menu and its map panel start (px from the top). */
+export const SETUP_TOP = 236
+
+/** One line about the selected title item, under the menu. */
+export const TITLE_DESC = {
+  play: 'Four against four with friends, on any device',
+  practice: 'Pick the mode, map, team size and rules, then play',
+  range: 'Try every gun on target dummies, with no clock',
+  howto: 'The controls for the device in your hands',
+  settings: 'Sound, controls, look speed and graphics',
+  'quit-to-library': 'Back to your games'
+}
+
+/** A page of up to nine value rows: a little tighter than the main menus, so Back clears the hints. */
+export const tallColumn = (width) => ({ ...column(width), height: 50, gap: 8, y: 158 })
+/** Match setup's rows: up to nine of them beside the map panel. */
+export const setupColumn = () => ({ ...column(440), height: 46, gap: 6, y: SETUP_TOP })
+
+/**
+ * The results screen's buttons, bottom right as on the design canvas. Their place follows the
+ * screen's right edge, and a kit menu can't be moved, so game.js builds a new one when the window
+ * changes shape.
+ */
+export function resultsMenu() {
+  return createMenu(
+    [
+      { id: 'rematch', label: 'Rematch' },
+      { id: 'setup', label: 'Change setup' }, // Practice only: game.js greys it out online
+      { id: 'title', label: 'Quit to title' }
+    ],
+    { ...column(360), x: W - 96 - 180, y: 566 }
+  )
+}
+
+export function createMenus({ settings, audio }) {
+  const options = column(440)
+  const title = createMenu(
+    [
+      // PushPlay's check needs an online game's first item to open the lobby.
+      { id: 'play', label: 'Play online' },
+      { id: 'practice', label: 'Play vs bots' },
+      { id: 'range', label: 'Shooting range' },
+      { id: 'howto', label: 'How to play' },
+      { id: 'settings', label: 'Settings' }
+    ],
+    { ...options, y: 350 }
+  )
+  // Play vs bots: the mode, map, teams, bots and the mode's rules (match-setup.js). Narrow enough to
+  // leave the right side for the map panel (setup-panel.js), and tight enough for nine rows.
+  const setup = new MatchSetup({ saved: settings.data, layout: setupColumn() })
+  const pause = createMenu(
+    [
+      { id: 'resume', label: 'Resume' },
+      { id: 'howto', label: 'How to play' },
+      { id: 'settings', label: 'Settings' },
+      { id: 'title', label: 'Quit to title' }
+    ],
+    { ...options, y: 330 }
+  )
+  const results = resultsMenu()
+  const settingsScreen = createSettingsScreen({
+    settings,
+    audio,
+    x: LEFT + 340,
+    y: 158,
+    width: 680,
+    extra: [
+      { id: 'quality', label: 'Graphics', type: 'choice', value: settings.data.quality, options: [{ value: 'high', label: 'High' }, { value: 'low', label: 'Low (Steam Deck)' }] },
+      { id: 'controls', label: 'Controls' } // opens the Controls page (all of it doesn't fit on one screen)
+    ]
+  })
+  // The Controls and Controller pages: values land in settings.data and are saved on Back, like the kit's settings.
+  const item = (it) => ({ ...it, value: settings.data[it.id] ?? it.value, onChange: (v) => (settings.data[it.id] = v) })
+  const speed = (id, label, value = 5) => item({ id, label, type: 'range', value, min: 1, max: 10, step: 1, format: (v) => `${v}` })
+  const controls = createMenu(
+    [
+      speed('look', 'Mouse / key look speed'),
+      speed('lookY', 'Up and down speed'),
+      item({ id: 'fov', label: 'Field of view', type: 'range', value: TUNING.look.fov, min: 65, max: 110, step: 1, format: (v) => `${v}°` }),
+      item({ id: 'invert', label: 'Invert look', type: 'toggle', value: false }),
+      { id: 'controller', label: 'Controller' }, // opens the Controller page
+      { id: 'back', label: 'Back' }
+    ],
+    tallColumn(680)
+  )
+  // Everything the stick does (aim.js padLookRates, stickShape and aimAssist read these).
+  const controller = createMenu(
+    [
+      speed('padLook', 'Look speed: across', PAD_DEFAULTS.padLook),
+      speed('padLookY', 'Look speed: up and down', PAD_DEFAULTS.padLookY),
+      speed('padZoomLook', 'Look speed: zoomed', PAD_DEFAULTS.padZoomLook),
+      item({ id: 'padAccel', label: 'Look acceleration', type: 'choice', value: PAD_DEFAULTS.padAccel, options: [{ value: 'off', label: 'Off' }, { value: 'low', label: 'Low' }, { value: 'normal', label: 'Normal' }, { value: 'high', label: 'High' }] }),
+      item({ id: 'deadzone', label: 'Stick dead zone', type: 'range', value: PAD_DEFAULTS.deadzone, min: 0, max: 25, step: 1, format: (v) => `${v}%` }),
+      item({ id: 'aimAssist', label: 'Aim assist', type: 'toggle', value: true }),
+      item({ id: 'sprintToggle', label: 'Sprint', type: 'choice', value: true, options: [{ value: true, label: 'Toggle' }, { value: false, label: 'Hold' }] }),
+      item({ id: 'rumble', label: 'Rumble', type: 'toggle', value: true }),
+      { id: 'back', label: 'Back' }
+    ],
+    tallColumn(680)
+  )
+  return { title, setup, pause, results, settingsScreen, controls, controller }
+}

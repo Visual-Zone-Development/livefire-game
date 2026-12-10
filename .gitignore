@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+concept/.usage.log
+toolkit-reports/
+walkthrough-reports/
+assets/models/raw/
+tools/meshy-tasks.json.bak
+__pycache__/
+
+# make_env.mjs copies its input here
+tools/env/public/
+
+# tools/map-editor.mjs writes the markup pages here
+tools/level-editor/out/
+
+# Raw third-party sources (Mixamo animations, Sonniss GDC sounds, the CC0 hand rig for
+# tools/blender/fp_arms.py): never committed, because their licences don't allow publishing them
+# raw. incoming/MANIFEST.md lists each file and where to get it; put them here locally to rebuild.
+incoming/*
+!incoming/MANIFEST.md

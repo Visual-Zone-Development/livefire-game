@@ -1,0 +1,14 @@
+{
+  "pitch": 1.45,
+  "yaw": 2.4,
+  "holds": [
+    "rifle",
+    "pistol"
+  ],
+  "ways": [
+    "up",
+    "down",
+    "left",
+    "right"
+  ]
+}

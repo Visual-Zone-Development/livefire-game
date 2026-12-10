@@ -1,0 +1,23 @@
+{
+  "soldier": "d751d1cda5ee4695",
+  "strides": {
+    "run": 1.867,
+    "run_back": 0.991,
+    "strafe_left": 0.787,
+    "strafe_right": 0.82,
+    "sprint": 4.976,
+    "crouch_walk": 1.169,
+    "back_left": 2.481,
+    "back_right": 2.615
+  },
+  "dirs": {
+    "run": 0.8,
+    "run_back": 171.8,
+    "strafe_left": -86.2,
+    "strafe_right": 88.3,
+    "sprint": -0.7,
+    "crouch_walk": -3.8,
+    "back_left": 135.3,
+    "back_right": -135.4
+  }
+}

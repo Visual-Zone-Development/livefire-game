@@ -1,0 +1,293 @@
+// The game's 3D models (made with Meshy from the concept sheets, cleaned up in Blender by
+// tools/blender/process.py): the rigged soldier with its clips, the five weapons, and the first-person arms.
+//
+//   const models = await loadModels(scene)        → a ModelLibrary
+//   models.soldier('red' | 'blue')                → a SoldierRig (soldier-rig.js)
+//   models.weapon('smg', { group })               → a TransformNode holding that gun (centred, muzzle +Z)
+//   models.fpArm('right' | 'left', team)          → a first-person arm, palm at its origin
+//
+// Clips: idle run sprint run_back strafe_left strafe_right crouch_walk jump slide hit death, and the
+// soldier's own ready stance and braking step, idle_ready and stop (tools/blender/moves.py →
+// soldier_moves.glb: full-body clips on the same bones; the rig plays idle_ready for 'idle').
+// Actions (actions.js): reload fire throw draw, from Meshy's animation library on the soldier's own rig
+// (tools/blender/actions.py → soldier_actions.glb). They move only the spine and arms, over
+// whatever the legs are playing, and fade in and out by weight.
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
+import '@babylonjs/loaders/glTF/glTFFileLoader'
+import '@babylonjs/loaders/glTF/2.0'
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { addRim } from './rim.js'
+import { addGunFinish } from './gun-finish.js'
+import { addVisor } from './visor.js'
+import { SOLDIER_FINISH, SOLDIER_GLOWS, VISOR, CHEST_LIGHT } from './soldier-looks.js'
+import { GUN_FINISH, PICKUP_DISPLAY, gunLook } from './gun-looks.js'
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Quaternion } from '@babylonjs/core/Maths/math.vector'
+import { hexRgb } from './skyline.js'
+import { SoldierRig } from './soldier-rig.js'
+import { buildBlockGun } from './block-art.js'
+import { posesOf, blendPoses } from './finger-poses.js'
+import { Materials } from './palette.js'
+
+const url = (file) => new URL(`../../assets/models/${file}`, import.meta.url).href
+const SOLDIER_URL = url('soldier.glb')
+const ACTIONS_URL = url('soldier_actions.glb')
+const MOVES_URL = url('soldier_moves.glb')
+const BLUE_URL = url('soldier_blue.webp')
+const WEAPON_URLS = {
+  smg: url('weapon_smg.glb'),
+  sidearm: url('weapon_sidearm.glb'),
+  carbine: url('weapon_carbine.glb'),
+  scattergun: url('weapon_scattergun.glb'),
+  longshot: url('weapon_longshot.glb'),
+  hammer: url('gun_hammer.glb')
+}
+// Guns built from parts (tools/blender/gun_build.py): their own materials, the stripe a material of its own, no paint or mask.
+const BUILT = new Set(['hammer'])
+const MASK_URLS = {
+  smg: url('weapon_smg_mask.webp'),
+  sidearm: url('weapon_sidearm_mask.webp'),
+  carbine: url('weapon_carbine_mask.webp'),
+  scattergun: url('weapon_scattergun_mask.webp'),
+  longshot: url('weapon_longshot_mask.webp')
+}
+// Each gun's paint (tools/blender/gun_paint.py): its colour, and roughness and metal, used in place of the model's own maps.
+const GUN_CODES = ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot']
+const PAINT_URLS = Object.fromEntries(GUN_CODES.map((c) => [c, { colour: url(`weapon_${c}_paint.webp`), orm: url(`weapon_${c}_orm.webp`) }]))
+const ARM_URLS = { right: url('fp_arm_right.glb'), left: url('fp_arm_left.glb') }
+
+/** Real lengths (metres) the Blender step scaled each gun to. */
+export const GUN_LENGTH = { smg: 0.62, sidearm: 0.3, carbine: 0.86, scattergun: 0.82, longshot: 1.3 }
+
+/**
+ * Keep Meshy's PBR materials close to the matte concept art (the studio environment map in look.js
+ * gives them soft reflections; this stops them going glossy or metallic). Numbers: soldier-looks.js.
+ */
+function matte(container, { flat = false } = {}) {
+  for (const m of container.materials) {
+    if ('metallic' in m) {
+      m.metallic = SOLDIER_FINISH.metallic
+      m.roughness = SOLDIER_FINISH.roughness
+      // flat: the roughness alone, not times the model's map (the Breacher's map is glossy on its dark
+      // undersuit, which shines at the elbow up close in first person)
+      if (flat) m.useRoughnessFromMetallicTextureGreen = false
+      m.directIntensity = SOLDIER_FINISH.directIntensity
+      m.environmentIntensity = SOLDIER_FINISH.environment
+    }
+  }
+}
+
+export async function loadModels(scene) {
+  // The actions and moves are a bonus: if they fail to load, soldiers play the stock clips.
+  const [soldier, actionClips, moveClips, armR, armL] = await Promise.all([
+    LoadAssetContainerAsync(SOLDIER_URL, scene),
+    LoadAssetContainerAsync(ACTIONS_URL, scene).catch(() => null),
+    LoadAssetContainerAsync(MOVES_URL, scene).catch(() => null),
+    LoadAssetContainerAsync(ARM_URLS.right, scene),
+    LoadAssetContainerAsync(ARM_URLS.left, scene)
+  ])
+  matte(soldier)
+  for (const c of [armR, armL]) matte(c, { flat: SOLDIER_FINISH.flatArms })
+  return new ModelLibrary(scene, { soldier, actionClips, moveClips, arms: { right: armR, left: armL } })
+}
+
+export class ModelLibrary {
+  #guns = {} // code → loaded container
+  #loading = {} // code → promise
+  #allowed = false
+  #release = null
+  #ready = new Promise((r) => (this.#release = r))
+  #armBlue = {} // side → the Blue forearm material
+  #finishes = [] // each loaded gun's finish (gun-finish.js)
+  #gold = new Map() // a gun's material → its polished gold copy, for the pads (PICKUP_DISPLAY)
+  #rimOn = true
+
+  constructor(scene, { soldier, actionClips, moveClips = null, arms }) {
+    this.scene = scene
+    this.soldierContainer = soldier
+    this.actionClips = actionClips
+    this.moveClips = moveClips
+    this.arms = arms
+    // each glove's finger poses (fp_arms.py), read once from its animations: the gloves blend them by hand (fingers.set)
+    this.fingerPoses = {}
+    for (const [side, c] of Object.entries(arms)) {
+      for (const g of c.animationGroups) g.stop()
+      this.fingerPoses[side] = posesOf(c.animationGroups.map((g) => ({
+        name: g.name,
+        tracks: g.targetedAnimations.map((t) => ({ bone: t.target.name, property: t.animation.targetProperty, keys: t.animation.getKeys().map((k) => k.value.asArray?.() ?? k.value) }))
+      })))
+    }
+    this.blockMaterials = null // for guns drawn in blocks (no model yet), made on first use
+    const red = soldier.materials[0]
+    this.blueMaterial = red.clone('soldier-blue')
+    this.blueMaterial.albedoTexture = new Texture(BLUE_URL, scene, false, false)
+    // A faint rim of team colour on each soldier's edges (rim.js), so they read against the white arena.
+    // The visor's glow in each team's visor colour (visor.js), for a model with a plain black visor slit.
+    if (SOLDIER_GLOWS) {
+      const chest = { ...CHEST_LIGHT, rgb: hexRgb(CHEST_LIGHT.colour) }
+      addVisor(red, hexRgb(VISOR.colours.red), VISOR, chest)
+      addVisor(this.blueMaterial, hexRgb(VISOR.colours.blue), VISOR, chest)
+    }
+    this.rims = [addRim(red, [0.55, 0.12, 0.05], { power: 2.6 }), addRim(this.blueMaterial, [0.08, 0.2, 0.6], { power: 2.6 })]
+  }
+
+  soldier(team) {
+    return new SoldierRig(this, team)
+  }
+
+  /** The rim light on or off (it costs a little per pixel: off without a GPU). */
+  rim(on) {
+    for (const r of this.rims) r.isEnabled = on
+    this.#rimOn = on
+    for (const f of this.#finishes) f.rimOn = on
+  }
+
+  /**
+   * Guns load the first time one is wanted (about 1 MB each), so the start of the game stays light:
+   * the title only needs two of them. They also wait until the game says it needs them (a match or
+   * the title squad), so the menus behind a second copy loading (the online check, two Decks) stay light.
+   */
+  allowGuns() {
+    if (this.#allowed) return
+    this.#allowed = true
+    this.#release()
+  }
+
+  /** Fetch every gun now (when a match starts), so a pickup never pops in late. */
+  prefetchGuns() {
+    for (const code of Object.keys(WEAPON_URLS)) this.#loadGun(code).catch(() => {})
+  }
+
+  /**
+   * A gun: the node comes back at once and fills in when the model arrives. gold: in polished gold,
+   * as it waits on a pad (PICKUP_DISPLAY).
+   */
+  weapon(code, { group = 0, onReady = null, gold = false } = {}) {
+    // A gun with no model yet (the Lance, until it's built from parts) is drawn in blocks, not as another gun.
+    if (!WEAPON_URLS[code]) {
+      this.blockMaterials ??= new Materials(this.scene)
+      const node = buildBlockGun(this.scene, this.blockMaterials, code, gold, group)
+      onReady?.(node)
+      return node
+    }
+    const node = new TransformNode(`gun-${code}`, this.scene)
+    const fill = (c) => {
+      if (node.isDisposed()) return
+      const inst = c.instantiateModelsToScene((n) => n, false, { doNotInstantiate: true })
+      for (const r of inst.rootNodes) r.parent = node
+      for (const m of node.getChildMeshes()) {
+        m.renderingGroupId = group
+        m.isPickable = false
+        if (gold && m.material) m.material = this.#goldOf(m.material)
+      }
+      onReady?.(node)
+    }
+    if (this.#guns[code]) fill(this.#guns[code])
+    else this.#loadGun(code).then(fill).catch(() => {})
+    return node
+  }
+
+  /**
+   * A first-person arm (tools/blender/fp_arms.py): the soldier's own forearm with a glove hand on its
+   * finger bones, the palm at the node's origin, holding `pose` (a grip on the right, a fore-grip on the
+   * left). The forearm uses the soldier's texture (Blue swaps it, as on the body); the 'glove' material
+   * stays black. node.metadata.fingers.set({ grip: 0.4, trigger: 0.6 }) moves the fingers (finger-poses.js).
+   */
+  fpArm(side, team, { group = 1, pose = side === 'right' ? 'grip' : 'fore' } = {}) {
+    const inst = this.arms[side].instantiateModelsToScene((n) => n, false, { doNotInstantiate: true })
+    for (const g of inst.animationGroups) g.dispose() // the poses are read once, in the constructor
+    const node = new TransformNode(`fp-arm-${side}`, this.scene)
+    for (const r of inst.rootNodes) r.parent = node
+    const poses = this.fingerPoses[side]
+    const named = new Set(Object.values(poses).flatMap((p) => Object.keys(p)))
+    const bones = node.getDescendants(false).filter((n) => named.has(n.name))
+    const fingers = {
+      set(weights) {
+        const turns = blendPoses(poses, weights)
+        for (const b of bones) {
+          const q = turns[b.name]
+          if (!q) continue
+          b.rotationQuaternion ??= new Quaternion()
+          b.rotationQuaternion.set(q[0], q[1], q[2], q[3])
+        }
+      }
+    }
+    fingers.set({ [pose]: 1 })
+    node.metadata = { fingers }
+    for (const m of node.getChildMeshes()) {
+      m.renderingGroupId = group
+      m.isPickable = false
+      m.alwaysSelectAsActiveMesh = true
+      if (team === 'blue' && m.material && m.material.name !== 'glove') {
+        this.#armBlue[side] ??= m.material.clone(`fp-arm-${side}-blue`)
+        this.#armBlue[side].albedoTexture = this.blueMaterial.albedoTexture
+        m.material = this.#armBlue[side]
+      }
+    }
+    return node
+  }
+
+  /** A gun's look (gun-looks.js): its paint, the shared finish, and its own accent on the painted stripe. */
+  #finish(code, container) {
+    const look = gunLook(code)
+    if (BUILT.has(code)) {
+      for (const m of container.materials) {
+        if (!('metallic' in m)) continue
+        m.environmentIntensity = GUN_FINISH.environment
+        const finish = addGunFinish(m, { mask: m.name === 'stripe' ? 1 : 0, accent: hexRgb(look.accent), glow: look.glow, tint: GUN_FINISH.tint, rim: GUN_FINISH.rim })
+        finish.rimOn = this.#rimOn
+        this.#finishes.push(finish)
+      }
+      return
+    }
+    const mask = new Texture(MASK_URLS[code] ?? MASK_URLS.smg, this.scene, false, false)
+    const paint = PAINT_URLS[code]
+    for (const m of container.materials) {
+      if (!('metallic' in m)) continue
+      if (paint) {
+        m.albedoTexture = new Texture(paint.colour, this.scene, false, false)
+        m.metallicTexture = new Texture(paint.orm, this.scene, false, false)
+      }
+      m.metallic = GUN_FINISH.metallic
+      m.roughness = GUN_FINISH.roughness
+      m.environmentIntensity = GUN_FINISH.environment
+      if (m.bumpTexture) m.bumpTexture.level = GUN_FINISH.bump
+      const finish = addGunFinish(m, { mask, accent: hexRgb(look.accent), glow: look.glow, tint: GUN_FINISH.tint, rim: GUN_FINISH.rim })
+      finish.rimOn = this.#rimOn
+      this.#finishes.push(finish)
+    }
+  }
+
+  /** The polished gold copy of a gun's material: its shape and surface detail, all in gold. */
+  #goldOf(material) {
+    if (!this.#gold.has(material)) {
+      const L = PICKUP_DISPLAY
+      const gold = Color3.FromHexString(L.colour)
+      const m = new PBRMaterial(`${material.name}-gold`, this.scene)
+      m.albedoColor = gold.toLinearSpace()
+      m.metallic = L.metallic
+      m.roughness = L.roughness
+      m.environmentIntensity = L.environment
+      m.emissiveColor = gold.scale(L.glow)
+      if (material.bumpTexture) {
+        m.bumpTexture = material.bumpTexture.clone()
+        m.bumpTexture.level = L.bump
+      }
+      this.#gold.set(material, m)
+    }
+    return this.#gold.get(material)
+  }
+
+  #loadGun(code) {
+    this.#loading[code] ??= this.#ready
+      .then(() => LoadAssetContainerAsync(WEAPON_URLS[code] ?? WEAPON_URLS.smg, this.scene))
+      .then((c) => {
+        this.#finish(code, c)
+        this.#guns[code] = c
+        return c
+      })
+    return this.#loading[code]
+  }
+}

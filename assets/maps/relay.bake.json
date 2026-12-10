@@ -1,0 +1,36 @@
+{
+  "plan": "concept/maps/relay.json",
+  "sha256": "ea06959a2bd4e536cbd288927869cb6ad9d58bdb35b025b39729b78d38222b83",
+  "size": 2048,
+  "samples": 256,
+  "light": {
+    "sun": [
+      0,
+      -1,
+      -0.6
+    ],
+    "sunColor": [
+      1.0,
+      0.82,
+      0.62
+    ],
+    "sunEnergy": 2.2,
+    "skyTop": [
+      0.62,
+      0.63,
+      0.72
+    ],
+    "skyMid": [
+      0.34,
+      0.3,
+      0.28
+    ],
+    "sky": 1.55,
+    "glow": 0.7,
+    "skyLow": [
+      0.14,
+      0.125,
+      0.115
+    ]
+  }
+}

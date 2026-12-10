@@ -1,0 +1,118 @@
+// Getting hit: the arcs pointing at who hit you, and the visor reacting to your shield.
+import { CX, CY, H, HUD, W } from './canvas.js'
+
+export function drawDamage(ctx, d) {
+  for (const a of d.damage ?? []) {
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, a.t)
+    const health = a.kind === 'health'
+    ctx.lineCap = 'round'
+    const deg = a.angle * (180 / Math.PI) - 90
+    const from = ((deg - 13) * Math.PI) / 180, to = ((deg + 13) * Math.PI) / 180
+    // out toward the screen edge, clear of where enemies are; a dark outline so it reads on white walls;
+    // a health hit is thicker with a second line inside it, so the kind never rests on colour alone
+    const R = 350
+    ctx.strokeStyle = HUD.halo
+    ctx.lineWidth = health ? 18 : 12
+    ctx.beginPath()
+    ctx.arc(CX, CY, R, from, to)
+    ctx.stroke()
+    ctx.strokeStyle = health ? HUD.health : HUD.shield
+    ctx.lineWidth = health ? 12 : 6
+    ctx.beginPath()
+    ctx.arc(CX, CY, R, from, to)
+    ctx.stroke()
+    if (health) {
+      ctx.lineWidth = 4
+      ctx.beginPath()
+      ctx.arc(CX, CY, R - 18, from, to)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+}
+
+/**
+ * The visor reacting to your shield (Halo's language): a cyan crackle on the side a shield hit came
+ * from; an amber edge that breathes while the shield is low; on the break a white flash and
+ * electric cracks round the edge; red edges on a health hit; a cyan pulse when the shield is full.
+ * d.fb: { shield: { t, angle } | null, broke, shards, health, full } with each t counting down from 1.
+ */
+export function drawVisorFx(ctx, d) {
+  const fb = d.fb ?? {}
+  const sh = d.me.sh
+  const edge = (colour, alpha, inner = 0.42) => {
+    if (alpha <= 0.002) return
+    const g = ctx.createRadialGradient(CX, CY, H * inner, CX, CY, H * 0.92)
+    g.addColorStop(0, `rgba(${colour},0)`)
+    g.addColorStop(1, `rgba(${colour},${alpha})`)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+  }
+  ctx.save()
+  // Low shield: a breathing amber edge. No shield is shield-down.js's red edge and cracks.
+  if (sh > 0 && sh <= 21 && d.live) edge('255,170,60', 0.12 + 0.07 * Math.sin(d.t * 8))
+  // Health hit: red edges that close in.
+  if (fb.health > 0) {
+    edge('255,30,46', 0.6 * fb.health, 0.3)
+    ctx.fillStyle = `rgba(0,0,0,${0.12 * fb.health})`
+    ctx.fillRect(0, 0, W, H)
+  }
+  // Shield hit: a cyan glow and a crackle on the side the shot came from.
+  if (fb.shield?.t > 0) {
+    const a = fb.shield.angle
+    const sx = CX + Math.sin(a) * W * 0.62, sy = CY - Math.cos(a) * H * 0.62
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, 520)
+    g.addColorStop(0, `rgba(127,233,255,${0.45 * fb.shield.t})`)
+    g.addColorStop(1, 'rgba(127,233,255,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    crackle(ctx, sx, sy, 3, 150, fb.shield.seed ?? 1, `rgba(214,236,255,${0.9 * fb.shield.t})`)
+  }
+  // Shield break: a white flash, then a cyan edge with cracks all round.
+  if (fb.broke > 0) {
+    const k = fb.broke
+    ctx.fillStyle = `rgba(255,255,255,${(d.reduced ? 0.12 : 0.28) * Math.max(0, (k - 0.6) / 0.4)})`
+    ctx.fillRect(0, 0, W, H)
+    edge('127,233,255', 0.65 * k, 0.38)
+    const c = `rgba(255,255,255,${0.95 * k})`
+    crackle(ctx, 0, H * 0.3, 4, 210, 11, c)
+    crackle(ctx, W, H * 0.28, 4, 210, 23, c)
+    crackle(ctx, 0, H * 0.82, 3, 180, 37, c)
+    crackle(ctx, W, H * 0.8, 3, 180, 41, c)
+  }
+  // Shield full again: one cyan pulse round the visor.
+  if (fb.full > 0) {
+    ctx.strokeStyle = `rgba(127,233,255,${0.35 * fb.full})`
+    ctx.lineWidth = 14
+    ctx.strokeRect(7, 7, W - 14, H - 14)
+  }
+  ctx.restore()
+}
+
+/** Jagged electric lines reaching in from (x, y): n forks of about len px, the same for one seed. */
+function crackle(ctx, x, y, n, len, seed, colour) {
+  let s = seed * 9301 + 49297
+  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
+  const dir = Math.atan2(CY - y, CX - x)
+  ctx.save()
+  ctx.strokeStyle = colour
+  ctx.lineWidth = 1.8
+  ctx.shadowColor = 'rgba(127,233,255,0.9)'
+  ctx.shadowBlur = 8
+  for (let f = 0; f < n; f++) {
+    let px = x, py = y
+    let a = dir + (rnd() - 0.5) * 1.6
+    ctx.beginPath()
+    ctx.moveTo(px, py)
+    const steps = 6
+    for (let i = 0; i < steps; i++) {
+      a += (rnd() - 0.5) * 1.1
+      px += Math.cos(a) * (len / steps)
+      py += Math.sin(a) * (len / steps)
+      ctx.lineTo(px, py)
+    }
+    ctx.stroke()
+  }
+  ctx.restore()
+}

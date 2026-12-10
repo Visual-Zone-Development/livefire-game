@@ -1,0 +1,131 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Visual-Zone-Development/pushplay-kit/v1/schema/manifest.schema.json",
+  "id": "livefire",
+  "name": "Livefire",
+  "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
+  "version": "0.46.0",
+  "whatsNew": {
+    "0.46.0": "The soldiers wear their old armour again: the rounded helmet with the gold and cyan visor is back, with every animation since",
+    "0.45.0": "A controls card for the device in your hands: it opens before your first match, and How to play on the title and pause menus brings it back. The mouse and keys get their own up and down speed on the Controls page",
+    "0.44.2": "Online, everyone in the room sees the mode, map, teams and bots the host has picked, as they pick them. After a match the host can change the setup and rematch the whole room with it",
+    "0.44.1": "Sound no longer goes silent after a quick switch away and back, and comes back by itself after a call or a change of headphones",
+    "0.44.0": "Shields sound like armour taking rounds: a steel strike, a ricochet, a blast when one breaks, and your heartbeat when yours is low or gone. With your shield gone, cracks cross the corners of your visor and the edge pulses red with your heart. The Hammer has its icon in the kill feed",
+    "0.43.0": "Hits show the moment you fire, as in Halo, and a shield lights a shell over the body that bursts when it breaks. Rockets and frags throw people, so you can rocket-jump, and your own blast hurts you at half. The Hammer kicks, roars and bursts like a rocket launcher. Fixed: the sound could stop mid-match",
+    "0.42.0": "Soldiers stand in a real ready stance that shifts its weight, plant their feet and step round when they turn, and brake to a stop from a run",
+    "0.41.0": "Controller settings: look speed across, up and down and while zoomed, and look acceleration. Aim assist reaches less far, and the reticle turns red only where it reaches, as in Halo: the Sidearm's stops at 30 m. The Hammer's rockets hit harder: a kill within about 3 m of the blast",
+    "0.40.0": "Bots and other players move more naturally: a calm ready stance that breathes, feet that step round on a turn instead of spinning, and a lean into runs and turns",
+    "0.39.1": "Fixed: other soldiers no longer flash up in the middle of the map, on the Hammer's pad, when they change guns or respawn",
+    "0.39.0": "The Hammer, a rocket launcher, now waits in the very middle of Atrium in place of the Scattergun, and on the Range to try it",
+    "0.38.0": "Atrium moves to the dark sim chamber, and its middle is smooth: round deck and walls, curved ramps without steps, and glowing strips along the edges",
+    "0.37.1": "Atrium's sides are now a raised room each, with windows over the middle, joined to the walkway ramp; the Longshot is in the south room. The middle's top wall is chest-high facing each base, so you can shoot over it",
+    "0.37.0": "Atrium is much bigger: you start on your base's roof, and the Scattergun sits in the middle of a round two-floor building, with curved ramps up inside and walkways from the sides. Match setup shows the map large, with every gun labelled where it sits",
+    "0.36.0": "Ping a spot or an enemy for your team: middle mouse, T or d-pad up. Your killer's marker shows again",
+    "0.35.0": "A soldier who dies drops their gun and unused grenades: hold Reload to take the gun, walk over the grenades",
+    "0.34.5": "With a mouse, scroll the wheel to switch weapons",
+    "0.34.4": "Soldiers plant their feet on ramps: no more foot hanging in the air on a slope (High graphics)",
+    "0.34.3": "Soldiers' shoulders and arms follow where they aim, and stay with the aim while they reload or throw",
+    "0.34.2": "Soldiers keep their left hand on the fore-grip of the longer guns when they aim up or down, with the shoulder rolled forward into the reach"
+  },
+  "entry": {
+    "web": "index.html"
+  },
+  "art": {
+    "cover": "art/cover.png",
+    "hero": "art/hero.png",
+    "screenshots": [
+      "art/screenshots/team-push.png",
+      "art/screenshots/atrium-deathmatch.png",
+      "art/screenshots/shooting-range.png",
+      "art/screenshots/match-setup.png"
+    ]
+  },
+  "controls": "gamepad",
+  "inputs": [
+    "gamepad",
+    "keyboard",
+    "mouse"
+  ],
+  "players": "2-8",
+  "tags": [
+    "shooter",
+    "fps",
+    "arena",
+    "3d",
+    "online multiplayer"
+  ],
+  "online": true,
+  "build": {
+    "preset": "vite",
+    "output": "dist"
+  },
+  "howToPlay": [
+    {
+      "action": "Move",
+      "gamepad": "LS",
+      "keyboard": "W A S D"
+    },
+    {
+      "action": "Look",
+      "gamepad": "RS",
+      "keyboard": "Mouse"
+    },
+    {
+      "action": "Fire",
+      "gamepad": "R2",
+      "keyboard": "Left click"
+    },
+    {
+      "action": "Zoom",
+      "gamepad": "L2",
+      "keyboard": "Right click"
+    },
+    {
+      "action": "Jump, clamber",
+      "gamepad": "A",
+      "keyboard": "Space"
+    },
+    {
+      "action": "Crouch, slide",
+      "gamepad": "B",
+      "keyboard": "Ctrl or C"
+    },
+    {
+      "action": "Sprint",
+      "gamepad": "L3",
+      "keyboard": "Shift"
+    },
+    {
+      "action": "Grenade",
+      "gamepad": "L1",
+      "keyboard": "Q"
+    },
+    {
+      "action": "Melee",
+      "gamepad": "R1",
+      "keyboard": "V"
+    },
+    {
+      "action": "Reload, pick up",
+      "gamepad": "X",
+      "keyboard": "R"
+    },
+    {
+      "action": "Swap weapon",
+      "gamepad": "Y",
+      "keyboard": "F, 1 / 2 or wheel"
+    },
+    {
+      "action": "Scoreboard",
+      "gamepad": "SELECT",
+      "keyboard": "Tab"
+    }
+  ],
+  "channels": [
+    {
+      "id": "beta",
+      "name": "Beta",
+      "about": "New changes before they reach everyone. May break.",
+      "branch": "beta"
+    }
+  ]
+}

@@ -1,0 +1,402 @@
+// Livefire: sets everything up, runs the screens and the frame loop.
+//
+// Every copy runs its own soldier (match/local-player.js) and reports to the host; the host runs the
+// match in core/sim.js (rounds, damage, bots, pickups, grenades). Practice runs the same sim locally,
+// through a session with the same shape as net. ARCHITECTURE.md has the map.
+//   title → Play vs bots (setup) → match      (offline, bots on both teams)
+//   title → lobby → match                     (online, bots fill empty slots; the host sets it up)
+//   online results → Change setup (host) → rematch with the new setup; guests follow the host's rematch
+//   title → Shooting range                    (offline, no rounds)
+//   Breakout: pre-round → live → round over → … → results → rematch
+//   Team Deathmatch: countdown → live (respawns) → match over → results → rematch
+//
+// Everything shares one `game` object: the kit's input and settings, the 3D world, sound, the
+// screens, and the match's pieces (game.match, .player, .events, .others, .camera, .feedback).
+import '@fontsource/rajdhani/600.css'
+import '@fontsource/rajdhani/700.css'
+import { input } from './input.js'
+import { fitCanvas } from './fit.js'
+import { createAudio } from './audio.js'
+import { createSettings } from './save.js'
+import { createLobby } from './lobby.js'
+import { createNet } from './net.js'
+import { LobbyScreen } from './screens/lobby-screen.js'
+import { createMenus, resultsMenu, setupColumn } from './screens/menus.js'
+import { moveGraphicsToQuality } from './screens/saved-settings.js'
+import { MatchSetup } from './screens/match-setup.js'
+import { drawScreen } from './screens/screens.js'
+import { drawResults } from './screens/results.js'
+import { firstRunDue } from './screens/how-to.js'
+import { Controls } from './controls.js'
+import { createWorld } from './render/world.js'
+import { createSound } from './sound/sound.js'
+import { AudioKeepAlive } from './sound/keep-alive.js'
+import { W, H, MIN_W, MIN_H, setSpace } from './hud/canvas.js'
+import { UI, shade } from './hud/ui.js'
+import { TUNING } from './core/tuning.js'
+import { PAD_DEFAULTS } from './core/aim.js'
+import { DEFAULT_MAP, MAP_NAMES, matchMap } from './core/maps.js'
+import { MODES } from './core/rules.js'
+import { Tally } from './core/medals.js'
+import { PingTracker } from './core/pings.js'
+import { MatchSession } from './match/session.js'
+import { LocalPlayer } from './match/local-player.js'
+import { MatchEvents } from './match/events.js'
+import { OtherSoldiers } from './match/others.js'
+import { CameraDirector } from './match/camera.js'
+import { Feedback } from './match/feedback.js'
+import { drawMatchHud } from './match/match-hud.js'
+
+const ID = 'livefire'
+const BACKDROP = '#0d141d' // the letterbox, the same dark as the sim chamber
+
+// ---- canvases, settings, sound ------------------------------------------------------------------
+// The 2D canvas (#game) holds the HUD and menus, crisp at the screen's DPR; the 3D world (#world)
+// renders at the same size in game units with pixel ratio 1 underneath it.
+const canvas = document.getElementById('game')
+// Both fill the window (owner, 2026-12-06: no bars): the space is at least 1280 × 800 and grows to
+// the window's shape, and setSpace tells the HUD (hud/canvas.js: W and H are live).
+const fit = fitCanvas(canvas, { w: MIN_W, h: MIN_H, fill: true, letterbox: BACKDROP })
+const ctx = fit.ctx
+setSpace(fit.w, fit.h)
+input.attach(canvas, MIN_W, MIN_H)
+const worldCanvas = document.getElementById('world')
+const world = createWorld(worldCanvas, { w: W, h: H })
+fitCanvas(worldCanvas, { w: MIN_W, h: MIN_H, fill: true, maxDpr: 1, letterbox: BACKDROP })
+
+const settings = createSettings(ID)
+// Relay became the default map in 0.9.0: move a saved choice over once, then leave it to the player.
+if (settings.data.mapSet !== 2) Object.assign(settings.data, { map: DEFAULT_MAP, mapSet: 2 })
+settings.data.map = matchMap(settings.data.map) // a saved map that's hidden now (Relay, Grid) becomes Bastion
+const DEFAULTS = { look: 5, lookY: 5, invert: false, sprintToggle: true, aimAssist: true, rumble: true, fov: TUNING.look.fov, ...PAD_DEFAULTS }
+for (const [key, value] of Object.entries(DEFAULTS)) settings.data[key] ??= value
+moveGraphicsToQuality(settings.data)
+const audio = createAudio({ settings })
+const sound = createSound(audio)
+const keepAudio = new AudioKeepAlive(audio, input) // a late window pause or a stopped context never leaves the game silent
+world.rocketSound((pos) => sound.loop('rocket', pos)) // each rocket in flight roars until it bursts
+
+// ---- the game object ----------------------------------------------------------------------------
+const state = { screen: 'title', from: 'title', resumeTo: 'playing', mode: 'practice', howToFrom: 'title' }
+const net = createNet({ minPlayers: 2, maxPlayers: 8 })
+const debug = new URLSearchParams(location.search).has('debug')
+const game = {
+  ctx, fit, input, settings, audio, sound, world, net, state, debug,
+  time: 0, // seconds since the page opened (drawn frames)
+  resultsAt: -1, // game.time when the results screen opened (for its entrance)
+  pauseButton: () => ({ x: W - fit.safe.right - 88, y: fit.safe.top + 32, w: 56, h: 56 }),
+  tally: new Tally(), // medals for the results screen, from the host's kill events
+  pings: new PingTracker() // your team's pings that are showing, from the host (match.pings)
+}
+const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
+game.controls = new Controls({
+  input,
+  settings,
+  canvas,
+  capturing: () => state.screen === 'playing',
+  canCapture: (pointer) => !inside(pointer, game.pauseButton()), // a click aims, except on the pause button
+  onRelease: () => pause()
+})
+game.menus = createMenus({ settings, audio })
+game.feedback = new Feedback(world)
+game.match = new MatchSession(game)
+game.player = new LocalPlayer(game)
+game.events = new MatchEvents(game)
+game.others = new OtherSoldiers(game)
+game.camera = new CameraDirector(game)
+const { controls, menus, match } = game
+// The window changed shape: the HUD's space, the 3D view and the one right-anchored menu follow.
+fit.onResize(() => {
+  setSpace(fit.w, fit.h)
+  world.resize(W, H)
+  const old = menus.results
+  menus.results = resultsMenu()
+  for (const it of menus.results.items) it.disabled = old.items.find((o) => o.id === it.id)?.disabled
+  if (old.selected) menus.results.select(old.selected.id)
+})
+
+// ---- online -------------------------------------------------------------------------------------
+const lobby = createLobby(net, input, { title: 'Livefire', accent: UI.accent, ink: UI.ink, quiet: UI.quiet, panel: 'rgba(10,15,24,0.82)' })
+// Play online, in the menus' style (lobby-screen.js). The kit's lobby still runs PushPlay's automated
+// two-player check (window.__kitNetTest), which relies on its auto quick-match and auto-start.
+game.online = new LobbyScreen({ net, input, settings })
+const kitNetTest = () => Boolean(window.__kitNetTest)
+net.on('event', (e) => match.online && game.events.handle(e))
+net.on('start', () => match.startOnline(game.online.matchChoice()))
+net.on('leave', (id) => match.sim?.leave(id))
+net.on('end', () => match.backToLobby())
+net.on('disconnect', () => match.backToLobby())
+
+// The check presses Start and expects state.screen 'paused', and taps titleMenu's first item.
+window.__game = {
+  state, net, settings, TUNING, game,
+  get titleMenu() { return menus.title },
+  get pauseMenu() { return menus.pause },
+  get pauseButton() { return game.pauseButton() },
+  get session() { return match.session },
+  get sim() { return match.sim },
+  get me() { return game.player }
+}
+if (debug) window.__world = world // for headless checks of effects
+if (debug) window.__fx = game.feedback // trigger HUD feedback by hand (fx.fb)
+if (debug) Object.defineProperty(window, '__audio', { get: () => keepAudio.state() }) // a silent game? read this
+
+input.onPause(() => {
+  if (state.screen === 'playing' || state.screen === 'lobby') pause()
+})
+
+// ---- the screen flow ----------------------------------------------------------------------------
+function pause() {
+  if (state.screen !== 'playing' && state.screen !== 'lobby') return
+  if (state.mode === 'online' || state.screen === 'lobby') net.setInput?.({})
+  state.resumeTo = state.screen
+  menus.pause.select('resume')
+  state.screen = 'paused'
+  controls.useLookKeys(false)
+  controls.release()
+}
+function resume() {
+  state.screen = state.resumeTo === 'lobby' ? 'lobby' : match.session ? 'playing' : 'title'
+}
+function openSettings(from) {
+  state.from = from
+  state.screen = 'settings'
+}
+/**
+ * How to play (screens/how-to.js): from the title or pause menu, or by itself at the start of your
+ * first match. Over a match it works like pause: practice waits behind it, an online round goes on
+ * for everyone else while your soldier stands still.
+ */
+function openHowTo(from) {
+  if (from === 'playing' && (state.mode === 'online' || state.screen === 'lobby')) net.setInput?.({})
+  state.howToFrom = from
+  state.screen = 'howto'
+  controls.useLookKeys(false)
+  controls.release()
+}
+function closeHowTo() {
+  settings.data.seenHowTo = true
+  settings.save?.()
+  state.screen = state.howToFrom
+  if (state.howToFrom === 'title') menus.title.select('howto')
+  if (state.howToFrom === 'paused') menus.pause.select('howto')
+}
+function quitToTitle() {
+  match.end()
+  state.screen = 'title'
+  controls.useLookKeys(false)
+}
+function startPractice() {
+  menus.setup.saveTo(settings.data)
+  settings.save?.()
+  match.startPractice(menus.setup.choice())
+}
+function showResults() {
+  if (state.screen !== 'results') game.resultsAt = -1
+  state.screen = 'results'
+  // Online, the host decides what comes next; a guest goes back in when the host rematches.
+  const guest = state.mode === 'online' && !net.isHost
+  for (const it of menus.results.items) if (it.id === 'rematch' || it.id === 'setup') it.disabled = guest
+  menus.results.select(guest ? 'title' : 'rematch')
+  controls.release()
+}
+/** Results → Change setup: Match setup with your saved choice (online, the room's host only). */
+function changeSetup() {
+  if (state.mode === 'online') {
+    if (!net.isHost) return
+    menus.setup = new MatchSetup({ saved: settings.data, layout: setupColumn() }) // the room's choice may be newer than this menu
+  } else match.end()
+  state.screen = 'setup'
+  controls.useLookKeys(false)
+}
+/** Online host, Match setup's Start: remember the choice (the room's too) and rematch with it. */
+function rematchWithSetup() {
+  menus.setup.saveTo(settings.data)
+  settings.save?.()
+  game.online.reloadSetup()
+  match.rematch(menus.setup.choice())
+}
+/** Online host, Match setup's Back: the match's Results again, on the match's own map. */
+function backToResults() {
+  match.useMap(match.mapName)
+  world.setMode('match')
+  state.screen = 'results'
+}
+
+/** One frame of the match for this copy. */
+function playFrame(dt) {
+  if (input.pointer.pressed && inside(input.pointer, game.pauseButton())) input.requestMenu()
+  if (input.pressed('menu')) return pause()
+  controls.useLookKeys(true)
+  const m = match.view?.m
+  if (!m || !match.mine) return
+  if (m.map && m.map !== match.mapName) match.useMap(m.map)
+  if (m.ph === 'results') return showResults()
+  if (firstRunDue(settings.data)) return openHowTo('playing') // the controls, once, before your first fight
+  game.player.update(dt)
+  game.others.update(dt)
+}
+
+function update(dt) {
+  switch (state.screen) {
+    case 'title': {
+      controls.useLookKeys(false)
+      const choice = menus.title.update(input, dt)
+      if (choice === 'practice') state.screen = 'setup' // Play vs bots opens its setup; Start there begins the match
+      if (choice === 'range') match.startRange()
+      if (choice === 'play') {
+        lobby.open()
+        game.online.open()
+        state.screen = 'lobby'
+      }
+      if (choice === 'settings') openSettings('title')
+      if (choice === 'howto') openHowTo('title')
+      break
+    }
+    case 'howto':
+      // Any confirm or back closes it; Start over a match closes it into the pause menu.
+      if (input.pressed('menu') && state.howToFrom === 'playing') {
+        closeHowTo()
+        pause()
+      } else if (input.pressed('a') || input.pressed('b') || input.pressed('menu') || input.pointer.pressed) closeHowTo()
+      break
+    case 'setup': {
+      const choice = menus.setup.update(input, dt)
+      world.setMap(menus.setup.choice().map) // preview the chosen map behind the menu (skipped if it's already showing)
+      const online = state.mode === 'online' && match.session
+      if (choice === 'start') online ? rematchWithSetup() : startPractice()
+      if (choice === 'back') online ? backToResults() : (state.screen = 'title')
+      break
+    }
+    case 'settings': {
+      const choice = menus.settingsScreen.update(input, dt)
+      if (choice === 'back') {
+        settings.save?.()
+        state.screen = state.from
+      } else if (choice === 'controls') state.screen = 'controls'
+      break
+    }
+    case 'controls': {
+      const choice = menus.controls.update(input, dt)
+      if (choice === 'back') {
+        settings.save?.()
+        state.screen = 'settings'
+        menus.settingsScreen.menu.select('controls')
+      } else if (choice === 'controller') state.screen = 'controller'
+      break
+    }
+    case 'controller':
+      if (menus.controller.update(input, dt) === 'back') {
+        settings.save?.()
+        state.screen = 'controls'
+        menus.controls.select('controller')
+      }
+      break
+    case 'lobby': {
+      if (input.pressed('menu')) {
+        pause()
+        break
+      }
+      const result = kitNetTest() ? lobby.update() : game.online.update(dt)
+      if (result === 'back') state.screen = 'title'
+      break
+    }
+    case 'paused': {
+      const choice = menus.pause.update(input, dt)
+      if (choice === 'resume' || choice === 'back') resume()
+      if (choice === 'settings') openSettings('paused')
+      if (choice === 'howto') openHowTo('paused')
+      if (choice === 'title') quitToTitle()
+      break
+    }
+    case 'results': {
+      if (match.followRematch()) break
+      const choice = menus.results.update(input, dt)
+      if (choice === 'rematch') match.rematch()
+      if (choice === 'setup') changeSetup()
+      if (choice === 'title') quitToTitle()
+      break
+    }
+    case 'playing':
+      playFrame(dt)
+      break
+  }
+  match.update(dt)
+  net.update()
+  if (match.session) for (const ping of game.pings.sync(match.pings, dt)) sound.play('ping', { enemy: ping.enemy })
+  game.feedback.tick(dt)
+  game.player.tick(dt)
+}
+
+// ---- drawing ------------------------------------------------------------------------------------
+/** Showing the match (in play, paused over it, its settings, or its results). */
+function inMatch() {
+  if (!match.session) return false
+  const s = state.screen
+  const overMatch = (s === 'paused' || (s === 'howto' && state.howToFrom === 'paused')) && state.resumeTo === 'playing'
+  return s === 'playing' || s === 'results' || overMatch || (s === 'howto' && state.howToFrom === 'playing') || (['settings', 'controls', 'controller'].includes(s) && state.from === 'paused')
+}
+
+function drawWorld(dt) {
+  game.time += dt
+  world.setQuality(settings.data.quality)
+  if (inMatch()) game.camera.frame(dt)
+  else if (world.ready) world.setMode(state.screen === 'title' ? 'title' : 'backdrop')
+  world.render(dt, true)
+}
+
+function draw() {
+  ctx.save()
+  ctx.clearRect(0, 0, W, H)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const showingMatch = inMatch()
+  if (state.screen === 'results') {
+    if (game.resultsAt < 0) game.resultsAt = game.time
+    drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '' })
+  } else {
+    if (showingMatch && state.screen !== 'paused' && state.screen !== 'howto') drawMatchHud(game) // the pause panel and the card cover the match: no ghost HUD under their text
+    else shade(ctx, W, H) // the menus' side of the 3D scene
+    drawScreen(game, showingMatch)
+  }
+  ctx.restore()
+  if (debug && !window.__quiet) drawDebug() // __quiet: hide the readout for review captures
+}
+
+function drawDebug() {
+  const b = game.player.body
+  const m = match.view?.m
+  const lines = [
+    `screen ${state.screen}  mode ${input.mode}  ${state.mode}`,
+    `fps ${fps.toFixed(0)}  active meshes ${world.drawCalls()}  dpr ${fit.dpr}  gfx ${world.tier?.() ?? '-'}${world.contextLosses ? `  ctx lost ${world.contextLosses}` : ''}`,
+    `pos ${b.x.toFixed(1)} ${b.y.toFixed(1)} ${b.z.toFixed(1)}  speed ${b.speed.toFixed(1)}  ${b.ground ? 'ground' : 'air'}`,
+    `round ${m?.rn ?? '-'} ${m?.ph ?? ''}  t ${(m?.t ?? 0).toFixed(1)}`,
+    `net ${net.status}${net.isHost ? ' (host)' : ''}  players ${net.players.length}`
+  ]
+  ctx.save()
+  ctx.font = '500 16px monospace'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'
+  ctx.fillRect(8, 8, 520, 116)
+  ctx.fillStyle = '#9fe'
+  lines.forEach((line, i) => ctx.fillText(line, 16, 16 + i * 20))
+  ctx.restore()
+}
+
+// ---- the frame loop -----------------------------------------------------------------------------
+let last = performance.now()
+let fps = 60
+function frame(now) {
+  const dt = Math.min(1 / 20, (now - last) / 1000)
+  last = now
+  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05
+  input.update(dt)
+  update(dt)
+  sound.tick()
+  keepAudio.tick(now / 1000)
+  drawWorld(dt)
+  draw()
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)

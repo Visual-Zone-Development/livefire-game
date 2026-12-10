@@ -1,0 +1,272 @@
+[
+ {
+  "map": "bastion",
+  "settle": 30,
+  "people": [
+   {
+    "team": "red",
+    "code": "smg",
+    "at": [
+     -6.6,
+     1.7000000000000002,
+     -0.5
+    ],
+    "yaw": 1.45,
+    "clip": "sprint",
+    "hold": 0.3,
+    "aim": 0.3
+   },
+   {
+    "team": "blue",
+    "code": "scattergun",
+    "at": [
+     -2.1,
+     3.55,
+     0.7
+    ],
+    "yaw": -1.75,
+    "clip": "jump",
+    "hold": 0.5,
+    "aim": -0.5
+   },
+   {
+    "team": "red",
+    "code": "carbine",
+    "at": [
+     -9.6,
+     0.2,
+     1.3
+    ],
+    "yaw": 1.5,
+    "clip": "sprint",
+    "hold": 0.3,
+    "aim": 0.25
+   },
+   {
+    "team": "red",
+    "code": "scattergun",
+    "at": [
+     -13.4,
+     0,
+     2.6
+    ],
+    "yaw": 1.35,
+    "clip": "sprint",
+    "hold": 0.75
+   },
+   {
+    "team": "blue",
+    "code": "carbine",
+    "at": [
+     2.3,
+     3.0,
+     1.9
+    ],
+    "yaw": -1.6,
+    "clip": "crouch_walk",
+    "hold": 0.4,
+    "aim": -0.15
+   },
+   {
+    "team": "blue",
+    "code": "longshot",
+    "at": [
+     -0.8,
+     3.0,
+     8.5
+    ],
+    "yaw": -2.4,
+    "aim": -0.2
+   },
+   {
+    "team": "blue",
+    "code": "smg",
+    "at": [
+     6.6,
+     1.7000000000000002,
+     0.8
+    ],
+    "yaw": -1.6,
+    "clip": "sprint",
+    "hold": 0.1
+   },
+   {
+    "team": "red",
+    "code": "longshot",
+    "at": [
+     0.75,
+     3.0,
+     -9.0
+    ],
+    "yaw": 0.9,
+    "clip": "crouch_walk",
+    "hold": 0.2,
+    "aim": -0.1
+   },
+   {
+    "team": "blue",
+    "code": "smg",
+    "at": [
+     -3.3,
+     3.0,
+     -1.3
+    ],
+    "yaw": -1.5,
+    "clip": "crouch_walk",
+    "hold": 0.5,
+    "aim": -0.35
+   }
+  ],
+  "js2": "\nconst R='#ffb070',B='#8fd0ff';\nconst S=(i,far,d,l,c,size)=>{const a=tip(i),b=tip(i,far); if(size){w.muzzle(a,size);w.muzzleLight(a,1.2)} };\nS(0,14,2.2,1.3,R,0.3); S(0,14,7.5,2.4,R);\nS(1,14,2.6,1.5,B,0.26);\nS(2,16,5.5,2.6,R,0.2);\nS(4,16,5.0,2.4,B,0.2);\nS(5,30,11,3.5,B); S(7,30,9,3.2,R);\nS(8,14,4.5,2.2,B,0.22);\nconst j=mine[1].root.position; w.impact([j.x-0.1,j.y+1.25,j.z],'shield'); w.shieldPop([j.x-0.1,j.y+1.2,j.z]);\n",
+  "fxdt2": 0.02,
+  "name": "hero-raw",
+  "w": 3840,
+  "h": 900,
+  "cam": [
+   -19.0,
+   2.0,
+   -0.4
+  ],
+  "target": [
+   -1.0,
+   3.3,
+   0.2
+  ],
+  "fov": 0.37
+ },
+ {
+  "map": "bastion",
+  "settle": 30,
+  "people": [
+   {
+    "team": "red",
+    "code": "smg",
+    "at": [
+     -6.6,
+     1.7000000000000002,
+     -0.5
+    ],
+    "yaw": 1.45,
+    "clip": "sprint",
+    "hold": 0.3,
+    "aim": 0.3
+   },
+   {
+    "team": "blue",
+    "code": "scattergun",
+    "at": [
+     -2.1,
+     3.55,
+     0.7
+    ],
+    "yaw": -1.75,
+    "clip": "jump",
+    "hold": 0.5,
+    "aim": -0.5
+   },
+   {
+    "team": "red",
+    "code": "carbine",
+    "at": [
+     -9.6,
+     0.2,
+     1.3
+    ],
+    "yaw": 1.5,
+    "clip": "sprint",
+    "hold": 0.3,
+    "aim": 0.25
+   },
+   {
+    "team": "red",
+    "code": "scattergun",
+    "at": [
+     -13.4,
+     0,
+     2.6
+    ],
+    "yaw": 1.35,
+    "clip": "sprint",
+    "hold": 0.75
+   },
+   {
+    "team": "blue",
+    "code": "carbine",
+    "at": [
+     2.3,
+     3.0,
+     1.9
+    ],
+    "yaw": -1.6,
+    "clip": "crouch_walk",
+    "hold": 0.4,
+    "aim": -0.15
+   },
+   {
+    "team": "blue",
+    "code": "longshot",
+    "at": [
+     -0.8,
+     3.0,
+     8.5
+    ],
+    "yaw": -2.4,
+    "aim": -0.2
+   },
+   {
+    "team": "blue",
+    "code": "smg",
+    "at": [
+     6.6,
+     1.7000000000000002,
+     0.8
+    ],
+    "yaw": -1.6,
+    "clip": "sprint",
+    "hold": 0.1
+   },
+   {
+    "team": "red",
+    "code": "longshot",
+    "at": [
+     0.75,
+     3.0,
+     -9.0
+    ],
+    "yaw": 0.9,
+    "clip": "crouch_walk",
+    "hold": 0.2,
+    "aim": -0.1
+   },
+   {
+    "team": "blue",
+    "code": "smg",
+    "at": [
+     -3.3,
+     3.0,
+     -1.3
+    ],
+    "yaw": -1.5,
+    "clip": "crouch_walk",
+    "hold": 0.5,
+    "aim": -0.35
+   }
+  ],
+  "js2": "\nconst R='#ffb070',B='#8fd0ff';\nconst S=(i,far,d,l,c,size)=>{const a=tip(i),b=tip(i,far); if(size){w.muzzle(a,size);w.muzzleLight(a,1.2)} };\nS(0,14,2.2,1.3,R,0.3); S(0,14,7.5,2.4,R);\nS(1,14,2.6,1.5,B,0.26);\nS(2,16,5.5,2.6,R,0.2);\nS(4,16,5.0,2.4,B,0.2);\nS(5,30,11,3.5,B); S(7,30,9,3.2,R);\nS(8,14,4.5,2.2,B,0.22);\nconst j=mine[1].root.position; w.impact([j.x-0.1,j.y+1.25,j.z],'shield'); w.shieldPop([j.x-0.1,j.y+1.2,j.z]);\n",
+  "fxdt2": 0.02,
+  "name": "cover-raw",
+  "w": 1440,
+  "h": 1000,
+  "cam": [
+   -15.0,
+   2.6,
+   -1.8
+  ],
+  "target": [
+   -3.2,
+   4.6,
+   0.2
+  ],
+  "fov": 0.62
+ }
+]
