@@ -178,8 +178,8 @@ export const TUNING = {
     damage: 120, // at the centre; falls off with the square of the distance
     radius: 5,
     fuse: 1.7,
-    speed: 17,
-    lift: 4,
+    speed: 14, // with lift: thrown level it comes to rest about 13 m out, lobbed about 19 m at most (it was 17 and 4: 17 m and 24 m)
+    lift: 3,
     perRound: 2,
     carry: 2, // the most you hold: grenades a soldier drops top you up to this, no further
     bounce: 0.45,
@@ -258,9 +258,9 @@ export const TUNING = {
     swapCooldown: 1.5,
     fireCone: 0.07, // radians off target (plus their skill's error) they'll still shoot
     burstTime: 0.9, // seconds of shooting before a pause (their skill's burstPause)
-    grenadeRange: [7, 22], // metres they throw at
+    grenadeRange: [7, 18], // metres they throw at (a lob comes to rest about 19 m out at most)
     grenadeCooldown: [6, 6], // seconds between tries: at least, plus up to
-    lob: [0.18, 0.012, 0.9], // throw pitch: aim + base + per metre, at most the last
+    lob: [-0.75, 0.058, 0.4], // throw pitch: aim + base + per metre, at most the last; on the flat it comes to rest about as far out as they aim (tests/bots.test.mjs)
     strafeTime: [0.5, 0.8], // seconds per strafe direction: at least, plus up to
     closeInBeyond: 24, // metres: walk at the enemy from farther than this
     backOffWithin: 5, // metres: back off from closer than this
@@ -444,6 +444,8 @@ export const FEEL = {
   // swing across the view.
   elbows: { right: [0.24, -0.34, -0.1], left: [-0.24, -0.36, -0.06] }, // the shoulders: each arm (upper arm and forearm) points from its palm back here, so it always runs out of view
   throwElbow: [-0.26, -0.42, -0.4], // where the left arm (shoulder end) points while you throw: back and out
+  throwGun: { drop: 0.04, pitch: 0.1 }, // how far the gun dips (rig units) and tips (rad) while you throw: it stays up, only the left hand leaves it
+  heldNadeBloom: 0.15, // the band of the grenade in your hand in the glow pass (1 in the world): right by the eye, a full glow floods the screen
   // How stiff each of the viewmodel's springs is (spring.js; higher settles faster).
   springs: { lower: 160, view: 260, push: 420, gun: 380, sway: 90, dip: 120, zoom: 300, pose: 110 },
   gunWobble: 0.5, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)

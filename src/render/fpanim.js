@@ -64,7 +64,7 @@ export function throwPose(n) {
   if (!(n >= 0)) return { drop: 0, pitch: 0, hand: [0, 0, 0], toHand: 0, holding: false, elbow: 0, release: 0 }
   n = clamp01(n)
   const R = THROW_RELEASE
-  const down = ramp(n, 0, 0.1) * (1 - ramp(n, 0.65, 1)) // the gun lowers out of the way, then rises
+  const down = ramp(n, 0, 0.1) * (1 - ramp(n, 0.65, 1)) // the gun dips a touch as the hand leaves it, then settles
   // an overhand throw: the hand comes up from beside the gun, draws back high by the ear, whips
   // forward and up to arm's length (the release), then follows through down and across the body
   const keys = [
@@ -85,7 +85,7 @@ export function throwPose(n) {
     }
   }
   const toHand = ramp(n, 0, 0.05) * (1 - ramp(n, 0.7, 0.95))
-  return { drop: 0.16 * down, pitch: 0.45 * down, hand, toHand, holding: n < R, elbow: toHand, release: ramp(n, R * 0.72, R) * (1 - ramp(n, R, R + 0.2)) }
+  return { drop: FEEL.throwGun.drop * down, pitch: FEEL.throwGun.pitch * down, hand, toHand, holding: n < R, elbow: toHand, release: ramp(n, R * 0.72, R) * (1 - ramp(n, R, R + 0.2)) }
 }
 
 /**

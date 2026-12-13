@@ -61,6 +61,25 @@ test('a live grenade blinks faster as its fuse burns, holds lit at the end, and 
   assert.ok(tumbleRate(12) > tumbleRate(3))
 })
 
+test("a flying grenade leaves a joined-up streak at any frame rate, and none once it lies still", async () => {
+  const { trailDots, NADE_LOOK } = await import('../src/render/grenade-look.js')
+  const step = (metres) => [[0, 1, 0], [metres, 1, 0]]
+  // 15 m/s: one dot every trailStep metres, at 60 frames a second or 15
+  assert.equal(trailDots(...step(15 / 60), 1 / 60), Math.round(15 / 60 / NADE_LOOK.trailStep))
+  assert.equal(trailDots(...step(15 / 15), 1 / 15), Math.round(1 / NADE_LOOK.trailStep))
+  assert.equal(trailDots(...step(0.001), 1 / 60), 0, 'lying still')
+  assert.equal(trailDots(...step(30), 1 / 60), 0, 'a jump, not a flight')
+  assert.equal(trailDots(...step(3), 0.2), NADE_LOOK.trailMost, 'capped')
+})
+
+test("a grenade's halo stays off right by your eye as you throw it, and is whole a few metres out", async () => {
+  const { nearFade, NADE_LOOK } = await import('../src/render/grenade-look.js')
+  const { TUNING } = await import('../src/core/tuning.js')
+  assert.equal(nearFade(TUNING.grenade.throwFrom), 0, 'where it leaves your hand')
+  assert.equal(nearFade(NADE_LOOK.near[1] + 1), 1)
+  assert.ok(nearFade(2) > 0 && nearFade(2) < 1)
+})
+
 test('every gun has a reticle shape of its own', async () => {
   const { SHAPES } = await import('../src/hud/reticles.js')
   const { WEAPONS } = await import('../src/core/tuning.js')

@@ -46,3 +46,10 @@ test('the hand lets go of the grenade at the moment the host throws it', () => {
   assert.equal(throwPose(THROW_RELEASE + 0.02).holding, false, 'gone just after')
   assert.ok(TUNING.grenade.windup >= 0.15 && TUNING.grenade.windup <= 0.3, 'long enough to read, short enough to feel instant')
 })
+
+test('the gun stays up while you throw: only the left hand leaves it', () => {
+  for (const n of [0.1, THROW_RELEASE, 0.5]) {
+    const p = throwPose(n)
+    assert.ok(p.drop <= 0.05 && p.pitch <= 0.12, `at ${n}: dips ${p.drop.toFixed(2)}, tips ${p.pitch.toFixed(2)}`)
+  }
+})

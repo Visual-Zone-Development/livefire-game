@@ -30,7 +30,7 @@ const OUTLINE_REF = 12 // metres: past this the flash's outline widens with dist
 const STILL_STANDING_AFTER = 1.2 // seconds after a death before the safety net looks
 const TURN_RATE = 9 // radians a second the legs turn to the aim in a slide or a jump (they never snap)
 const JUMPING = 2.5 // m/s up or down: the jump clip
-const RAGDOLL_PUSH = { power: 2, lift: 1.2, carry: 0.8 } // a death with no recent hit: a push back; how much of their speed it keeps
+const RAGDOLL_PUSH = { power: 2, lift: 1.2, carry: 0.8, spin: 1 } // a death with no recent hit: a push back; how much of their speed it keeps; how fast (rad/s) it starts to turn
 
 // Hit flashes on the whole soldier (their real model), drawn over the skinned mesh so they follow the
 // pose. On a GPU a shield hit lights the shield shell (shield-shell.js) and its glow instead; these
@@ -78,7 +78,7 @@ export class SoldierView {
     this.placed = false
     this.prevRow = null // their row last frame, for their actions
     // death
-    this.knock = null // { dir, power, t } their last hit, for the ragdoll's push
+    this.knock = null // { dir, power, lift, spin, t } their last hit, for the ragdoll's push
     this.dead = false
     this.deadT = 0
     this.fellBack = false
@@ -277,7 +277,8 @@ export class SoldierView {
         const k = this.knock && now - this.knock.t < 1 ? this.knock : { dir: [-Math.sin(p.yw), 0, -Math.cos(p.yw)], power: RAGDOLL_PUSH.power }
         this.rag = physics.ragdoll(this.model, {
           vel: this.vel.map((v) => v * RAGDOLL_PUSH.carry),
-          push: [k.dir[0] * k.power, RAGDOLL_PUSH.lift + k.dir[1] * k.power, k.dir[2] * k.power]
+          push: [k.dir[0] * k.power, (k.lift ?? RAGDOLL_PUSH.lift) + k.dir[1] * k.power, k.dir[2] * k.power],
+          spin: k.spin ?? RAGDOLL_PUSH.spin
         })
         if (!this.rag) console.warn('No ragdoll for', this.team, 'soldier: the death clip plays instead')
       }
@@ -293,13 +294,15 @@ export class SoldierView {
   /**
    * Issue #1, the safety net: from a second after dying, twice a second, a body still up (its hips at
    * standing height, or its head at a crouch's, as when it settles propped against cover; a ragdoll
-   * that never fell, or anything that stood it back up) drops its ragdoll and plays the death clip. Once per death: the clip takes a moment to fall, so it isn't checked again.
+   * that never fell, or anything that stood it back up) drops its ragdoll and plays the death clip. A body
+   * still flying (a blast threw it) isn't up, only in the air: it is looked at again once it comes down. Once per death: the clip takes a moment to fall, so it isn't checked again.
    */
   #stillStanding(p, fdt) {
     const was = this.deadT
     this.deadT = was + fdt
     const due = Math.floor(was * 2) !== Math.floor(this.deadT * 2)
     if (this.fellBack || !(this.rag || this.deadT >= 3) || this.deadT < STILL_STANDING_AFTER || !due) return
+    if (this.rag?.moving()) return // still in the air (a blast threw it high): look again once it has come down
     const hips = this.#bone('Hips'), head = this.#bone('Head')
     const at = { hips: hips ? hips.absolutePosition.y - p.y : null, head: head ? head.absolutePosition.y - p.y : null }
     if (!stillUp(at)) return
@@ -516,9 +519,12 @@ export class SoldierRoster {
     this.views.get(id)?.flash(kind)
   }
 
-  /** Which way (unit vector) and how hard a soldier was last hit, for their ragdoll if it kills. */
-  knock(id, dir, power) {
-    const k = { dir, power, t: performance.now() / 1000 }
+  /**
+   * How a soldier was last hit, for their ragdoll if it kills: dir (unit vector) and power (m/s along it);
+   * a blast's also lift (m/s up, in place of the usual small lift) and spin (rad/s: it tumbles).
+   */
+  knock(id, { dir, power, lift = null, spin = null }) {
+    const k = { dir, power, lift, spin, t: performance.now() / 1000 }
     const s = this.views.get(id)
     if (s) s.knock = k
     this.knocks.set(id, k)

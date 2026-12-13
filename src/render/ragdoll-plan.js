@@ -4,6 +4,7 @@
 //   RAGDOLL                  the body parts: which bones each capsule spans and drives, and joints
 //   rampSlab(ramp, thick)    a tilted box whose top face is the ramp's surface (for colliders)
 //   stillUp({ hips, head })  whether a dead body still reads as up (heights above its feet, metres)
+//   blastFling(rel, radius)  how a blast that kills throws the body: { dir, power, lift, spin }
 
 /**
  * Capsules between two bones of the Meshy rig. `drive` is the bone the part moves; bones in between
@@ -23,7 +24,7 @@ export const RAGDOLL = [
   { name: 'shinR', from: 'RightLeg', to: 'RightFoot', r: 0.06, mass: 4, drive: 'RightLeg', parent: 'thighR', joint: 'hinge', extend: 0.06 }
 ]
 
-import { sub, cross, normalize as norm } from '../core/math.js'
+import { sub, cross, normalize as norm, clamp } from '../core/math.js'
 
 /**
  * A ramp as a tilted box: its top face lies on the ramp's surface. Returns the box centre, its
@@ -66,4 +67,28 @@ export const UPRIGHT = { hips: 0.7, head: 0.95 }
  */
 export function stillUp({ hips = null, head = null }, up = UPRIGHT) {
   return (hips !== null && hips > up.hips) || (head !== null && head > up.head)
+}
+
+/**
+ * A body killed by a blast is thrown high and tumbling, Halo-style (owner, 2026-12-13, from a reference
+ * clip): right by it, about 3 m up (3.5 m at the very centre); at the edge of its reach, under a metre. Speeds in m/s, spin in rad/s,
+ * each from the edge of the blast (first) to its centre (second). Ragdolls fall at objectGravity (22 m/s²).
+ */
+export const BLAST_FLING = { out: [3.5, 6], up: [4.5, 12.5], spin: [3, 8] }
+
+/**
+ * rel: from the blast to the body's feet [x, y, z] (metres); radius: the blast's reach. Returns the push
+ * for its ragdoll: dir (a unit vector along the floor, away from the blast), power (m/s along it), lift
+ * (m/s up) and spin (rad/s), all stronger the closer it was. Straight under or over it, it goes up alone.
+ */
+export function blastFling(rel, radius, F = BLAST_FLING) {
+  const flat = Math.hypot(rel[0], rel[2])
+  const k = 1 - clamp(Math.hypot(...rel) / radius, 0, 1)
+  const at = (r) => r[0] + (r[1] - r[0]) * k
+  return {
+    dir: flat > 1e-3 ? [rel[0] / flat, 0, rel[2] / flat] : [0, 0, 0],
+    power: at(F.out),
+    lift: at(F.up),
+    spin: at(F.spin)
+  }
 }

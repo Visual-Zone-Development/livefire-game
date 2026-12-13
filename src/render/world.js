@@ -102,7 +102,7 @@ export class World {
     this.soldiers = new SoldierRoster(this)
     this.gun = new FirstPersonGun(this, this.eye)
     this.tracers = new TracerPool(this.scene, this.materials)
-    this.grenades = new GrenadeViews(this.scene)
+    this.grenades = new GrenadeViews(this.scene, this.effects)
     this.rockets = new RocketViews(this.scene, this.materials, this.effects)
     this.drops = new DropViews(this)
     this.title = new TitleShot(this, this.hero)
@@ -311,9 +311,9 @@ export class World {
   flashSoldier(id, kind) {
     this.soldiers.flash(id, kind)
   }
-  /** Which way (unit vector) and how hard a soldier was last hit, for their ragdoll if it kills. */
-  knock(id, dir, power) {
-    this.soldiers.knock(id, dir, power)
+  /** How a soldier was last hit, for their ragdoll if it kills: { dir (unit vector), power, lift?, spin? } (soldiers.js). */
+  knock(id, k) {
+    this.soldiers.knock(id, k)
   }
   /** Where a soldier's body is right now (its hips, so a ragdoll's too), or null. */
   bodyOf(id) {
