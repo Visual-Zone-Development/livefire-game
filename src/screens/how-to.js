@@ -1,5 +1,5 @@
-// How to play: the controls card. It opens by itself the first time you start a match (once, saved
-// as settings.data.seenHowTo) and from "How to play" on the title and pause menus. It lists the
+// How to play: the controls card, opened from "How to play" on the title and pause menus (never by
+// itself: the owner found it popping up before the first match annoying). It lists the
 // bindings of the device in use right now, so it changes as soon as you pick up another one.
 // Pure: no DOM, no kit runtime (screens.js draws it, game.js opens and closes it).
 //
@@ -7,7 +7,6 @@
 //   cardDevice(input.mode)          'gamepad' | 'mouse' | 'keyboard' (touch reads the controller card)
 //   moveLookLabel('move', device)   the name of the stick / keys that move and look
 //   rowLabel(button, mode, name)    the name on a row's chip for the input in use
-//   firstRunDue(settings.data)      true until the card has been dismissed once
 
 /**
  * Each row is a button the kit's prompts can draw (a, b, x, y, lb, rb, lt, rt, ls, select, menu, and
@@ -61,9 +60,4 @@ export function moveLookLabel(button, device) {
  */
 export function rowLabel(button, mode, buttonName) {
   return moveLookLabel(button, mode) ?? (mode === 'touch' ? PAD[button] ?? button.toUpperCase() : buttonName(button))
-}
-
-/** The card opens by itself at the start of a match until it has been dismissed once. */
-export function firstRunDue(data) {
-  return !data?.seenHowTo
 }

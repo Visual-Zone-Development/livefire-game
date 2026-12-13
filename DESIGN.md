@@ -2,14 +2,14 @@
 
 > A 4v4 arena shooter in a training simulation, with two modes: **Breakout** (round-based, below) and **Team Deathmatch** (respawns, first team to the kill limit). In Breakout:  Everyone spawns equal at opposite ends of a small, mirrored arena. Each player has one life per round. Wipe out the other team, or be ahead when the clock runs out. It's fast and fluid to move in, but fights take long enough that a good player can win them, and recharging shields give you a way out of a bad one.
 
-*Status: phase 1, released for everyone · Version: 0.47.0* (phase 1 is what [Scope](#scope) lists; the rest waits for phase 2)
+*Status: phase 1, released for everyone · Version: 0.47.1* (phase 1 is what [Scope](#scope) lists; the rest waits for phase 2)
 
 **Where it lives (owner, 2026-12-10: "can I release the game on PushPlay for others to play while still being able to do beta releases"):** this public repo, listed on PushPlay's Discover from `main`, with the Beta channel published from `beta`. It started from 0.46.0 with a fresh history; the work before that is in the private `Visual-Zone-Development/livefire`, archived (read-only) on 2026-12-13 to avoid two repos for one game (the issue and pull request numbers in the changelog below are that repo's; its open issues moved here as #1–#14). The raw third-party sources in `incoming/` (Mixamo animations, Sonniss GDC sounds, the CC0 hand rig) are never committed: their licences don't allow publishing them raw. `incoming/MANIFEST.md` says what each is and where to get it.
 
 **Built so far (0.47.0):**
 - **Modes:** Breakout and Team Deathmatch ([Rules](#rules)), each played vs bots (offline) or online (2–8 players), with bots filling the teams; and the Shooting Range (offline, no rounds).
 - **Main menu:** Play online, Play vs bots (opens Match setup: Start, Mode, Map, Teams, Bots, then the mode's own rules), Shooting range, How to play, Settings.
-- **How to play:** a controls card for the device in use, shown once at the start of your first match and from the title and pause menus ([HUD.md](HUD.md)).
+- **How to play:** a controls card for the device in use, from the title and pause menus ([HUD.md](HUD.md)). It never opens by itself.
 - **Match settings:** whoever sets the match up chooses them ([Match settings](#match-settings)): you in Play vs bots, the host in an online room.
 - **Maps:** Bastion (Breakout), Circuit (Team Deathmatch) and Atrium (both). Each map is marked with the game types it plays and the players it suits ([Maps](#maps)), and Match setup offers it only for those. Relay and Grid are hidden, not deleted (owner's call, 2026-12-05): their plans, looks and bakes stay, and adding them back to `MAP_NAMES` (`src/core/map-names.js`) returns them.
 - **Movement:** walk, sprint, crouch, slide, jump, clamber.
@@ -308,7 +308,7 @@ A courtyard of cover blocks around a **sunken cross** (1.5 m deep) with the Core
 - **Keyboard only:** arrow keys look, J fires, K zooms and T pings.
 - **Touch:** menus only. The title says "Matches need a controller or keyboard".
 - **Prompts:** every on-screen prompt names the button for the input you're using right now ([HUD.md](HUD.md)).
-- **How to play:** a controls card for the device in use (`src/screens/how-to.js`), shown once at the start of your first match and from "How to play" on the title and pause menus. When a binding or an easy-to-miss move changes, change its row there too.
+- **How to play:** a controls card for the device in use (`src/screens/how-to.js`), from "How to play" on the title and pause menus; it never opens by itself (0.47.1). When a binding or an easy-to-miss move changes, change its row there too.
 
 ## Inspirations
 | Game | Borrow | Change / avoid |
@@ -416,6 +416,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- 0.47.1 (owner, 2026-12-13: "the how to play popping up the first time you play is annoying, remove that"): **How to play no longer opens by itself** at the start of your first match (it did since 0.45.0, issue #38 in the old repo). It's still on the title and pause menus, and its first-match wording ("Before you drop in", Got it / Pause, "The match waits for you") is gone. `seenHowTo` is no longer read or saved.
 - 0.47.0 (owner, 2026-12-13, from a reference clip of another Halo-like playtest: "make livefire look a little closer to this… the animations and explosions. And the way the grenade throws and bounces"):
   - **The blast:** a dense fireball with tongues of flame shooting out of it (`fx.js explosion`), then thick warm grey-brown dust that bursts out, billows up and hangs for two or three seconds, with more rolling out along the floor about as far as the blast reaches (a new `dust` sheet, `tools/make_vfx.py`; the old smoke was too thin to see on grey floors). This replaces the glowing shockwave ring of 0.13 (owner's call, same day): the dust on the floor shows the reach instead.
   - **No more white glare:** the glow pass bloomed the fireball shell into a white dome and the scorch into a white patch on the floor. The shell is gone (out of the glow pass it read as a solid orange ball; the fire and its tongues do its work), and scorches and bullet holes stay out of the glow pass (`metadata.halo = 0`, read by `look.js`).

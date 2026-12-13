@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { howToRows, cardDevice, moveLookLabel, rowLabel, firstRunDue } from '../src/screens/how-to.js'
+import { howToRows, cardDevice, moveLookLabel, rowLabel } from '../src/screens/how-to.js'
 
 test('the controls card names the moves a new player misses: slide, clamber, the second zoom and hold to pick up', () => {
   const text = howToRows().map((r) => r.action.toLowerCase()).join(' | ')
@@ -35,12 +35,6 @@ test("a row's chip uses the game's own key names, and a controller's names on to
   assert.equal(rowLabel('rt', 'touch', name), 'RT')
   assert.equal(rowLabel('look', 'touch', name), 'Right stick')
   assert.equal(rowLabel('ping', 'touch', name), 'D-pad up')
-})
-
-test('the card opens by itself until it has been dismissed once', () => {
-  assert.equal(firstRunDue({}), true)
-  assert.equal(firstRunDue(undefined), true)
-  assert.equal(firstRunDue({ seenHowTo: true }), false)
 })
 
 test('the card lists pinging, which has a button of its own', () => {
