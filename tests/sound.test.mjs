@@ -10,7 +10,10 @@ function recordingMixer(loaded) {
   const out = { connect: () => out }
   return {
     calls,
-    stepN: 0,
+    lastStep: -1,
+    farAt: -Infinity,
+    whizAt: -Infinity,
+    ear: [0, 0, 0],
     ricochet: false,
     has: () => loaded,
     sample: (id, _out, opts) => calls.push(['sample', id, opts]),

@@ -52,8 +52,7 @@ export class MatchEvents {
   /** Team Deathmatch: someone is back in. If it's you, your copy moves itself to the spot the host chose. */
   #respawn(data) {
     if (data.id !== this.#myId) return
-    this.game.player.respawnAt(data)
-    this.game.sound.play('rechargeDone')
+    this.game.player.respawnAt(data) // which plays spawnIn: its shield locking on is rechargeDone's sound
   }
 
   #hit(data) {

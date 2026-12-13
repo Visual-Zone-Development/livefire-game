@@ -11,6 +11,7 @@ import { stickLook, aimAssist, zoomLookScale, padLookRates, stickShape, lookYSca
 import { meleeTarget } from '../core/melee.js'
 import { regenPhase, advanceRegenClock } from '../core/vitals.js'
 import { alarmFor, ALARM } from '../sound/alarm.js'
+import { respawnCount } from '../sound/cues.js'
 import { rowView, inputRow } from '../core/wire.js'
 import { pingAim } from '../core/pings.js'
 
@@ -75,6 +76,8 @@ export class LocalPlayer {
     this.fovPunch = 0
     this.shove = [0, 0] // radians the view is jolted [pitch, yaw] by a blast nearby (FEEL.blastShove), settling back
     this.lastTick = 0
+    this.deadRs = 0 // Team Deathmatch: the respawn wait when you went down (its count starts after that second)
+    this.lastRs = 0 // the respawn count last sounded (3, 2, 1)
     // when you're out
     this.spectate = 0 // which teammate you're watching (wraps)
   }
@@ -159,6 +162,9 @@ export class LocalPlayer {
     this.nadeT = 0
     this.lastHit = 99
     this.game.feedback.killer = null
+    this.deadRs = 0
+    this.lastRs = 0
+    this.game.sound.play('spawnIn')
   }
 
   /** Each frame's timers that run on every screen (the gun keeps settling while paused, say). */
@@ -559,6 +565,12 @@ export class LocalPlayer {
     if (m.ph === 'pre' && Math.ceil(m.t) !== this.lastTick && m.t < TUNING.round.preTime + 0.5) {
       this.lastTick = Math.ceil(m.t)
       sound.play('count', { n: this.lastTick })
+    }
+    // Team Deathmatch, while you're down: the round start's count again as your respawn nears (3, 2, 1)
+    if (m.md === 'tdm' && m.ph === 'live' && !mine.al && mine.rs > 0) {
+      this.deadRs ||= mine.rs
+      const n = respawnCount(mine.rs, this.lastRs, this.deadRs)
+      if (n) sound.play('count', { n: (this.lastRs = n) })
     }
     if (m.ph === 'live' && m.t <= 10 && Math.ceil(m.t) !== this.lastTick) {
       this.lastTick = Math.ceil(m.t)

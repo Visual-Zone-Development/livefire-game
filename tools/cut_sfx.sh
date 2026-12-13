@@ -28,10 +28,6 @@ CLIPS=(
   "shot-saiga|guns/GUNShotg_Saiga 12 Cal.12 SOURCE Single Shots 1m Side MKH8040_DRCA_SG12_MONO (shot 4).wav|0.495|1.6|0.9|apad=pad_dur=1.2,bass=g=8:f=95:w=0.8,lowshelf=g=3:f=220,asoftclip=type=tanh:threshold=0.6,aecho=0.85:0.8:95|170|290:0.2|0.12|0.07,lowpass=f=9000,atrim=end=1.6"
   "shot-lynx|guns/Lynx 50 - FIRING - Take 2 - 4m Left - CSS5 (shot 1).wav|0.5|1.6|1.0|"
   "shot-longshot|guns/GUNRif_SVD Dragunov 7.62×54R DESIGNED Single Shot Core Long_DRCA_DRAG_Stereo_05.wav|0|1.4|0.8|"
-  # movement: two heavy armoured footsteps (cut from one walk take), landing
-  "step-1|movement/CREAMisc_Heavy Mechanical Footsteps 03_DDUMAIS_MCSFX.wav|1.705|0.22|0.1|highpass=f=120"
-  "step-2|movement/CREAMisc_Heavy Mechanical Footsteps 03_DDUMAIS_MCSFX.wav|3.362|0.22|0.1|highpass=f=120"
-  "land|movement/SBvfe2_Medium Rock Dropping 011.wav|0|0.25|0.1|"
   # weapon handling and grenades
   "dry|mech/Bluezone_BC0301_tiny_gears_small_mechanism_click_003.wav|0|0.054|0.02|"
   "swap|mech/Bluezone_BC0296_steampunk_weapon_mechanism_texture_007.wav|0|0.29|0.1|"
@@ -49,8 +45,6 @@ CLIPS=(
   # melee (pass 10, owner: too arcade): the swing is the loudest part of a real air gust (the game plays it
   # faster) with a rattle of armour and visor; the blow is an axe into flesh (the body) and a hammer on thick
   # iron (the armour: its first strike is at 1.80 s, so the old cut from 0 s was near-silence)
-  "melee|movement/WHSH_Airy-Whoosh Wind Gust 11_RSCPC_DW.wav|0.95|0.55|0.25|highpass=f=150,afade=t=in:curve=qsin:d=0.12"
-  "melee-gear|movement/FOLYMisc_PlasticFaceShield_Movement04_InMotionAudio_MaskFoley.wav|2.34|0.22|0.1|highpass=f=200"
   "melee-hit|impacts/WEAPAxe_Long Two-Handed Axe Flesh Hit_JSE_MW.wav|9.63|0.4|0.2|lowpass=f=5000"
   "melee-clang|impacts/Iron - Thick - HIT - Hammer.wav|3.58|0.45|0.3|lowpass=f=2200"
 )

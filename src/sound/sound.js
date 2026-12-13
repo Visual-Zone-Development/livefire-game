@@ -21,7 +21,9 @@ const SAMPLES = [
   'mag-out', 'mag-in', 'chamber', 'boom',
   'shield-hit', 'shield-ricochet', 'shield-break', 'heartbeat', 'heartbeat-heavy', 'recharge', 'recharge-lock',
   'shot-longshot', 'shot-real', 'shot-deagle', 'shot-ak', 'shot-saiga', 'shot-lynx',
-  'step-1', 'step-2', 'land', 'melee', 'melee-gear', 'melee-hit', 'melee-clang', 'tick-health', 'dry', 'swap', 'bounce', 'ui', 'pickup', 'tick', 'count', 'kill'
+  'step-m1', 'step-m2', 'step-m3', 'step-m4', 'step-m5', 'step-m6', 'step-m7', 'step-m8', 'land-boots', 'jump', 'slide',
+  'melee-swing', 'melee-punch', 'melee-crunch', 'shrapnel-1', 'shrapnel-2', 'whiz-1', 'whiz-2', 'far-1', 'far-2', 'far-3', 'far-4', 'spawn-in',
+  'melee-hit', 'melee-clang', 'tick-health', 'dry', 'swap', 'bounce', 'ui', 'pickup', 'tick', 'count', 'kill'
 ]
 
 // The lines the game says (the Core's lines wait for a Core mode).

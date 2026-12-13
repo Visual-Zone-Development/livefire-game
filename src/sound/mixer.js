@@ -24,7 +24,9 @@ export class Mixer {
     this.audio = audio
     this.ctx = audio.ctx
     this.samples = {}
-    this.stepN = 0 // alternates the two footstep samples
+    this.lastStep = -1 // the footstep take played last, so the next is another (events.js)
+    this.farAt = -Infinity // when the last distant gunshot started (events.js farTail)
+    this.whizAt = -Infinity // when the last near-miss whiz started (events.js whiz)
     this.ricochet = false // the last round on a shield whined off it, so the next one doesn't (events.js)
     this.voices = new VoiceBudget()
     this.ear = [0, 0, 0] // where you hear from (Sound.listen), for the budget and the panner's cost
