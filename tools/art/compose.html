@@ -32,6 +32,11 @@ async function cover() {
   x.fillStyle = '#05080f'; x.fillText('LIVEFIRE', tx + 10, ty + 12)
   x.lineJoin = 'round'; x.lineWidth = 24; x.strokeStyle = '#05080f'; x.strokeText('LIVEFIRE', tx, ty)
   x.fillStyle = '#f4f6fa'; x.fillText('LIVEFIRE', tx, ty)
+  // The library shows the bare cover on a near-black ground, and Bastion's sky is that same near-black: a navy
+  // fill screened over the top (strongest at the edge, gone by the middle) so the tile keeps its shape.
+  g = x.createLinearGradient(0, 0, 0, 500)
+  for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(24,34,66,${Math.pow(1 - i / 10, 1.5)})`)
+  x.globalCompositeOperation = 'screen'; x.fillStyle = g; x.fillRect(0, 0, W, 500); x.globalCompositeOperation = 'source-over'
   document.body.append(c)
 }
 async function hero() {
