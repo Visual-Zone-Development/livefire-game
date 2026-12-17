@@ -1,4 +1,4 @@
-// pushplay runtime v26 — replaced by `update-runtime`; don't edit, extend from game.js.
+// pushplay runtime v55 — replaced by `update-runtime`; don't edit, extend from game.js.
 //
 // Fits a fixed-size drawing space (1280×800 by default: the Steam Deck) into any window and
 // keeps it centred with letterbox bars, at up to 2× device pixels so text stays sharp on dense
@@ -122,6 +122,10 @@ export function fitCanvas(canvas, { w = 1280, h = 800, maxDpr = 2, integer = fal
     document.body.style.background = letterbox
     document.body.style.margin = '0'
     document.body.style.overflow = 'hidden'
+    // Pinned to the window: on a phone, anything wider than the screen (a canvas that is 1280 px wide
+    // until it is fitted) widens the page, so innerWidth reads too large and the page stays zoomed out.
+    document.body.style.position = 'fixed'
+    document.body.style.inset = '0'
   }
   if (!canvas.__fitInstalled) {
     canvas.__fitInstalled = true

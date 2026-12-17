@@ -1,6 +1,7 @@
 // Every menu outside the match: what's on each, and where it sits. The kit's menu.js handles input
 // and layout; hud/ui.js draws them in the cover-art style (screens.js).
 import { createMenu } from '../menu.js'
+import { input } from '../input.js'
 import { createSettingsScreen } from '../settings.js'
 import { TUNING } from '../core/tuning.js'
 import { PAD_DEFAULTS } from '../core/aim.js'
@@ -83,7 +84,14 @@ export function createMenus({ settings, audio }) {
     ]
   })
   // The Controls and Controller pages: values land in settings.data and are saved on Back, like the kit's settings.
-  const item = (it) => ({ ...it, value: settings.data[it.id] ?? it.value, onChange: (v) => (settings.data[it.id] = v) })
+  const item = (it) => ({
+    ...it,
+    value: settings.data[it.id] ?? it.value,
+    onChange: (v) => {
+      settings.data[it.id] = v
+      it.onChange?.(v)
+    }
+  })
   const speed = (id, label, value = 5) => item({ id, label, type: 'range', value, min: 1, max: 10, step: 1, format: (v) => `${v}` })
   const controls = createMenu(
     [
@@ -107,6 +115,8 @@ export function createMenus({ settings, audio }) {
       item({ id: 'aimAssist', label: 'Aim assist', type: 'toggle', value: true }),
       item({ id: 'sprintToggle', label: 'Sprint', type: 'choice', value: true, options: [{ value: true, label: 'Toggle' }, { value: false, label: 'Hold' }] }),
       item({ id: 'rumble', label: 'Rumble', type: 'toggle', value: true }),
+      // Auto: input.js asks which button is A on a controller that could have it either way (an 8BitDo in its Switch mode).
+      item({ id: 'faceButtons', label: 'Swap A/B and X/Y', type: 'choice', value: 'auto', options: [{ value: 'auto', label: 'Auto' }, { value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], onChange: (v) => input.setFaceButtons(v) }),
       { id: 'back', label: 'Back' }
     ],
     tallColumn(680)

@@ -1,4 +1,4 @@
-// pushplay runtime v47 — replaced by `update-runtime`; don't edit, extend from game.js.
+// pushplay runtime v54 — replaced by `update-runtime`; don't edit, extend from game.js.
 //
 // A vertical menu that works the same with a controller, a keyboard, a mouse and touch:
 //   d-pad / stick / arrows / WASD move, A / Space / Enter choose, B / Backspace / right-click
@@ -38,6 +38,21 @@
 // { ui, menu, box, hovered, rect, display, sz, detail() }. rect(i) must not depend on the focus, so
 // nothing moves when it does. 'list' moves up and down and changes values with left and right;
 // 'row' and 'grid' move to the nearest item in each of the four directions (tiles, buttons in a row).
+//
+// Two more things a look may have, for layouts the nearest item gets wrong. Without them a menu
+// behaves as it always did.
+//   lane?(i, box): which lane item i is in (any value: 'rail', 'cards', 0, 1). With 'row' or 'grid',
+//     up and down then stay in the focused item's lane and wrap inside it; left and right still go
+//     to the nearest item of any lane. For a side rail beside a page of cards: down from the last
+//     card stays on the cards, and only left and right cross between the two.
+//   clip?(i, box): the area item i shows in, { x, y, w, h }, for a part that scrolls (null or
+//     nothing for an item that doesn't scroll, such as the rail). A click, tap or hover counts only
+//     inside it, so an item scrolled under a header or the foot can't be picked. When the focus
+//     moves (arrows, stick, menu.select) to an item that isn't wholly inside it, the menu calls
+//   scrollBy?(dx, dy, i): how far to scroll to bring item i into view. The look owns the scroll
+//     position: add dx and dy to it, so that rect(i) comes back moved by -dx, -dy from this call
+//     on (ease what is drawn in draw(), not in rect()). An item taller or wider than its area is
+//     lined up with the area's top or left.
 
 const VALUE_TYPES = new Set(['toggle', 'range', 'choice'])
 export const QUIT_TO_LIBRARY = 'quit-to-library'
@@ -144,9 +159,23 @@ export function createMenu(items, options = {}) {
   }
   const estimate = (i) => sz(21) * 0.6 * String(items[i].label).length + sz(21) * 4
   const rect = (i) => (look ? look.rect(i, box()) : consoleStyle ? consoleRect(i) : { x: o.x - o.width / 2, y: o.y + i * (o.height + o.gap), w: o.width, h: o.height })
+  const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
+  /** The area item i shows in, when the look scrolls it (look.clip); null for everything else. */
+  const clip = (i) => look?.clip?.(i, box()) ?? null
   const hit = (p, i) => {
+    const c = clip(i)
+    return inside(p, rect(i)) && (!c || inside(p, c))
+  }
+  /** After the focus moved to item i: tell a look that scrolls how far to scroll to show it whole. */
+  const reveal = (i) => {
+    const c = clip(i)
+    if (!c || !items[i]) return
     const r = rect(i)
-    return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
+    // Past the far edge it scrolls forward; past the near edge, or too big to fit, back to its start.
+    const along = (start, size, from, room) => (start < from || size > room ? start - from : start + size > from + room ? start + size - from - room : 0)
+    const dx = along(r.x, r.w, c.x, c.w)
+    const dy = along(r.y, r.h, c.y, c.h)
+    if (dx || dy) look.scrollBy?.(dx, dy, i)
   }
   const move = (dir) => {
     for (let n = 1; n <= items.length; n++) {
@@ -159,16 +188,20 @@ export function createMenu(items, options = {}) {
   /**
    * Move to the nearest item in a direction (dx or dy is -1 or 1). Past the edge it wraps round to
    * the furthest item the other way, nearest in line; with nothing that way at all (down in a single
-   * row of buttons) it stays.
+   * row of buttons) it stays. In a look with lanes, up and down only see the focused item's lane.
    */
   const moveTo = (dx, dy) => {
     const centre = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
     const from = centre(rect(selected))
+    // A look with lanes: up and down keep to the focused item's lane; left and right may cross.
+    const lane = dy && look?.lane ? (i) => look.lane(i, box()) : null
+    const home = lane?.(selected)
     const pick = (wrap) => {
       let best = -1
       let bestScore = Infinity
       items.forEach((it, i) => {
         if (i === selected || it.disabled) return
+        if (lane && lane(i) !== home) return
         const to = centre(rect(i))
         const along = (dx ? (to.x - from.x) * dx : (to.y - from.y) * dy) * (wrap ? -1 : 1)
         if (along < 1) return
@@ -410,7 +443,9 @@ export function createMenu(items, options = {}) {
     },
     select(id) {
       const i = items.findIndex((it) => it.id === id && !it.disabled)
-      if (i >= 0) selected = i
+      if (i < 0) return
+      selected = i
+      reveal(i)
     },
     value(id) {
       return items.find((it) => it.id === id)?.value
@@ -440,6 +475,7 @@ export function createMenu(items, options = {}) {
       const ny = input.navY ?? (input.pressed('up') ? -1 : input.pressed('down') ? 1 : 0)
       const nx = (input.navX ?? 0) || (input.pressed('rb') ? 1 : input.pressed('lb') ? -1 : 0)
       const nav = look?.nav ?? 'list'
+      const before = selected
       if (look && nav !== 'list') {
         // Tiles or buttons laid out by a template: each direction goes to the nearest item that way.
         if (ny) moveTo(0, ny)
@@ -449,6 +485,7 @@ export function createMenu(items, options = {}) {
         if (nx) move(nx)
         else if (ny && stacked()) move(ny)
       } else if (ny) move(ny)
+      if (selected !== before) reveal(selected)
       const current = items[selected]
       if ((look ? nav === 'list' : !row) && nx && current) change(current, nx)
 

@@ -1,4 +1,4 @@
-// pushplay runtime v47 — replaced by `update-runtime`; don't edit, extend from game.js.
+// pushplay runtime v56 — replaced by `update-runtime`; don't edit, extend from game.js.
 //
 // A ready-made settings screen (master / music / SFX volume, reduced screen shake, text size,
 // graphics) built on menu.js, so it works with every input. Reachable from the title and the
@@ -19,6 +19,10 @@
 // left/right change it, B goes back out (and from the sections, leaves). LB/RB switch sections.
 // Mouse and touch: click a section, click a choice, click along a volume bar; Back at the top.
 //
+// Pass input and a Controller section gets "Swap A/B and X/Y" (settings.data.faceButtons: Auto, Off,
+// On; see input.js on asking which button is A); the saved choice is applied when the screen is
+// made (input.setFaceButtons), so make the screen at startup.
+//
 // Graphics is settings.data.quality: Low, Medium or High. It starts where createSettings put it
 // (Low on a device the launcher or the app calls slow, otherwise High) and is saved once the
 // player changes it. To word the row your own way or offer fewer steps, pass an extra item with
@@ -28,7 +32,7 @@ import { createMenu } from './menu.js'
 
 const pct = (v) => `${Math.round(v * 100)}%`
 
-export function createSettingsScreen({ settings, audio, extra = [], title = 'Settings', x = 640, y = 190, width = 680, style, gameSection = 'Game', name = '' } = {}) {
+export function createSettingsScreen({ settings, audio, input, extra = [], title = 'Settings', x = 640, y = 190, width = 680, style, gameSection = 'Game', name = '' } = {}) {
   const data = settings.data
   const volume = (id, label) => ({
     id,
@@ -62,6 +66,7 @@ export function createSettingsScreen({ settings, audio, extra = [], title = 'Set
       ],
       onChange: (v) => (data.textScale = v)
     },
+    ...(input ? [faceButtonsRow(data, input)] : []),
     // A game's own item with the same id takes this row's place.
     ...(extra.some((item) => item.id === 'quality')
       ? []
@@ -122,17 +127,39 @@ export function createSettingsScreen({ settings, audio, extra = [], title = 'Set
   }
 }
 
+/** The Swap A/B and X/Y row; applies the saved choice now, so a game that makes its screen at startup has it from the first frame. */
+function faceButtonsRow(data, input) {
+  const value = ['auto', 'on', 'off'].includes(data.faceButtons) ? data.faceButtons : 'auto'
+  input.setFaceButtons(value)
+  return {
+    id: 'faceButtons',
+    label: 'Swap A/B and X/Y',
+    type: 'choice',
+    value,
+    options: [
+      { value: 'auto', label: 'Auto' },
+      { value: 'off', label: 'Off' },
+      { value: 'on', label: 'On' }
+    ],
+    onChange: (v) => {
+      data.faceButtons = v
+      input.setFaceButtons(v)
+    }
+  }
+}
+
 const VALUE_TYPES = new Set(['toggle', 'range', 'choice'])
-const SECTION_OF = { master: 'Sound', music: 'Sound', sfx: 'Sound', textScale: 'Display', quality: 'Display', reducedShake: 'Accessibility' }
+const SECTION_OF = { master: 'Sound', music: 'Sound', sfx: 'Sound', textScale: 'Display', quality: 'Display', reducedShake: 'Accessibility', faceButtons: 'Controller' }
 const DESCRIPTION_OF = {
   master: 'Everything the game plays, at once.',
   music: 'The music, under the sound effects.',
   sfx: 'Every sound the game makes, other than the music.',
   textScale: 'Makes every word in the game bigger.',
   quality: 'Low draws less: for an older device, or to save battery.',
-  reducedShake: 'Keeps the screen still when something hits hard.'
+  reducedShake: 'Keeps the screen still when something hits hard.',
+  faceButtons: 'Auto asks you to press A the first time you use a controller that could have it at the bottom or on the right, and remembers it. Choose Auto again to be asked again.'
 }
-const SECTION_ORDER = ['Sound', 'Display', 'Accessibility']
+const SECTION_ORDER = ['Sound', 'Display', 'Controller', 'Accessibility']
 
 /** The console look: see the header. Same calls as the classic screen: update(input, dt), draw(ctx, { ui }). */
 function createConsoleSettings({ settings, items, extra, title, gameSection, name }) {
