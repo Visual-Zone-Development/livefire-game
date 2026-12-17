@@ -94,6 +94,19 @@ Source: Sonniss GDC 2024 Game Audio Bundle (`Sonniss.com-GDC2024-GameAudioBundle
 | guns | GUNShotg_Saiga 12 Cal.12 SOURCE Single Shots 1m Side MKH8040_DRCA_SG12_MONO (shot 4).wav | Dramatic Cat - Saiga-12 | Scattergun (from 19.85 s) |
 | guns | Lynx 50 - FIRING - Take 2 - 4m Left - CSS5 (shot 1).wav | Pole Position - Lynx 50 Cal Sniper Rifle | Longshot (from 8.5 s) |
 
+## Free CC0 recordings (`free/`, added 13 Dec 2026, layered by `tools/free_sfx.py`)
+
+All CC0, from OpenGameArt. Unpack each download into the folder named, keeping the file names the archive has.
+
+| Folder | Pack | Download | Files used |
+|---|---|---|---|
+| `hits/` | [37 hits/punches](https://opengameart.org/content/37-hitspunches) (Independent.nu) | `independent_nu_ljudbank-hits_and_punches.7z` | `hit34.mp3.flac`, `hit22.mp3.flac` |
+| `medieval/` | [Medieval sound effects - Weapon Textures](https://opengameart.org/content/medieval-sound-effects-weapon-textures) (medicinestorm) | `medieval_sfx_textures_1_of_2.7z`, `medieval_sfx_textures_2_of_2.7z` | `Spear Swing.wav`, `Crossbow Bolt Passby.wav` |
+| `steps/` | [Metal footsteps on concrete](https://opengameart.org/content/metal-footsteps-on-concrete) (Thimras) | `metal_steps_48k24b.7z` | `metal_steps_03` … `metal_steps_23` (`.wav`) |
+| `owlish/` | [Sound Effects Pack](https://opengameart.org/content/sound-effects-pack) (OwlishMedia) | `Owlish Media Sound Effects.zip` | `hard-footstep1.wav`, `hit.wav`, `scrape3.wav` |
+| `sfx100/` | [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) (rubberduck) | `sfx_100_v2.zip` | `sfx100v2_metal_01`…`06`, `sfx100v2_stones_01`…`03` (`.ogg`) |
+| `firearms/` | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | `Prepared SFX Library.7z` | `D_24P.wav`, `C_31P.wav`, `G_20P.wav` (single shots from mid distance) |
+
 ## Missing or weak
 
 The GDC 2024 bundle only includes a sample of each library. What it doesn't cover:

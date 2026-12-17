@@ -27,7 +27,6 @@ import { MatchSetup } from './screens/match-setup.js'
 import { drawScreen, drawGate } from './screens/screens.js'
 import { DeviceGate } from './screens/device-gate.js'
 import { drawResults } from './screens/results.js'
-import { firstRunDue } from './screens/how-to.js'
 import { Controls } from './controls.js'
 import { createWorld } from './render/world.js'
 import { createSound } from './sound/sound.js'
@@ -169,20 +168,16 @@ function openSettings(from) {
   state.screen = 'settings'
 }
 /**
- * How to play (screens/how-to.js): from the title or pause menu, or by itself at the start of your
- * first match. Over a match it works like pause: practice waits behind it, an online round goes on
- * for everyone else while your soldier stands still.
+ * How to play (screens/how-to.js): from the title or pause menu. It never opens by itself (owner,
+ * 2026-12-13: the card popping up at the start of your first match was annoying).
  */
 function openHowTo(from) {
-  if (from === 'playing' && (state.mode === 'online' || state.screen === 'lobby')) net.setInput?.({})
   state.howToFrom = from
   state.screen = 'howto'
   controls.useLookKeys(false)
   controls.release()
 }
 function closeHowTo() {
-  settings.data.seenHowTo = true
-  settings.save?.()
   state.screen = state.howToFrom
   if (state.howToFrom === 'title') menus.title.select('howto')
   if (state.howToFrom === 'paused') menus.pause.select('howto')
@@ -238,7 +233,6 @@ function playFrame(dt) {
   if (!m || !match.mine) return
   if (m.map && m.map !== match.mapName) match.useMap(m.map)
   if (m.ph === 'results') return showResults()
-  if (firstRunDue(settings.data)) return openHowTo('playing') // the controls, once, before your first fight
   game.player.update(dt)
   game.others.update(dt)
 }
@@ -276,11 +270,8 @@ function updateScreen(dt) {
       break
     }
     case 'howto':
-      // Any confirm or back closes it; Start over a match closes it into the pause menu.
-      if (input.pressed('menu') && state.howToFrom === 'playing') {
-        closeHowTo()
-        pause()
-      } else if (input.pressed('a') || input.pressed('b') || input.pressed('menu') || input.pointer.pressed) closeHowTo()
+      // Any confirm or back closes it.
+      if (input.pressed('a') || input.pressed('b') || input.pressed('menu') || input.pointer.pressed) closeHowTo()
       break
     case 'setup': {
       const choice = menus.setup.update(input, dt)
@@ -351,7 +342,7 @@ function inMatch() {
   if (!match.session) return false
   const s = state.screen
   const overMatch = (s === 'paused' || (s === 'howto' && state.howToFrom === 'paused')) && state.resumeTo === 'playing'
-  return s === 'playing' || s === 'results' || overMatch || (s === 'howto' && state.howToFrom === 'playing') || (['settings', 'controls', 'controller'].includes(s) && state.from === 'paused')
+  return s === 'playing' || s === 'results' || overMatch || (['settings', 'controls', 'controller'].includes(s) && state.from === 'paused')
 }
 
 function drawWorld(dt) {

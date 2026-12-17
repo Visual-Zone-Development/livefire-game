@@ -2,8 +2,10 @@
 // (world.js): a dark metal body, a top cap and lever, and a glowing band that blinks faster as the
 // fuse runs down. Built from primitives (no model file), so it costs nothing to load.
 //
-//   const g = grenadeMesh(scene, { group, halo })   → { root, setFuse(left0to1, t), dispose() }
+//   const g = grenadeMesh(scene, { group, halo, bloom })   → { root, setFuse(left0to1, t), dispose() }
 //   halo: a soft glow round it that pulses with the band, so one in flight reads from across the map
+//   bloom: how strongly the band glows in the glow pass (1 in the world; the one in your hand is right
+//          by the eye, where a full glow floods the screen orange)
 
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
@@ -35,7 +37,7 @@ function materials(scene) {
   return m
 }
 
-export function grenadeMesh(scene, { group = 0, size = 1, halo = false } = {}) {
+export function grenadeMesh(scene, { group = 0, size = 1, halo = false, bloom = 1 } = {}) {
   const { body, metal, haloTex } = materials(scene)
   const root = new TransformNode('nade', scene)
   const parts = []
@@ -60,6 +62,7 @@ export function grenadeMesh(scene, { group = 0, size = 1, halo = false } = {}) {
   glow.diffuseColor = new Color3(0, 0, 0)
   glow.emissiveColor = new Color3(1, 0.45, 0.15)
   glow.disableLighting = true
+  glow.metadata = { halo: bloom } // look.js scales the glow pass by it
   const band = add(CreateTorus('nade-band', { diameter: s * 0.93, thickness: s * 0.11, tessellation: 18 }, scene), glow)
   band.position.y = s * 0.05
   // the halo: one camera-facing plane, unlit and additive (cheap enough for the light tier)
@@ -74,17 +77,20 @@ export function grenadeMesh(scene, { group = 0, size = 1, halo = false } = {}) {
     haloMat.disableLighting = true
     haloMat.alphaMode = 1 // additive
     haloMat.disableDepthWrite = true
+    haloMat.metadata = { halo: 1 } // its bloom (look.js): the glow pass ignores alpha, so setFuse turns it down by hand
     haloMesh = add(CreatePlane('nade-halo', { size: s * 7 }, scene), haloMat)
     haloMesh.billboardMode = Mesh.BILLBOARDMODE_ALL
   }
   return {
     root,
-    /** left: the share of the fuse still to burn (1 just thrown, 0 about to go). Blinks faster near the end. */
-    setFuse(left, t) {
+    /** left: the share of the fuse still to burn (1 just thrown, 0 about to go). Blinks faster near the end. near: how much of its halo and glow shows (grenade-look.js nearFade). */
+    setFuse(left, t, near = 1) {
       const b = fuseBlink(left, t)
       glow.emissiveColor.set(b.on ? 1 : 0.35, b.on ? 0.5 : 0.16, b.on ? 0.18 : 0.05)
+      glow.metadata.halo = bloom * near // right by your eye, its bloom washed the whole screen orange
       if (haloMesh) {
-        haloMat.alpha = b.halo
+        haloMat.alpha = b.halo * near
+        haloMat.metadata.halo = near // just thrown, right by your eye, the halo's bloom filled the screen with orange
         haloMesh.scaling.setAll(b.size)
       }
     },

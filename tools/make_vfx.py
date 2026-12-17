@@ -7,6 +7,7 @@ top to bottom by src/render/fx.js.
   muzzle     16 different flash shapes (a random one per shot, not an animation)
   explosion  a fireball that blooms, cools and turns to smoke
   smoke      a soft puff that spreads and thins
+  dust       a thick, billowing cloud lit from above, for blasts: it swells, then thins (tinted by fx.js)
   spark      a short streak, for sparks thrown off impacts (single frame, repeated)
   scorch     16 bullet holes and scorch marks for decals (one picked at random)
 """
@@ -103,6 +104,25 @@ def smoke(k):
     return np.dstack([grey, grey, grey * 1.04, np.clip(alpha, 0, 1)])
 
 
+def dust(k):
+    # a heap of lumps made one cloud with ragged edges, dense in the middle, its top lit and its underside in shade
+    t = k / 15
+    n = fbm(500 + k // 4, 5, 3)
+    fine = fbm(540 + k // 2, 4, 8)
+    grow = 0.72 + 0.28 * (1 - (1 - t) ** 2)
+    lumps = np.zeros((F, F), np.float32)
+    g = np.random.default_rng(77)
+    for _ in range(14):
+        ox, oy = g.uniform(-0.4, 0.4), g.uniform(-0.36, 0.3)
+        rr = g.uniform(0.36, 0.52) * grow
+        d2 = ((dx - ox * grow) ** 2 + (dy - oy * grow) ** 2) / (rr * rr)
+        lumps = np.maximum(lumps, np.sqrt(np.clip(1 - d2, 0, 1)))  # domes, not cones: the cloud keeps its size
+    body = np.clip((lumps - 0.3 * (1 - n) - 0.2 * (fine - 0.3)) * 2.2, 0, 1)
+    alpha = body * (1 - max(0, t - 0.45) / 0.55) ** 1.3
+    shade = np.clip(0.6 + 0.3 * (-dy) / grow + 0.35 * (n - 0.5) + 0.25 * (fine - 0.5), 0.3, 1)  # lighter on top
+    return np.dstack([shade, shade * 0.97, shade * 0.93, np.clip(alpha, 0, 1)])
+
+
 def spark(_):
     # a thin bright streak along x, fading toward the tail
     along = np.clip(1 - np.abs(dx) / 0.95, 0, 1)
@@ -128,5 +148,6 @@ os.makedirs(OUT, exist_ok=True)
 save('muzzle', [muzzle(i) for i in range(16)])
 save('explosion', [explosion(k) for k in range(16)])
 save('smoke', [smoke(k) for k in range(16)])
+save('dust', [dust(k) for k in range(16)])
 save('spark', [spark(k) for k in range(16)])
 save('scorch', [scorch(i) for i in range(16)])

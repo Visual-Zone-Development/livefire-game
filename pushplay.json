@@ -3,9 +3,12 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.47.0",
+  "version": "0.49.0",
   "whatsNew": {
-    "0.47.0": "Play on your phone or tablet with a controller: pair one, press any button and you're in. Hold your phone sideways; it asks you to turn it if you don't",
+    "0.49.0": "Play on your phone or tablet with a controller: pair one, press any button and you're in. Hold your phone sideways; it asks you to turn it if you don't",
+    "0.48.0": "New sounds: boots on metal, jumps, landings and slides, a heavier melee punch, shrapnel after a blast, bullets whizzing past you, distant gunfire, and a 3, 2, 1 before you respawn in Team Deathmatch",
+    "0.47.1": "How to play no longer pops up before your first match. It is still on the title and pause menus",
+    "0.47.0": "Grenades go off in a burst of flame and thick dust that hangs in the air, and throw the bodies they kill high and tumbling. A live grenade leaves a glowing streak, so you can follow its bounces. The throw keeps your gun up, and lands at mid range",
     "0.46.0": "The soldiers wear their old armour again: the rounded helmet with the gold and cyan visor is back, with every animation since",
     "0.45.0": "A controls card for the device in your hands: it opens before your first match, and How to play on the title and pause menus brings it back. The mouse and keys get their own up and down speed on the Controls page",
     "0.44.2": "Online, everyone in the room sees the mode, map, teams and bots the host has picked, as they pick them. After a match the host can change the setup and rematch the whole room with it",
@@ -21,10 +24,7 @@
     "0.37.1": "Atrium's sides are now a raised room each, with windows over the middle, joined to the walkway ramp; the Longshot is in the south room. The middle's top wall is chest-high facing each base, so you can shoot over it",
     "0.37.0": "Atrium is much bigger: you start on your base's roof, and the Scattergun sits in the middle of a round two-floor building, with curved ramps up inside and walkways from the sides. Match setup shows the map large, with every gun labelled where it sits",
     "0.36.0": "Ping a spot or an enemy for your team: middle mouse, T or d-pad up. Your killer's marker shows again",
-    "0.35.0": "A soldier who dies drops their gun and unused grenades: hold Reload to take the gun, walk over the grenades",
-    "0.34.5": "With a mouse, scroll the wheel to switch weapons",
-    "0.34.4": "Soldiers plant their feet on ramps: no more foot hanging in the air on a slope (High graphics)",
-    "0.34.3": "Soldiers' shoulders and arms follow where they aim, and stay with the aim while they reload or throw"
+    "0.35.0": "A soldier who dies drops their gun and unused grenades: hold Reload to take the gun, walk over the grenades"
   },
   "entry": {
     "web": "index.html"
@@ -45,6 +45,9 @@
     "keyboard",
     "mouse"
   ],
+  "phone": {
+    "orientation": "landscape"
+  },
   "players": "2-8",
   "tags": [
     "shooter",

@@ -70,7 +70,7 @@ export class Viewmodel {
     this.limbs = { right: this.#limb(this.armR), left: this.#limb(this.armL) }
     this.leftHold = new TransformNode('fp-left-hold', scene) // the left hand's offset from the fore-grip
     // The grenade in your left hand while you throw (the real one is thrown from your eyes).
-    this.heldNade = grenadeMesh(scene, { group: 1, size: 0.85 })
+    this.heldNade = grenadeMesh(scene, { group: 1, size: 0.85, bloom: FEEL.heldNadeBloom })
     const held = this.heldNade.root
     for (const m of held.getChildMeshes()) m.alwaysSelectAsActiveMesh = true
     held.parent = this.armL

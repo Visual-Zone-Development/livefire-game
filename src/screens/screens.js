@@ -102,25 +102,15 @@ function drawHowTo(game, inMatch) {
   const x = (W - cardW) / 2
   const y = Math.max(fit.safe.top + 16, (H - cardH) / 2 - 24)
   panel(ctx, x, y, cardW, cardH, { fill: 'rgba(10,15,24,0.86)' })
-  const firstRun = state.howToFrom === 'playing'
   const heading = { gamepad: 'Controller', mouse: 'Keyboard and mouse', keyboard: 'Keyboard' }[device]
-  header(ctx, x + 48, y + 78, { eyebrow: firstRun ? 'Before you drop in' : 'How to play', title: heading, size: 44 })
+  header(ctx, x + 48, y + 78, { eyebrow: 'How to play', title: heading, size: 44 })
   const colW = (cardW - 96) / 2
   rows.forEach((row, i) => {
     const col = Math.floor(i / perColumn)
     const line = i % perColumn
     drawPrompts(ctx, names, [[row.button, row.action]], { x: x + 48 + col * colW, y: y + 164 + line * rowH, size: 22, align: 'left', font: font(600, 22), color: UI.ink })
   })
-  const close = firstRun ? [['a', 'Got it'], ['menu', 'Pause']] : [['a', 'Back']]
-  drawPrompts(ctx, input, close, { x: LEFT, y: H - fit.safe.bottom - 44, size: 24, align: 'left', font: font(600, 22), color: UI.ink })
-  if (firstRun) {
-    ctx.save()
-    ctx.textAlign = 'right'
-    ctx.font = font(600, 20)
-    ctx.fillStyle = UI.quiet
-    ctx.fillText(state.mode === 'online' ? 'The round goes on while this is open' : 'The match waits for you', W - 56 - fit.safe.right, H - fit.safe.bottom - 44)
-    ctx.restore()
-  }
+  drawPrompts(ctx, input, [['a', 'Back']], { x: LEFT, y: H - fit.safe.bottom - 44, size: 24, align: 'left', font: font(600, 22), color: UI.ink })
 }
 
 /**

@@ -5,6 +5,7 @@
 import { TUNING } from '../core/tuning.js'
 import { clamp01 } from '../core/math.js'
 import { teamIndex } from '../core/teams.js'
+import { blastFling } from '../render/ragdoll-plan.js'
 import { HUD } from '../hud/canvas.js'
 import { MARKER } from '../hud/reticles.js'
 import { MARKER_RANK, FEED_TIME, POP_STOP } from './feedback.js'
@@ -51,8 +52,7 @@ export class MatchEvents {
   /** Team Deathmatch: someone is back in. If it's you, your copy moves itself to the spot the host chose. */
   #respawn(data) {
     if (data.id !== this.#myId) return
-    this.game.player.respawnAt(data)
-    this.game.sound.play('rechargeDone')
+    this.game.player.respawnAt(data) // which plays spawnIn: its shield locking on is rechargeDone's sound
   }
 
   #hit(data) {
@@ -61,12 +61,17 @@ export class MatchEvents {
     const target = v.p?.[data.to]
     const chest = world.chestOf(data.to) ?? (target ? [target.x, target.y + 1.2, target.z] : null)
     if (data.code === 'melee') sound.play('meleeHit', { pos: chest, own: data.by === this.#myId, kill: data.kill })
-    // A killing hit pushes the body away from whoever made it, or from the blast that did it (its ragdoll reads this).
-    const from = data.at ? { x: data.at[0], y: data.at[1] - 1, z: data.at[2] } : v.p?.[data.by]
+    // A killing hit pushes the body away from whoever made it (its ragdoll reads this); a blast throws it high
+    // and tumbling, the harder the closer it was (ragdoll-plan.js blastFling).
+    if (data.kill && data.at && target) {
+      const radius = (data.code === 'hammer' ? TUNING.rocket : TUNING.grenade).radius
+      world.knock(data.to, blastFling([target.x - data.at[0], target.y - data.at[1], target.z - data.at[2]], radius))
+    }
+    const from = data.at ? null : v.p?.[data.by]
     if (data.kill && from && target) {
       const d = [target.x - from.x, target.y - from.y, target.z - from.z]
       const len = Math.hypot(...d) || 1
-      world.knock(data.to, d.map((x) => x / len), data.head ? KILL_KNOCK.head : KILL_KNOCK.body)
+      world.knock(data.to, { dir: d.map((x) => x / len), power: data.head ? KILL_KNOCK.head : KILL_KNOCK.body })
     }
     if (data.by === this.#myId && data.to !== this.#myId) this.#yourHit(data, chest)
     if (data.to === this.#myId) this.#youWereHit(data)

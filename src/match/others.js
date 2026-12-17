@@ -4,6 +4,7 @@
 // All read from the host's view (wire.js).
 import { aimDir } from '../core/weapons.js'
 import { TUNING, WEAPONS } from '../core/tuning.js'
+import { nearMiss } from '../sound/cues.js'
 
 const TRACER_RANGE = 120 // metres a tracer is drawn out to when it hits nothing
 const STRIDE = { walk: 1.7, run: 2.2 } // metres between footsteps
@@ -68,6 +69,11 @@ export class OtherSoldiers {
     }
     world.tracer(muzzle, [eye[0] + d[0] * end, eye[1] + d[1] * end, eye[2] + d[2] * end], TRACER_COLOUR[p.t])
     world.muzzle(muzzle)
+    // a round that passed close by your head whizzes past it (not once you're down)
+    const me = this.game.player?.body
+    if (!me || !match.mine?.al) return
+    const miss = nearMiss(eye, d, end, [me.x, me.y + TUNING.body.eye, me.z])
+    if (miss) sound.play('whiz', { pos: miss.at })
   }
 
   #steps(o, p, range, enemy) {

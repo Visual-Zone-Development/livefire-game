@@ -3,7 +3,7 @@
 //
 //   const physics = await createPhysics(scene)   // a Physics, or null if Havok can't load (old browser, no wasm)
 //   physics.setMap(map)                          // static colliders: the map's boxes and ramps
-//   const rag = physics.ragdoll(model, { push, vel })   // a Ragdoll; model: a SoldierRig (stop its clips first)
+//   const rag = physics.ragdoll(model, { push, vel, spin })   // a Ragdoll; model: a SoldierRig (stop its clips first); spin: rad/s
 //   rag.dispose()                                // put the bones back and drop the bodies
 //
 // The ragdoll is ours rather than Babylon's experimental Ragdoll: the Meshy rig sits under a 0.01
@@ -24,6 +24,7 @@ import { TUNING } from '../core/tuning.js'
 const WORLD = 1 // collision groups: ragdolls hit the world, never each other or themselves
 const LIMB = 2
 const SLEEP_AFTER = 3.5 // seconds until a body is frozen in place
+const STILL = 1.5 // m/s: a torso slower than this has come down (moving())
 
 /** Load Havok and turn physics on; null if it can't load (old browser, no wasm). */
 export async function createPhysics(scene) {
@@ -102,8 +103,8 @@ const boneNow = new Matrix(), parentInv = new Matrix(), bodyM = new Matrix()
  * each driven bone's world matrix moved rigidly with its body after every physics step.
  */
 export class Ragdoll {
-  /** The ragdoll for a soldier in its current pose, pushed (push, vel: [x, y, z] m/s); null without the bones it needs. */
-  static build(physics, model, { push = [0, 0, 0], vel = [0, 0, 0] } = {}) {
+  /** The ragdoll for a soldier in its current pose, pushed (push, vel: [x, y, z] m/s) and turning (spin, rad/s); null without the bones it needs. */
+  static build(physics, model, { push = [0, 0, 0], vel = [0, 0, 0], spin = 1 } = {}) {
     const { skeleton, root } = model
     root.computeWorldMatrix(true)
     // Every bone's node, parents first, with fresh world matrices for the current pose.
@@ -116,10 +117,10 @@ export class Ragdoll {
     const byName = new Map(nodes.map((n) => [n.name, n]))
     const at = (name) => byName.get(name)?.getAbsolutePosition().clone()
     if (!RAGDOLL.every((p) => at(p.from) && at(p.to) && byName.get(p.drive))) return null
-    return new Ragdoll(physics, { root, nodes, byName, at, push, vel })
+    return new Ragdoll(physics, { root, nodes, byName, at, push, vel, spin })
   }
 
-  constructor(physics, { root, nodes, byName, at, push, vel }) {
+  constructor(physics, { root, nodes, byName, at, push, vel, spin }) {
     const scene = (this.scene = physics.scene)
     this.physics = physics
     this.nodes = nodes
@@ -146,14 +147,22 @@ export class Ragdoll {
     const v = new Vector3(...vel)
     const kick = new Vector3(...push)
     for (const [name, part] of this.parts) part.body.setLinearVelocity(v.add(kick.scale(name === 'torso' || name === 'head' ? 1 : 0.55)))
-    const spin = () => (Math.random() - 0.5) * 2
-    this.parts.get('torso').body.setAngularVelocity(new Vector3(spin(), spin(), spin()))
+    // and a tumble: a turn about a random axis (a blast's is fast, so a thrown body cartwheels)
+    const turn = () => (Math.random() - 0.5) * 2 * spin
+    this.parts.get('torso').body.setAngularVelocity(new Vector3(turn(), turn(), turn()))
     this.observer = scene.onAfterPhysicsObservable.add(() => this.#sync())
   }
 
   update(dt) {
     this.t += dt
     if (this.t > SLEEP_AFTER) this.#sleep()
+  }
+
+  /** Still flying or tumbling (its torso faster than STILL m/s): a body a blast threw high is in the air a good second. */
+  moving() {
+    if (this.asleep) return false
+    const v = this.parts.get('torso')?.body.getLinearVelocity()
+    return !!v && v.length() > STILL
   }
 
   /** Drop the bodies and give the bones back to the animations. */

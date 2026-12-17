@@ -1,5 +1,6 @@
 // What each game event sounds like (SOUND.md's event table), in layers of samples and synthesis.
 import { jitter } from './mixer.js'
+import { CUES, farShare, nextTake } from './cues.js'
 
 /** How often a round on a shield glances off with a whine (never twice in a row: Mixer.ricochet). */
 export const RICOCHET_CHANCE = 0.4
@@ -45,6 +46,39 @@ export const SHOT_LAYERS = {
   hammer: { body: [['shot-lynx', 0.8, 0.62], ['shot-saiga', 0.6, 0.7]], crack: 0, sub: 36, subDur: 0.5, subGain: 1, click: 0.8, tail: 1.3, tailGain: 0.2 }
 }
 
+// The takes of each recording (tools/free_sfx.py): one is picked at random each time.
+const STEPS = ['step-m1', 'step-m2', 'step-m3', 'step-m4', 'step-m5', 'step-m6', 'step-m7', 'step-m8']
+const WHIZ = ['whiz-1', 'whiz-2']
+const SHRAPNEL = ['shrapnel-1', 'shrapnel-2']
+
+/**
+ * Gunfire from far off (owner's pick 2026-12-13, Distant fire A): each gun's distant recording, its
+ * takes and pitch. The Hammer has none: its launch is a shove, not a bang.
+ */
+export const FAR = {
+  closeCut: 0.6, // how much of the close shot goes once it's all distant (cues.js farShare)
+  gain: 1.6,
+  guns: {
+    smg: [['far-1', 'far-2'], 1.1],
+    carbine: [['far-1', 'far-2'], 1],
+    sidearm: [['far-4'], 1],
+    scattergun: [['far-3'], 0.9],
+    longshot: [['far-3'], 0.8]
+  }
+}
+
+/** The distant recording of a shot, at most one every CUES.farEvery (an SMG burst would stack them up). */
+function farTail(m, code, pos, far) {
+  const gun = FAR.guns[code]
+  const now = m.ctx?.currentTime ?? 0
+  if (!gun || now - (m.farAt ?? -Infinity) < CUES.farEvery) return
+  const [takes, rate] = gun
+  const id = takes[nextTake(takes.length)]
+  if (!m.has(id)) return
+  m.farAt = now
+  m.sample(id, m.out(pos, { bus: 'gun', max: 200 }), { gain: jitter(FAR.gain * far, 0.1), rate: jitter(rate, 0.04) })
+}
+
 /**
  * The event table: what each game event sounds like. Each entry gets the mixer (mixer.js) and the
  * event's details; a sample plays when it has loaded, a synthesised stand-in until then.
@@ -54,7 +88,9 @@ export const EVENTS = {
     const g = GUNS[code] ?? GUNS.smg
     const L = SHOT_LAYERS[code] ?? SHOT_LAYERS.smg
     const o = m.out(own ? null : pos, { bus: 'gun', max: code === 'longshot' ? 150 : 80 })
-    const k = own ? 0.75 : 1
+    // far off, the close recording gives way to one taken from a distance (farTail): a crack and a long echo
+    const far = !own && pos && m.ear ? farShare(Math.hypot(pos[0] - m.ear[0], pos[1] - m.ear[1], pos[2] - m.ear[2])) : 0
+    const k = (own ? 0.75 : 1) * (1 - FAR.closeCut * far)
     // 1. the crack: a hard, very short high transient on the front of every shot
     m.burst(o, { dur: 0.03, gain: L.crack * k, type: 'highpass', freq: 3200, attack: 0.0008 })
     // 2. the body: a real recorded shot, pitched per gun, and the gun's own designed shot on top
@@ -70,6 +106,23 @@ export const EVENTS = {
     if (own && m.has('dry') && code !== 'scattergun') m.sample('dry', o, { gain: 0.22, rate: jitter(L.click, 0.05), delay: 0.035 })
     // 5. the room: a dark tail that rings out after the shot
     m.burst(o, { dur: L.tail, gain: L.tailGain * k, type: 'lowpass', freq: 900, freqEnd: 120, delay: 0.02, attack: 0.01 })
+    if (far > 0) farTail(m, code, pos, far)
+  },
+  /** A round passing close by your head (cues.js nearMiss): the snap and whiz of it going past. */
+  whiz(m, { pos }) {
+    const now = m.ctx?.currentTime ?? 0
+    if (now - (m.whizAt ?? -Infinity) < CUES.whizEvery) return
+    m.whizAt = now
+    const o = m.out(pos, { max: 12 })
+    const id = WHIZ[nextTake(WHIZ.length)]
+    if (m.has(id)) m.sample(id, o, { gain: jitter(1.8, 0.15), rate: jitter(1, 0.08) })
+    else m.burst(o, { dur: 0.12, gain: 0.12, type: 'bandpass', freq: 3600, freqEnd: 1400, q: 2, attack: 0.002 })
+  },
+  /** You're back (Team Deathmatch): a heavy hit and the shield locking on, after the respawn count. */
+  spawnIn(m) {
+    const o = m.out(null)
+    if (m.has('spawn-in')) m.sample('spawn-in', o, { gain: 0.6 })
+    else m.burst(o, { dur: 0.35, gain: 0.3, type: 'lowpass', freq: 700, freqEnd: 90 })
   },
   dry(m) {
     if (m.has('dry')) m.sample('dry', m.out(null), { gain: 0.5 })
@@ -211,37 +264,45 @@ export const EVENTS = {
     m.osc(o, { freq: 85, freqEnd: 40, dur: 0.2, gain: 0.3 })
     if (m.has('tick-health')) m.sample('tick-health', o, { gain: 0.25, rate: jitter(0.7, 0.04) })
   },
-  /** A melee swing: air pushed hard (a real gust, quickened) and your armour rattling with it. */
+  /** A melee swing: a heavy weapon cutting the air (owner's pick 2026-12-13, Melee A). */
   melee(m, { pos, own }) {
     const o = m.out(own ? null : pos, { max: 18 })
-    if (m.has('melee')) m.sample('melee', o, { gain: own ? 0.45 : 0.65, rate: jitter(1.6, 0.06) })
+    if (m.has('melee-swing')) m.sample('melee-swing', o, { gain: own ? 0.27 : 0.4, rate: jitter(1, 0.06) })
     else m.burst(o, { dur: 0.22, gain: 0.25, type: 'bandpass', freq: 700, freqEnd: 1800, q: 0.7 })
-    if (m.has('melee-gear')) m.sample('melee-gear', o, { gain: own ? 0.3 : 0.4, rate: jitter(1, 0.08) })
   },
-  /** A melee blow landing: a heavy body hit, iron on armour, and a dull thud you feel (louder for a kill). */
+  /**
+   * A melee blow landing: a heavy punch with a dull thud you feel, and for a kill a crunch after it
+   * (owner's pick 2026-12-13, Melee A, from "37 hits/punches").
+   */
   meleeHit(m, { pos, own, kill }) {
     const o = m.out(pos ?? null, { bus: 'gun', max: 25 })
-    if (m.has('melee-hit')) m.sample('melee-hit', o, { gain: 0.85, rate: jitter(0.85, 0.05) })
-    if (m.has('melee-clang')) m.sample('melee-clang', o, { gain: kill ? 0.55 : 0.35, rate: jitter(0.8, 0.05) })
+    if (m.has('melee-punch')) m.sample('melee-punch', o, { gain: 0.55, rate: jitter(1, 0.05) })
+    if (kill && m.has('melee-crunch')) m.sample('melee-crunch', o, { gain: 0.45, rate: jitter(1, 0.04), delay: 0.02 })
     m.burst(o, { dur: 0.2, gain: own ? 0.45 : 0.3, type: 'lowpass', freq: 300, freqEnd: 70, attack: 0.003 })
   },
   jump(m, { own, pos }) {
-    m.burst(m.out(own ? null : pos, { max: 15 }), { dur: 0.08, gain: 0.08, type: 'bandpass', freq: 1200 })
+    const o = m.out(own ? null : pos, { max: 15 })
+    if (m.has('jump')) m.sample('jump', o, { gain: own ? 0.39 : 0.6, rate: jitter(1, 0.06) })
+    else m.burst(o, { dur: 0.08, gain: 0.08, type: 'bandpass', freq: 1200 })
   },
   land(m, { own, pos, hard }) {
     const o = m.out(own ? null : pos, { max: 25 })
-    m.burst(o, { dur: 0.12, gain: hard ? 0.3 : 0.15, type: 'lowpass', freq: 600, freqEnd: 150 })
-    m.sample('land', o, { gain: hard ? 0.6 : 0.3, rate: jitter(0.9, 0.06) })
+    if (m.has('land-boots')) m.sample('land-boots', o, { gain: hard ? 0.55 : 0.28, rate: jitter(hard ? 0.95 : 1, 0.05) })
+    else m.burst(o, { dur: 0.12, gain: hard ? 0.3 : 0.15, type: 'lowpass', freq: 600, freqEnd: 150 })
   },
   slide(m, { own, pos }) {
-    m.burst(m.out(own ? null : pos, { max: 20 }), { dur: 0.6, gain: 0.14, type: 'bandpass', freq: 1800, freqEnd: 700, q: 0.6 })
+    const o = m.out(own ? null : pos, { max: 20 })
+    if (m.has('slide')) m.sample('slide', o, { gain: own ? 0.9 : 1.2, rate: jitter(1, 0.05) })
+    else m.burst(o, { dur: 0.6, gain: 0.14, type: 'bandpass', freq: 1800, freqEnd: 700, q: 0.6 })
   },
   step(m, { own, pos, enemy, run }) {
-    // Enemy steps are the loudest of all (no motion tracker: they are how you find people).
+    // Enemy steps are the loudest of all (no motion tracker: they are how you find people). Boots on
+    // metal, eight takes, never the same one twice running.
     const gain = own ? 0.035 : enemy ? 0.16 : 0.06
     const o = m.out(own ? null : pos, { max: run ? 28 : 18 })
-    const id = (m.stepN++ & 1) ? 'step-2' : 'step-1'
-    if (m.has(id)) m.sample(id, o, { gain: jitter(gain * 3, 0.2), rate: jitter(run ? 1.08 : 1, 0.06) })
+    m.lastStep = nextTake(STEPS.length, m.lastStep)
+    const id = STEPS[m.lastStep]
+    if (m.has(id)) m.sample(id, o, { gain: jitter(gain * 5, 0.2), rate: jitter(run ? 1.08 : 1, 0.06) })
     else m.burst(o, { dur: 0.06, gain: jitter(gain, 0.2), type: 'bandpass', freq: jitter(run ? 900 : 700, 0.15), q: 1.2 })
   },
   /** The arm winds up: the pin comes out with a small metal click. */
@@ -264,6 +325,9 @@ export const EVENTS = {
     m.burst(o, { dur: 1.1, gain: 0.7, type: 'lowpass', freq: 1800, freqEnd: 60, attack: 0.004 })
     m.osc(o, { freq: 55, freqEnd: 30, dur: 0.6, gain: 0.6 })
     m.sample('boom', o, { gain: 1.2, rate: jitter(rocket ? 0.86 : 1, 0.05) })
+    // fragments whizzing out of it and pattering down round it (owner's pick 2026-12-13, Shrapnel B)
+    const frags = SHRAPNEL[nextTake(SHRAPNEL.length)]
+    if (m.has(frags)) m.sample(frags, o, { gain: jitter(rocket ? 0.9 : 1.1, 0.1), rate: jitter(1, 0.06) })
     if (rocket) {
       // a rocket's is deeper and rolls on longer: a sub drop under it and a dark rumbling tail
       m.osc(o, { freq: 42, freqEnd: 22, dur: 1, gain: 0.55, attack: 0.006 })

@@ -188,3 +188,20 @@ test('with the Hammer, a bot leads a target running across its view', async () =
   const off = (yaw) => Math.abs(wrapAngle(me.body.yaw - yaw))
   assert.ok(off(ahead) < off(atThem), 'it aims where they will be, not where they are')
 })
+
+test("a bot's grenade comes to rest near the enemy it lobbed it at, anywhere in its throwing range", async () => {
+  const { Grenade } = await import('../src/core/grenades.js')
+  const { aimDir } = await import('../src/core/weapons.js')
+  const flat = { collides: (x, y) => y < 0 }
+  for (const z of [8, 12, 16]) {
+    const { me, brain, map } = bot({ grenades: 2 })
+    brain.nadeCd = 0
+    let c = {}
+    for (let i = 0; i < 30 && !c.grenade; i++) c = brain.think(me, world(map, [enemy(z)]), 1 / 30)
+    assert.ok(c.grenade, `threw at ${z} m`)
+    const g = Grenade.thrown(me.body.eye(), aimDir(me.body.yaw, me.body.pitch), 'b', 'red')
+    while (!g.step(1 / 60, flat));
+    const off = Math.hypot(g.x, g.z - z)
+    assert.ok(off < 3, `aimed at ${z} m, came to rest ${Math.hypot(g.x, g.z).toFixed(1)} m out`)
+  }
+})

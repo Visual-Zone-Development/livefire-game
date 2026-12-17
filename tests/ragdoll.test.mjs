@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMap } from './helpers.mjs'
-import { rampSlab, RAGDOLL, stillUp } from '../src/render/ragdoll-plan.js'
+import { rampSlab, RAGDOLL, stillUp, blastFling } from '../src/render/ragdoll-plan.js'
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -46,4 +46,17 @@ test('a body missing a bone is judged by the other one', () => {
   assert.ok(stillUp({ hips: null, head: 1.4 }))
   assert.ok(stillUp({ hips: 0.9, head: null }))
   assert.ok(!stillUp({ hips: null, head: null }))
+})
+
+test('a blast that kills throws the body high, tumbling and away from it, the harder the closer it was', () => {
+  const g = 22 // ragdolls fall at objectGravity
+  const apex = (f) => f.lift ** 2 / (2 * g)
+  const near = blastFling([0.8, 0, 0], 5)
+  const far = blastFling([4.5, 0, 0], 5)
+  assert.ok(apex(near) > 2.5, `right by it: about 3 m up (${apex(near).toFixed(1)} m)`)
+  assert.ok(apex(far) < 1, `at the edge of its reach: under a metre (${apex(far).toFixed(1)} m)`)
+  assert.ok(near.power > far.power && near.spin > far.spin)
+  assert.deepEqual(near.dir, [1, 0, 0], 'away from the blast, along the floor')
+  assert.deepEqual(blastFling([3, 0.5, -4], 5).dir.map((v) => +v.toFixed(2)), [0.6, 0, -0.8])
+  assert.deepEqual(blastFling([0, 0.2, 0], 5).dir, [0, 0, 0], 'right on top of it: straight up')
 })

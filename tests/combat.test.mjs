@@ -167,6 +167,19 @@ test('a thrown grenade arcs, lands and explodes on its fuse', () => {
   assert.ok(g.x > -14, 'travelled forward')
 })
 
+test('a grenade thrown level comes to rest at mid range, and a full lob stops short of 20 m', () => {
+  const flat = { collides: (x, y) => y < 0 }
+  const restsAt = (pitch) => {
+    const g = Grenade.thrown([0, TUNING.body.eye, 0], aimDir(0, pitch), 'a', 'red')
+    while (!g.step(1 / 60, flat));
+    return Math.hypot(g.x, g.z)
+  }
+  const level = restsAt(0)
+  assert.ok(level > 10 && level < 15, `level: ${level.toFixed(1)} m`)
+  const best = Math.max(...[0.2, 0.4, 0.6, 0.8].map(restsAt))
+  assert.ok(best > 16 && best < 20, `farthest lob: ${best.toFixed(1)} m`)
+})
+
 test('bullet magnetism bends a near miss onto the target, within the gun’s angle and range only', () => {
   const eye = [0, 1.62, 0]
   const target = [{ id: 't', x: 0, y: 0, z: 20 }]
