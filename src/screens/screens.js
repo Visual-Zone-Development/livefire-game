@@ -122,3 +122,111 @@ function drawHowTo(game, inMatch) {
     ctx.restore()
   }
 }
+
+/**
+ * The device gate (screens/device-gate.js) over everything: turn the phone sideways, or connect a
+ * controller. Drawn from the centre and scaled up when the screen is upright, where the space is
+ * 1280 wide and very tall, so it reads the same on a phone held either way.
+ */
+export function drawGate(game) {
+  const { ctx, gate } = game
+  const turn = gate.need === 'turn'
+  const lists = (i) => gate.inputs.includes(i)
+  const device = gate.device.phone ? 'phone' : 'tablet'
+  const title = turn ? 'Turn your phone sideways' : 'Connect a controller'
+  const lines = turn
+    ? ['Livefire plays with the phone held sideways']
+    : [`Pair a Bluetooth controller with this ${device},`, 'then press any button on it', ...(lists('keyboard') ? ['A keyboard and mouse work too'] : [])]
+  ctx.save()
+  ctx.fillStyle = 'rgba(7,11,19,0.9)'
+  ctx.fillRect(0, 0, W, H)
+  const k = H > W ? Math.min(1.8, H / W) : 1
+  ctx.translate(W / 2, H / 2)
+  ctx.scale(k, k)
+  const w = Math.min(760, W / k - 64)
+  const h = 300 + lines.length * 40
+  panel(ctx, -w / 2, -h / 2, w, h, { fill: 'rgba(10,15,24,0.82)' })
+  ctx.fillStyle = UI.accent
+  ctx.fillRect(-w / 2, -h / 2, 8, h)
+  const top = -h / 2
+  ctx.strokeStyle = UI.ink
+  ctx.fillStyle = UI.ink
+  ctx.lineWidth = 6
+  ctx.lineJoin = 'round'
+  if (turn) drawTurnMark(ctx, 0, top + 96, game.time)
+  else drawPadMark(ctx, 0, top + 96, game.time)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.letterSpacing = '2px'
+  let size = 52
+  ctx.font = font(700, size)
+  while (size > 28 && ctx.measureText(title.toUpperCase()).width > w - 72) ctx.font = font(700, (size -= 2))
+  ctx.fillText(title.toUpperCase(), 0, top + 196)
+  ctx.font = font(600, 30)
+  ctx.letterSpacing = '0px'
+  ctx.fillStyle = UI.quiet
+  lines.forEach((line, i) => ctx.fillText(line, 0, top + 256 + i * 40))
+  ctx.restore()
+}
+
+/** A phone outline turning from upright to sideways, with an arrow round it. */
+function drawTurnMark(ctx, x, y, time) {
+  const t = (Math.sin(time * 2.2) + 1) / 2
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(-t * Math.PI / 2)
+  ctx.beginPath()
+  ctx.roundRect(-24, -40, 48, 80, 9)
+  ctx.stroke()
+  ctx.restore()
+  ctx.save()
+  ctx.strokeStyle = UI.accent
+  ctx.fillStyle = UI.accent
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.arc(x, y, 62, -Math.PI * 0.95, -Math.PI * 0.55)
+  ctx.stroke()
+  const a = -Math.PI * 0.55
+  const ax = x + Math.cos(a) * 62
+  const ay = y + Math.sin(a) * 62
+  ctx.beginPath()
+  ctx.moveTo(ax + 12, ay + 2)
+  ctx.lineTo(ax - 6, ay - 12)
+  ctx.lineTo(ax - 4, ay + 12)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+/** A controller outline whose face buttons light in turn, as if waiting for a press. */
+function drawPadMark(ctx, x, y, time) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.beginPath()
+  ctx.moveTo(-46, -26)
+  ctx.lineTo(46, -26)
+  ctx.quadraticCurveTo(76, -26, 84, 10)
+  ctx.quadraticCurveTo(92, 46, 68, 46)
+  ctx.quadraticCurveTo(54, 46, 40, 24)
+  ctx.lineTo(-40, 24)
+  ctx.quadraticCurveTo(-54, 46, -68, 46)
+  ctx.quadraticCurveTo(-92, 46, -84, 10)
+  ctx.quadraticCurveTo(-76, -26, -46, -26)
+  ctx.closePath()
+  ctx.stroke()
+  ctx.lineWidth = 5
+  ctx.beginPath()
+  ctx.moveTo(-60, 0)
+  ctx.lineTo(-36, 0)
+  ctx.moveTo(-48, -12)
+  ctx.lineTo(-48, 12)
+  ctx.stroke()
+  const lit = Math.floor(time * 3) % 4
+  ;[[48, -12], [60, 0], [48, 12], [36, 0]].forEach(([bx, by], i) => {
+    ctx.beginPath()
+    ctx.arc(bx, by, 5.5, 0, Math.PI * 2)
+    ctx.fillStyle = i === lit ? UI.accent : UI.ink
+    ctx.fill()
+  })
+  ctx.restore()
+}

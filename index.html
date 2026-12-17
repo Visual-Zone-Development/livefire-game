@@ -6,6 +6,8 @@
     <title>Livefire</title>
     <style>
       html, body { margin: 0; height: 100%; background: #0d0f14; overflow: hidden; overscroll-behavior: none; }
+      /* Pinned, so a canvas never widens a phone's page (the 3D canvas starts 1280 px wide) and zooms it out. */
+      body { position: fixed; inset: 0; }
       canvas { display: block; position: absolute; }
     </style>
   </head>

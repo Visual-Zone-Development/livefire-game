@@ -15,7 +15,7 @@
 import '@fontsource/rajdhani/600.css'
 import '@fontsource/rajdhani/700.css'
 import { input } from './input.js'
-import { fitCanvas } from './fit.js'
+import { fitCanvas, lockOrientation } from './fit.js'
 import { createAudio } from './audio.js'
 import { createSettings } from './save.js'
 import { createLobby } from './lobby.js'
@@ -24,7 +24,8 @@ import { LobbyScreen } from './screens/lobby-screen.js'
 import { createMenus, resultsMenu, setupColumn } from './screens/menus.js'
 import { moveGraphicsToQuality } from './screens/saved-settings.js'
 import { MatchSetup } from './screens/match-setup.js'
-import { drawScreen } from './screens/screens.js'
+import { drawScreen, drawGate } from './screens/screens.js'
+import { DeviceGate } from './screens/device-gate.js'
 import { drawResults } from './screens/results.js'
 import { firstRunDue } from './screens/how-to.js'
 import { Controls } from './controls.js'
@@ -40,6 +41,7 @@ import { MODES } from './core/rules.js'
 import { Tally } from './core/medals.js'
 import { PingTracker } from './core/pings.js'
 import { MatchSession } from './match/session.js'
+import { inputs } from '../pushplay.json'
 import { LocalPlayer } from './match/local-player.js'
 import { MatchEvents } from './match/events.js'
 import { OtherSoldiers } from './match/others.js'
@@ -105,6 +107,9 @@ game.events = new MatchEvents(game)
 game.others = new OtherSoldiers(game)
 game.camera = new CameraDirector(game)
 const { controls, menus, match } = game
+// A phone or tablet with only its touch screen waits for a controller (and a phone to be turned
+// sideways) before the menus take input: screens/device-gate.js. Anywhere else it never shows.
+game.gate = new DeviceGate({ inputs, input, fit, lock: lockOrientation })
 // The window changed shape: the HUD's space, the 3D view and the one right-anchored menu follow.
 fit.onResize(() => {
   setSpace(fit.w, fit.h)
@@ -135,7 +140,8 @@ window.__game = {
   get pauseButton() { return game.pauseButton() },
   get session() { return match.session },
   get sim() { return match.sim },
-  get me() { return game.player }
+  get me() { return game.player },
+  get gate() { return game.gate.need }
 }
 if (debug) window.__world = world // for headless checks of effects
 if (debug) window.__fx = game.feedback // trigger HUD feedback by hand (fx.fb)
@@ -237,7 +243,23 @@ function playFrame(dt) {
   game.others.update(dt)
 }
 
+let gated = false // the gate stood last frame: the press that lifts it doesn't also choose a menu item
 function update(dt) {
+  game.gate.update()
+  if (game.gate.blocking && input.pointer.pressed) game.gate.tap()
+  if (game.gate.blocking && state.screen === 'playing') pause() // turned upright mid-match: stop here, as a lost controller does
+  const held = gated
+  gated = game.gate.blocking
+  if (!gated && !held) updateScreen(dt)
+  match.update(dt)
+  net.update()
+  if (match.session) for (const ping of game.pings.sync(match.pings, dt)) sound.play('ping', { enemy: ping.enemy })
+  game.feedback.tick(dt)
+  game.player.tick(dt)
+}
+
+/** The screen showing takes its input: menus, the lobby, or the match. */
+function updateScreen(dt) {
   switch (state.screen) {
     case 'title': {
       controls.useLookKeys(false)
@@ -321,11 +343,6 @@ function update(dt) {
       playFrame(dt)
       break
   }
-  match.update(dt)
-  net.update()
-  if (match.session) for (const ping of game.pings.sync(match.pings, dt)) sound.play('ping', { enemy: ping.enemy })
-  game.feedback.tick(dt)
-  game.player.tick(dt)
 }
 
 // ---- drawing ------------------------------------------------------------------------------------
@@ -359,6 +376,7 @@ function draw() {
     else shade(ctx, W, H) // the menus' side of the 3D scene
     drawScreen(game, showingMatch)
   }
+  if (game.gate.blocking) drawGate(game)
   ctx.restore()
   if (debug && !window.__quiet) drawDebug() // __quiet: hide the readout for review captures
 }
