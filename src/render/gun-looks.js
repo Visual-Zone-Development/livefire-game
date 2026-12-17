@@ -39,7 +39,7 @@ export const GUN_LOOKS = {
  * by tools/gun_masks.py. A gun built from parts (tools/blender/gun_build.py, from the Hammer on) carries its own
  * paint and a stripe material of its own, so it needs neither.
  */
-export const MESHY_GUNS = ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot']
+export const MESHY_GUNS = ['carbine', 'scattergun', 'longshot']
 
 export function gunLook(code) {
   return GUN_LOOKS[code] ?? GUN_LOOKS.smg

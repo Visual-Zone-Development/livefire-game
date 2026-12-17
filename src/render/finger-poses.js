@@ -21,6 +21,20 @@ export function posesOf(groups) {
   return poses
 }
 
+// Fit the existing animation keys once per glove. Leave room for the grip
+// inside the curled fingers and rest the index along the trigger guard.
+export function fitGlove(poses, side) {
+  if (side === 'left') return { ...poses, fore: blendPoses(poses, { fore: 0.65, grab: 0.35 }) }
+  const wrap = blendPoses(poses, { grip: 0.48, grab: 0.52 })
+  const ready = blendPoses(poses, { grip: 0.72, open: 0.28 })
+  const grip = { ...poses.grip }, trigger = { ...poses.trigger }
+  for (const bone of Object.keys(grip)) {
+    if (bone.startsWith('f_index.')) grip[bone] = ready[bone]
+    else if (bone.startsWith('f_')) grip[bone] = trigger[bone] = wrap[bone]
+  }
+  return { ...poses, grip, trigger }
+}
+
 /** The weighted blend of named poses: each bone's turns averaged by weight (kept on one side of the sphere), then normalised. */
 export function blendPoses(poses, weights) {
   const out = {}
@@ -51,6 +65,6 @@ export const handWeights = {
   left: ({ toMag = 0, holding = false, flat = 0 } = {}) => {
     if (holding) return { grab: 1 }
     const t = Math.min(1, Math.max(0, toMag)), f = Math.min(1, Math.max(0, flat))
-    return { fore: (1 - t) * (1 - t) * (1 - f), open: 2 * t * (1 - t) * (1 - f) + f, grab: t * t * (1 - f) }
+    return { fore: (1 - t) ** 3 * (1 - f), open: 3 * t * (1 - t) * (1 - f) + f, grab: t ** 3 * (1 - f) }
   }
 }

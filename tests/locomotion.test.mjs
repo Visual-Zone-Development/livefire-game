@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { gait, turnToward, GAIT, chestBlade, BLADE, Legs, bodyLean } from '../src/render/locomotion.js'
+import { JumpPose, gait, turnToward, GAIT, chestBlade, BLADE, Legs, bodyLean } from '../src/render/locomotion.js'
 
 const file = JSON.parse(readFileSync(new URL('../assets/models/strides.json', import.meta.url), 'utf8'))
 const strides = file.strides
@@ -255,4 +255,39 @@ test('turning on the spot, the chest never leads the legs by more than its lead,
   }
   assert.ok(most <= GAIT.stand.lead + 1e-9, `led by ${((most * 180) / Math.PI).toFixed(0)}°`)
   assert.ok(close(out.legYaw, Math.PI - 0.01, 1e-6) && close(out.aimYaw, Math.PI - 0.01, 1e-6), 'both on the aim')
+})
+
+test('lateral steps match ground speed while the chest holds aim through a reversal', () => {
+  for (const sign of [-1, 1]) {
+    const slow = gait({ vx: sign * 1.2 }, strides, dirs)
+    const fast = gait({ vx: sign * 7 }, strides, dirs)
+    assert.equal(slow.clip, sign > 0 ? 'strafe_right' : 'strafe_left')
+    assert.ok(GAIT.clips.back.includes(fast.clip))
+    for (const g of [slow, fast]) {
+      assert.ok(close(g.rate * strides[g.clip], g.speed))
+      assert.ok(Math.abs(g.twist) < Math.PI / 3)
+      assert.ok(close(g.legYaw + g.twist, 0))
+      assert.ok(close(g.legYaw + dirs[g.clip] * Math.PI / 180, sign * Math.PI / 2))
+    }
+    assert.equal(gait({ vx: sign * 1.9 }, strides, dirs, slow).clip, slow.clip)
+    assert.equal(gait({ vx: sign * 1.9 }, strides, dirs, fast).clip, fast.clip)
+    assert.ok(sign * bodyLean({ vx: sign * 3, ax: -sign * 15 }).side < 0)
+  }
+})
+
+test('a jump clears ramps, holds at the apex and absorbs one landing even if velocity resets', () => {
+  const pose = new JumpPose()
+  pose.step(0, 4, 0.03)
+  assert.equal(pose.air, false)
+  for (const v of [6, 1, 0, -1, -6]) {
+    assert.equal(pose.step(0.4, v, 0.03), 0)
+    assert.equal(pose.air, true)
+  }
+  assert.equal(pose.step(0, 0, 0.03), 0)
+  assert.equal(pose.air, false)
+  assert.equal(pose.step(0, 0, 0.065), 1)
+  assert.equal(pose.step(0, 0, 0.2), 0)
+  pose.step(1, -6, 0.03)
+  pose.step(0, -5, 0.03, false)
+  assert.equal(pose.step(0, 0, 0.065), 0)
 })

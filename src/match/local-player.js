@@ -496,7 +496,7 @@ export class LocalPlayer {
       feedback.kick = Math.max(feedback.kick, world.fpFire(w.code))
       // The muzzle of the gun in your hands (or a point in front of you before the models load).
       const muzzle = world.fpMuzzleAt(eye, b.yaw, b.pitch) ?? [eye[0] + aim[0] * 0.7 + right[0] * 0.18, eye[1] - 0.17 + aim[1] * 0.7, eye[2] + aim[2] * 0.7 + right[2] * 0.18]
-      world.muzzle(muzzle, 0.06 * heavy, true)
+      world.muzzle(muzzle, 0.06 * heavy, true, w.code)
       world.muzzleLight(muzzle, heavy)
       if (w.code === 'smg' || w.code === 'carbine') world.casing([muzzle[0] - aim[0] * 0.25, muzzle[1] - aim[1] * 0.25, muzzle[2] - aim[2] * 0.25], right)
       // A rocket: the host flies it and works out the blast; it leaves from your eye, straight where you aim.
@@ -521,14 +521,14 @@ export class LocalPlayer {
           world.impact(end, feedback.predict.shieldLeft(hit.id, match.view.p[hit.id], this.game.time) > 0 ? 'shield' : hit.head ? 'head' : 'flesh')
           match.session.event('shot', { to: hit.id, dmg, head: hit.head, code: w.code })
           const l = landed.get(hit.id) ?? { dmg: 0, n: 0, head: false }
-          landed.set(hit.id, { dmg: l.dmg + dmg, n: l.n + 1, head: l.head || hit.head })
+          landed.set(hit.id, { dmg: l.dmg + dmg, n: l.n + 1, head: l.head || hit.head, point: l.point ?? end })
         } else if (hit.wall) world.impact(end, 'wall', map?.surfaceNormal(end, dir) ?? [-dir[0], -dir[1], -dir[2]])
       }
       // Your hit, shown now: the marker, its sound, the flash on their body and a shield's pop. The host's
       // confirmation only upgrades it (a kill).
       for (const [id, l] of landed) {
         const guess = feedback.predict.shot(id, match.view.p[id], l.dmg, { code: w.code, shieldMult: d.shieldMult ?? 1, head: l.head, n: l.n, now: this.game.time })
-        if (guess) this.game.events.yourHitNow(id, guess, { code: w.code, n: l.n })
+        if (guess) this.game.events.yourHitNow(id, guess, { code: w.code, n: l.n, point: l.point })
       }
     }
   }

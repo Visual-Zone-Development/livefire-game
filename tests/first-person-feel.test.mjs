@@ -1,0 +1,99 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { CarryInertia, breathing, localLight, stepWeight, carryPose, reverseSwap, swapPose, EXCHANGE } from '../src/render/first-person-feel.js'
+
+test('breathing stays centred, subtle and disappears at zero weight', () => {
+  const low = breathing(3, 1), high = breathing(1, 1)
+  assert.ok(low.lift < 0 && high.lift > 0)
+  for (let i = 0; i < 600; i++) {
+    const t = i / 30
+    const { lift, side, roll } = breathing(t, 1)
+    assert.ok(Math.abs(lift) < 0.004 && Math.abs(side) < 0.002 && Math.abs(roll) < 0.006)
+    assert.ok(Object.values(breathing(t, 0)).every(v => v === 0))
+  }
+})
+
+test('stride settles smoothly at the same rate across frame rates', () => {
+  function sequence(fps) {
+    let weight = 0
+    for (let i = 0; i < fps / 2; i++) weight = stepWeight(weight, 1 / fps, { speed: 8, ground: true }, 8)
+    assert.ok(weight > 0.99)
+    const next = stepWeight(weight, 1 / fps, { speed: 0 }, 8)
+    assert.ok(next > 0 && next < weight)
+    for (let i = 0; i < fps / 4; i++) weight = stepWeight(weight, 1 / fps, { speed: 0 }, 8)
+    return weight
+  }
+  assert.ok(Math.abs(sequence(20) - sequence(144)) < 1e-10)
+  assert.ok(stepWeight(1, 1, { speed: 8, ground: true, sliding: true }, 8) < 0.1)
+})
+
+test('light picks up a strip along its full length and avoids doubling up at joins', () => {
+  const lamp = { kind: 'red', x0: 0, x1: 12, y0: 2, y1: 2.1, z0: 0, z1: 0.1 }
+  const eye = { x: 12, y: 1.6, z: 0 }
+  const warm = localLight({ lights: [lamp] }, eye)
+  const cool = localLight({ lights: [{ ...lamp, kind: 'blue' }] }, eye)
+  assert.ok(warm[0] > warm[2] && cool[2] > cool[0])
+  assert.deepEqual(localLight({ lights: [lamp, lamp] }, eye), warm)
+  assert.deepEqual(localLight({ lights: [lamp] }, { ...eye, z: 5 }), localLight({}, eye))
+})
+
+test('swaps exchange out of sight, reverse continuously and settle by the end of the lockout', () => {
+  assert.equal(swapPose(EXCHANGE).lower, 1)
+  assert.equal(swapPose(EXCHANGE).draw, true)
+  assert.equal(swapPose(EXCHANGE - 0.001).draw, false)
+  for (const t of [0, 0.12, 0.27, 0.5, 0.75, 1]) {
+    const a = swapPose(t), b = swapPose(reverseSwap(t))
+    for (const k of ['lower', 'side', 'roll']) assert.ok(Math.abs(a[k] - b[k]) < 1e-9)
+  }
+  assert.equal(swapPose(1).lower, 0)
+  assert.equal(swapPose(1.2).lower, 0)
+})
+
+test('the stride alternates, sliding lowers the hands and reduced shake attenuates impact', () => {
+  const a = carryPose(Math.PI / 2, 1, 1, 0, 0, false)
+  const b = carryPose(3 * Math.PI / 2, 1, 1, 0, 0, false)
+  assert.ok(a.side > 0 && b.side < 0 && a.roll < 0 && b.roll > 0)
+  const slide = carryPose(0, 0, 0, 1, 0, false)
+  assert.ok(slide.lift < 0 && slide.push < 0)
+  const landing = carryPose(0, 0, 0, 0, -0.04, false)
+  const calm = carryPose(0, 0, 0, 0, -0.04, true)
+  assert.ok(landing.lift < 0 && landing.pitch > 0)
+  assert.equal(calm.lift, landing.lift * 0.25)
+})
+
+test('carry follows world velocity in the player frame and reverses on braking', () => {
+  const a = new CarryInertia()
+  const right = a.step(0.07, { vx: 7 }, [0, 0], 0)
+  const turned = new CarryInertia().step(0.07, { vz: -7, yaw: Math.PI / 2 }, [0, 0], 0)
+  assert.ok(right.side < 0 && right.roll > 0)
+  assert.equal(right.side, turned.side)
+  const steady = a.step(1, { vx: 7 }, [0, 0], 0)
+  assert.ok(Math.abs(steady.side) < Math.abs(right.side))
+  assert.ok(a.step(0.08, {}, [0, 0], 0).side > 0)
+  const still = a.step(2, { yaw: Math.PI }, [0, 0], 0)
+  assert.ok(Object.values(still).every(x => Math.abs(x) < 1e-9))
+})
+
+test('slide entry compresses the carry and full aim suppresses the extra motion', () => {
+  const pose = (zoom, reducedShake) => new CarryInertia().step(0.05, { vz: 12, reducedShake }, [-3, 4], zoom)
+  const full = pose(0, false), calm = pose(0, true)
+  assert.ok(full.lift < 0 && full.pitch > 0 && full.push < 0)
+  for (const k in full) assert.equal(calm[k], full[k] * 0.2)
+  assert.ok(Object.values(pose(1, false)).every(x => x === 0))
+})
+
+test('jump and landing follow vertical speed and settle consistently across frame rates', () => {
+  const jump = vy => new CarryInertia().step(0.1, { vy }, [0, 0], 0)
+  assert.ok(jump(6).lift < 0 && jump(-6).lift > 0)
+  function land(fps, speed) {
+    const inertia = new CarryInertia()
+    let pose
+    for (let i = 0; i < fps / 4; i++) {
+      pose = inertia.step(1 / fps, { ground: true, landed: i === 0 ? speed : 0 }, [0, 0], 0)
+    }
+    return pose.lift
+  }
+  assert.ok(land(20, 10) < land(20, 4))
+  assert.ok(Math.abs(land(20, 10) - land(144, 10)) < 1e-10)
+  assert.equal(land(20, 10), land(20, 30))
+})

@@ -6,6 +6,7 @@
 //   backdrop.show(theme)      build it for a map's theme (the old one is dropped)
 //   backdrop.follow(camera)   each frame: the sky and the motes stay around the camera
 //   backdrop.setMotes(on)     off in the light tier
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
@@ -53,7 +54,7 @@ export class Backdrop {
     this.sky = dull(this.#sky(theme))
     dull(this.#grid(theme))
     const { solids, lines } = landmarkBoxes(theme.backdrop.kind)
-    if (solids.length) dull(this.#blocks('skyline', solids, theme.backdrop.tint, true)).freezeWorldMatrix()
+    if (solids.length) dull(this.#blocks('skyline', solids, theme.backdrop.tint, true, theme.backdrop.kind === 'keep')).freezeWorldMatrix()
     if (lines.length) {
       // the lit seams on the far blocks are the one part of the backdrop that glows
       const lit = this.#blocks('skyline-lines', lines, theme.backdrop.lines, false)
@@ -87,9 +88,28 @@ export class Backdrop {
     const sky = CreateSphere('sky', { diameter: SKY_RADIUS * 2, segments: 24, sideOrientation: Mesh.BACKSIDE }, this.scene)
     const pos = sky.getVerticesData(VertexBuffer.PositionKind)
     const colours = []
-    for (let i = 0; i < pos.length; i += 3) colours.push(...skyColour(theme, pos[i + 1] / SKY_RADIUS), 1)
+    const sunset = theme.backdrop.kind === 'keep'
+    const uv = sky.getVerticesData(VertexBuffer.UVKind)
+    const horizon = skyColour(theme, 0)
+    for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) {
+      const elevation = pos[i + 1] / SKY_RADIUS
+      if (sunset) {
+        uv[j] *= 2
+        uv[j + 1] = 1 - elevation
+        // Below the horizon the final texel row fades into the chamber haze.
+        const fade = skyColour(theme, Math.min(0, elevation))
+        colours.push(...fade.map((v, c) => v / horizon[c]), 1)
+      } else colours.push(...skyColour(theme, elevation), 1)
+    }
     sky.setVerticesData(VertexBuffer.ColorKind, colours)
     sky.material = this.#flat('sky', '#ffffff')
+    if (sunset) {
+      sky.setVerticesData(VertexBuffer.UVKind, uv)
+      const url = new URL('../../assets/textures/bastion_sky.webp', import.meta.url).href
+      const clouds = new Texture(url, this.scene, false, false)
+      clouds.wrapV = Texture.CLAMP_ADDRESSMODE
+      sky.material.diffuseTexture = clouds
+    }
     sky.applyFog = false
     return sky
   }
@@ -109,10 +129,21 @@ export class Backdrop {
   }
 
   /** Boxes merged into one mesh in one flat colour, each face shaded by which way it points. */
-  #blocks(name, boxes, hex, shaded) {
+  #blocks(name, boxes, hex, shaded, haze = false) {
     const meshes = boxes.map(([x0, x1, y0, y1, z0, z1]) => {
       const faceColors = FACE_SHADE.map((k) => (shaded ? new Color4(k, k, k, 1) : new Color4(1, 1, 1, 1)))
       const b = CreateBox(name, { width: x1 - x0, height: y1 - y0, depth: z1 - z0, faceColors }, this.scene)
+      if (haze) {
+        // Lower floors and the distant second row recede into blue mist.
+        const positions = b.getVerticesData(VertexBuffer.PositionKind)
+        const colours = b.getVerticesData(VertexBuffer.ColorKind)
+        for (let i = 1, j = 0; i < positions.length; i += 3, j += 4) {
+          const height = positions[i] + (y0 + y1) / 2
+          const k = Math.max(0, 1 - height / 38) * 0.52 + (Math.abs(x0 + x1) > 260 ? 0.36 : 0)
+          for (let c = 0; c < 3; c++) colours[j + c] += k
+        }
+        b.setVerticesData(VertexBuffer.ColorKind, colours)
+      }
       b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
       return b
     })

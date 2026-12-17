@@ -19,6 +19,8 @@ class InflatePlugin extends MaterialPluginBase {
   constructor(material) {
     super(material, 'ShellInflate', 210, { SHELL_INFLATE: false })
     this.inflate = 0
+    this.origin = [0, 0, 0, 0]
+    this.wave = [0, 0, 0, 0]
     this._enable(true)
   }
   prepareDefines(defines) {
@@ -28,19 +30,57 @@ class InflatePlugin extends MaterialPluginBase {
     return 'InflatePlugin'
   }
   getUniforms() {
-    return { ubo: [{ name: 'shellInflate', size: 1, type: 'float' }], vertex: '#ifdef SHELL_INFLATE\nuniform float shellInflate;\n#endif\n' }
+    return { ubo: [{ name: 'shellInflate', size: 1, type: 'float' }, { name: 'shellOrigin', size: 4, type: 'vec4' }, { name: 'shellWave', size: 4, type: 'vec4' }],
+      fragment: 'uniform vec4 shellOrigin;\nuniform vec4 shellWave;\n', vertex: '#ifdef SHELL_INFLATE\nuniform float shellInflate;\n#endif\n' }
   }
   bindForSubMesh(ubo) {
     ubo.updateFloat('shellInflate', this.inflate)
+    ubo.updateFloat4('shellOrigin', ...this.origin)
+    ubo.updateFloat4('shellWave', ...this.wave)
   }
   getCustomCode(type) {
-    if (type !== 'vertex') return null
+    if (type === 'fragment') return { CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+      // Wrap a honeycomb around the moving silhouette. Choose the nearest
+      // centre of two interleaved grids for a stable cell ID and edge distance.
+      vec3 localPos = vPositionW - shellOrigin.xyz;
+      vec2 grid = vec2(atan(localPos.z, localPos.x) * 3.81972, localPos.y * 12.0);
+      vec2 period = vec2(1.0, 1.73205);
+      vec2 aHex = mod(grid, period) - period * 0.5;
+      vec2 bHex = mod(grid + period * 0.5, period) - period * 0.5;
+      vec2 cell = dot(aHex,aHex) < dot(bHex,bHex) ? aHex : bHex;
+      vec2 idHex = grid - cell;
+      float rnd = fract(52.982 * fract(dot(idHex, vec2(0.06711, 0.00584))));
+      float edgeHex = max(abs(cell.x), dot(abs(cell), vec2(0.5, 0.866025)));
+      float seam = smoothstep(0.395, 0.485, edgeHex);
+      float energy = 0.0;
+      float spark = 0.0;
+      if (shellOrigin.w > 0.0) {
+        // Break from the breastplate out, losing individual cells along the front.
+        float arrival = abs(idHex.y / 12.0 - 1.14) * 0.52 + rnd * 0.28;
+        float age = shellOrigin.w - arrival;
+        energy = 1.0 - smoothstep(0.0, 0.24, abs(age));
+        spark = seam * (0.35 + energy);
+        float arc = abs(localPos.y - 1.14) - shellOrigin.w * 1.65 + 0.045 * sin(grid.x * 3.6) + 0.035 * sin(grid.x * 7.0);
+        spark += 1.5 * (1.0 - smoothstep(0.004, 0.03, abs(arc)));
+        color.a *= 1.0 - smoothstep(0.01, 0.15, age);
+      } else if (shellWave.w != 0.0) {
+        float t = abs(shellWave.w);
+        float d = shellWave.w > 0.0 ? distance(vPositionW, shellWave.xyz) - (0.07 + 1.05*t)
+                                    : localPos.y - (2.45*t - 0.25);
+        d += 0.065 * (rnd - 0.5);
+        energy = 1.0 - smoothstep(0.015, 0.12, abs(d));
+        spark = seam * (1.0 - smoothstep(0.02, 0.36, abs(d + 0.1)));
+      }
+      color.rgb = color.rgb * 0.46 + vec3(0.24, 1.05, 1.75) * energy
+                  + vec3(0.86, 1.65, 2.1) * spark;
+    ` }
     return { CUSTOM_VERTEX_UPDATE_POSITION: '\n#if defined(SHELL_INFLATE) && defined(NORMAL)\npositionUpdated += normalUpdated * shellInflate;\n#endif\n' }
   }
 }
 
 export class ShieldShell {
   constructor(rig, glow) {
+    this.root = rig.root
     const scene = rig.scene
     const S = TUNING.hitFeel.shell
     const mat = (this.material = new StandardMaterial(`shield-shell-${rig.team}`, scene))
@@ -49,6 +89,8 @@ export class ShieldShell {
     mat.specularColor = Color3.Black()
     mat.emissiveColor = Color3.White()
     mat.alpha = 0
+    // A full-strength break still has transparent gaps between surviving cells.
+    mat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND
     mat.alphaMode = Constants.ALPHA_ADD
     mat.disableDepthWrite = true
     mat.backFaceCulling = true
@@ -68,15 +110,32 @@ export class ShieldShell {
   }
 
   /** Show it at level 0..1 (0 hides it), in colour; swell 0..1 pushes it further out (a pop); near: use the close-up body. */
-  set(level, { colour, swell = 0, near = true }) {
+  set(level, { colour, swell = 0, near = true, wave }) {
     const S = TUNING.hitFeel.shell
     const on = level > 0.01
     this.meshes.forEach((m, i) => m.setEnabled(on && (this.meshes.length === 1 || (i === 0) === near)))
     this.level = level
     if (!on) return
+    const p = this.root.position
+    const origin = this.inflate.origin
+    origin[0] = p.x
+    origin[1] = p.y
+    origin[2] = p.z
+    origin[3] = swell
+    const v = this.inflate.wave
+    v[3] = 0
+    if (wave?.mode === 1) {
+      v[0] = p.x + wave.offset[0]
+      v[1] = p.y + wave.offset[1]
+      v[2] = p.z + wave.offset[2]
+      v[3] = wave.phase
+    } else if (wave?.mode === 2) {
+      v[1] = p.y
+      v[3] = -wave.phase
+    }
     this.material.alpha = Math.min(1, level)
     this.material.emissiveColor.copyFrom(colour)
-    this.inflate.inflate = S.inflate + S.swell * swell
+    this.inflate.inflate = S.inflate * 0.62 + S.swell * swell * 0.44
   }
 
   dispose() {

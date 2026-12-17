@@ -52,8 +52,21 @@ export function landmarkBoxes(kind) {
     for (const [w, y0, y1] of [[96, -12, 22], [64, 22, 44], [34, 44, 62], [10, 62, 84]]) solids.push(box(0, 112, w, 26, y0, y1))
     lines.push(box(0, 98.6, 60, 0.4, 40.7, 41), box(0, 98.6, 30, 0.4, 58.7, 59))
     both((s) => {
-      solids.push(box(s * 108, 26, 12, 20, -12, 58), box(s * 108, -26, 12, 20, -12, 58), box(s * 112, 0, 8, 34, -12, 30))
-      lines.push(box(s * 101.6, 26, 0.4, 0.35, 4, 54), box(s * 101.6, -26, 0.4, 0.35, 4, 54))
+      // A pair of relay towers linked by a lit skybridge, with a second tier behind.
+      for (const [z, h] of [[-29, 39], [29, 48]]) {
+        solids.push(box(s * 108, z, 14, 12, -12, h), box(s * 108, z, 9, 7, h, h + 5),
+          box(s * 108, z, 1, 1, h + 5, h + 14), box(s * 108, z, 19, 16, h - 7, h - 4))
+        lines.push(box(s * 98.3, z, 0.4, 14, h - 5, h - 4.7))
+        for (const side of [-1, 1]) {
+          solids.push(box(s * 101, z + side * 5, 4, 2, -12, h - 7))
+          lines.push(box(s * 98.9, z + side * 5, 0.25, 0.25, 12, h - 10))
+        }
+      }
+      solids.push(box(s * 108, 0, 7, 46, 27, 30))
+      lines.push(box(s * 104.4, 0, 0.3, 45, 29, 29.3))
+      for (const [z, h] of [[-78, 33], [-59, 21], [-47, 28], [-15, 20], [10, 17], [48, 32], [64, 25], [71, 43]]) {
+        solids.push(box(s * 142, z, 9, 8, -12, h), box(s * 142, z, 4, 3, h, h + 5))
+      }
       for (let i = 0; i < 4; i++) solids.push(box(s * (14 + i * 26), -112, 14, 10, -12, 12 + (i % 2) * 7))
     })
   } else if (kind === 'lattice') {

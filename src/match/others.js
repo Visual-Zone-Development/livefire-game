@@ -63,12 +63,12 @@ export class OtherSoldiers {
     if (WEAPONS[p.w]?.projectile) {
       // a launcher: no tracer (the rocket itself flies), a big flash, and the backblast out of the tube's rear
       const rear = [muzzle[0] - d[0] * LAUNCHER, muzzle[1] - d[1] * LAUNCHER, muzzle[2] - d[2] * LAUNCHER]
-      world.muzzle(muzzle, 0.5)
+      world.muzzle(muzzle, 0.5, false, p.w)
       world.launch(muzzle, d, rear)
       return
     }
     world.tracer(muzzle, [eye[0] + d[0] * end, eye[1] + d[1] * end, eye[2] + d[2] * end], TRACER_COLOUR[p.t])
-    world.muzzle(muzzle)
+    world.muzzle(muzzle, 0.22, false, p.w)
     // a round that passed close by your head whizzes past it (not once you're down)
     const me = this.game.player?.body
     if (!me || !match.mine?.al) return

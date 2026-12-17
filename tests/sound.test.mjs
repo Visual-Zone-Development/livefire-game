@@ -133,3 +133,25 @@ test('every sample the game asks for has its clip, and every shield clip is in u
   const events = readFileSync(new URL('../src/sound/events.js', import.meta.url), 'utf8')
   for (const [, , clip] of SHIELD_SOUNDS) assert.ok(ids.includes(clip) && events.includes(`'${clip}'`), clip)
 })
+
+test('other players do not reset my boot cadence and both kinds of steps carry gear', () => {
+  const m = recordingMixer(true)
+  EVENTS.step(m, { own: true })
+  EVENTS.step(m, { enemy: true, run: true, pos: [0, 0, 2] })
+  EVENTS.step(m, { own: true })
+  const boots = m.calls.map(([, id]) => id).filter(id => id.startsWith('step-m'))
+  assert.equal(boots.length, 3)
+  assert.notEqual(boots[0], boots[2])
+  assert.equal(boots[1], 'step-m' + (m.lastStep + 1))
+  assert.equal(m.calls.filter(([, id]) => id === 'swap').length, 3)
+})
+
+test('the Longshot cycles after firing and the Scattergun stays pump-free', () => {
+  for (const code of ['longshot', 'scattergun']) {
+    const m = recordingMixer(true)
+    EVENTS.shot(m, { code, own: true })
+    const action = m.calls.filter(([, id]) => ['chamber', 'dry'].includes(id))
+    if (code === 'scattergun') assert.equal(action.length, 0)
+    else assert.ok(action.some(([, id, opts]) => id === 'chamber' && opts.delay >= 0.2))
+  }
+})

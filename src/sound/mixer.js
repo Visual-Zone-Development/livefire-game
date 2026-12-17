@@ -10,6 +10,7 @@
 // Positioned sounds share a voice budget (voices.js, SOUND.md's 32 at once): when it's full, a far
 // sound's out() returns null and its layers play nothing. Your own sounds and the UI always play.
 
+import { enclosure, obstruction, reflections } from './acoustics.js'
 import { VoiceBudget, SOUND_LIMITS } from './voices.js'
 
 /** A value varied a little (±amt), so repeated sounds don't sound identical. */
@@ -18,11 +19,45 @@ export const jitter = (v, amt = 0.03) => v * (1 + (Math.random() * 2 - 1) * amt)
 export class Mixer {
   #noise = null
   #gunBus = null
+  #world
   #duckFilter = null
+  #room = null
+  #probe = null
+  #blastBus = null
+
+  listen(ear, map) {
+    this.ear = ear
+    const last = this.#probe
+    if (last && map === this.map && (this.ctx.currentTime - last.t < 0.1 ||
+        Math.hypot(ear[0] - last.ear[0], ear[1] - last.ear[1], ear[2] - last.ear[2]) < 0.45)) return
+    this.map = map
+    this.#probe = { ear, t: this.ctx.currentTime, amount: enclosure(map, ear) }
+    this.#room?.set(this.#probe.amount)
+  }
+
+  #send(bus) {
+    if (!this.#room) {
+      this.#room = reflections(this.ctx, this.#world)
+      this.#room.set(this.#probe?.amount ?? 0)
+    }
+    bus.connect(this.#room.send)
+  }
+
+  #blasts() {
+    if (!this.#blastBus) {
+      this.#blastBus = this.ctx.createGain()
+      this.#blastBus.gain.value = 0.88
+      this.#blastBus.connect(this.#world)
+      this.#send(this.#blastBus)
+    }
+    return this.#blastBus
+  }
 
   constructor(audio, sampleIds) {
     this.audio = audio
     this.ctx = audio.ctx
+    this.#world = this.ctx.createGain()
+    this.#world.connect(audio.buses.sfx)
     this.samples = {}
     this.lastStep = -1 // the footstep take played last, so the next is another (events.js)
     this.farAt = -Infinity // when the last distant gunshot started (events.js farTail)
@@ -59,8 +94,11 @@ export class Mixer {
   }
 
   /** Where a sound goes: an HRTF panner at a position, or straight to the bus (your own sounds, UI). */
-  out(pos, { bus = 'sfx', max = 80 } = {}) {
-    const dest = bus === 'gun' ? this.#guns() : this.audio.buses[bus] ?? this.audio.buses.sfx
+  out(pos, { bus = 'sfx', max = 80, lift = 0, spatial = false } = {}) {
+    let dest = this.#world
+    if (bus === 'gun') dest = this.#guns()
+    else if (bus === 'blast') dest = this.#blasts()
+    else if (bus !== 'sfx') dest = this.audio.buses[bus] ?? this.audio.buses.sfx
     if (!pos) return dest
     const dist = Math.hypot(pos[0] - this.ear[0], pos[1] - this.ear[1], pos[2] - this.ear[2])
     const voice = this.voices.take(this.ctx.currentTime, dist)
@@ -78,12 +116,21 @@ export class Mixer {
       p.positionY.value = pos[1]
       p.positionZ.value = -pos[2]
     } else p.setPosition(pos[0], pos[1], -pos[2])
-    p.connect(dest)
+    const wall = spatial && obstruction(this.map, this.ear, pos, lift)
+    if (wall || (spatial && dist > 16)) {
+      const filter = this.ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.Q.value = -3
+      filter.frequency.value = wall ? wall.cutoff : Math.max(2400, 16000 / (1 + (dist - 16) * 0.065))
+      const gain = this.ctx.createGain()
+      gain.gain.value = wall ? wall.gain : 1
+      p.connect(filter).connect(gain).connect(dest)
+    } else p.connect(dest)
     return p
   }
 
   /**
-   * The duck: a low-pass between the effects bus and the master, opened all the way except for a
+   * The duck: a low-pass on the world mix before the effects volume control, opened all the way except for a
    * moment after your own shield breaks (the world goes muffled, then comes back). Made on first use.
    */
   duck(sec = 0.3, freq = 700) {
@@ -92,8 +139,8 @@ export class Mixer {
       this.#duckFilter = ctx.createBiquadFilter()
       this.#duckFilter.type = 'lowpass'
       this.#duckFilter.frequency.value = 20000
-      audio.buses.sfx.disconnect()
-      audio.buses.sfx.connect(this.#duckFilter).connect(audio.buses.master)
+      this.#world.disconnect()
+      this.#world.connect(this.#duckFilter).connect(audio.buses.sfx)
     }
     const f = this.#duckFilter.frequency, t = ctx.currentTime
     f.cancelScheduledValues(t)
@@ -257,8 +304,9 @@ export class Mixer {
     comp.attack.value = 0.002
     comp.release.value = 0.14
     const makeup = ctx.createGain()
-    makeup.gain.value = 1.5
-    drive.connect(comp).connect(makeup).connect(this.audio.buses.sfx)
+    makeup.gain.value = 1.35
+    drive.connect(comp).connect(makeup).connect(this.#world)
+    this.#send(makeup)
     this.#gunBus = drive
     return drive
   }

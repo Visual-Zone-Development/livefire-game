@@ -89,10 +89,10 @@ export class MatchEvents {
    * Your shot just landed on someone, by your own copy's trace (LocalPlayer #fire, hit-predict.js): show it
    * now, a round trip before the host confirms it. guess: { marker, flash }.
    */
-  yourHitNow(id, guess, { code, n = 1 }) {
+  yourHitNow(id, guess, { code, n = 1, point }) {
     const { world, sound } = this.game
     const chest = this.#chestOf(id)
-    world.flashSoldier(id, guess.flash)
+    world.flashSoldier(id, guess.flash, point)
     this.#marker(guess.marker, { head: false, code, n })
     if (guess.marker === 'pop') this.#pop(id, chest, false)
     else if (chest) sound.play(guess.marker === 'shield' ? 'shieldHit' : 'fleshHit', { pos: chest }) // you hear it land on them

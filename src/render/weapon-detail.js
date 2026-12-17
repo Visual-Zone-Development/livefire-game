@@ -1,0 +1,36 @@
+import { WEAPONS } from '../core/tuning.js'
+import { reloadBeats } from './fp-clips.js'
+
+// Screen centre in millimetres, width, yaw and pitch. The Hammer already
+// has a left-facing bezel. Other displays sit behind the action, below the sight.
+export const INSTRUMENTS = {
+  smg:        { at: [0, 98, -167], width: 33, yaw: 0, pitch: 0, recessed: true, slide: 0.043, cycle: 0.063 },
+  sidearm:    { at: [0, 39, -151], width: 29, yaw: 0, pitch: 0, recessed: true, slide: 0.039, cycle: 0.115 },
+  carbine:    { at: [0, 110, -246], width: 32, yaw: 0, pitch: 0, rail: [-41, 57, -108], cycle: 0.058 },
+  scattergun: { at: [0, 91, -270], width: 29, yaw: 0, pitch: 0, rail: [-31, 55, -116], cycle: 0.19 },
+  longshot:   { at: [0, 82, -424], width: 34, yaw: 0, pitch: 0, rail: [-45, 57, -305], cycle: 0.32 },
+  hammer:     { at: [-105, 8, -300], width: 48, yaw: Math.PI / 2, pitch: 0, cycle: 0 }
+}
+
+export function counterState(code, ammo) {
+  const capacity = WEAPONS[code].mag
+  const count = Number.isFinite(ammo) ? Math.max(0, Math.min(capacity, Math.floor(ammo))) : capacity
+  return { digits: String(count).padStart(2, '0'), low: count <= capacity * 0.2, bars: Math.ceil(count * 8 / capacity) }
+}
+
+// Short rearward stroke, then a slower return. Longshot opens on the
+// chamber sound. An empty action stays open until the reload's chamber beat.
+export function actionTravel(code, age, ammo, reload) {
+  const duration = INSTRUMENTS[code].cycle
+  if (!duration) return 0
+  if (reload >= 0) {
+    const close = reloadBeats(code).find(([name]) => name === 'chamber')[1]
+    const pull = ammo === 0 ? 1 : Math.max(0, Math.min(1, (reload - close + 0.13) / 0.08))
+    return pull * Math.max(0, Math.min(1, (close - reload) / 0.05))
+  }
+  const t = (age - (code === 'longshot' ? 0.19 : 0)) / duration
+  if (age < 0 || t >= 1) return ammo === 0 ? 1 : 0
+  if (t <= 0) return 0
+  if (t < 0.28) return Math.sin(t / 0.28 * Math.PI / 2)
+  return ammo === 0 ? 1 : 0.5 + 0.5 * Math.cos((t - 0.28) / 0.72 * Math.PI)
+}

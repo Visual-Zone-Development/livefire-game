@@ -87,7 +87,7 @@ export const EVENTS = {
   shot(m, { code = 'smg', pos, own }) {
     const g = GUNS[code] ?? GUNS.smg
     const L = SHOT_LAYERS[code] ?? SHOT_LAYERS.smg
-    const o = m.out(own ? null : pos, { bus: 'gun', max: code === 'longshot' ? 150 : 80 })
+    const o = m.out(own ? null : pos, { bus: 'gun', spatial: true, max: code === 'longshot' ? 150 : 80 })
     // far off, the close recording gives way to one taken from a distance (farTail): a crack and a long echo
     const far = !own && pos && m.ear ? farShare(Math.hypot(pos[0] - m.ear[0], pos[1] - m.ear[1], pos[2] - m.ear[2])) : 0
     const k = (own ? 0.75 : 1) * (1 - FAR.closeCut * far)
@@ -102,8 +102,13 @@ export const EVENTS = {
     }
     // 3. the thump you feel: a falling sub (louder on your own gun)
     m.osc(o, { freq: L.sub, freqEnd: L.sub * 0.5, dur: L.subDur, gain: L.subGain * (own ? 1 : 0.6), attack: 0.002 })
-    // 4. your own gun's action cycling, just after the shot
-    if (own && m.has('dry') && code !== 'scattergun') m.sample('dry', o, { gain: 0.22, rate: jitter(L.click, 0.05), delay: 0.035 })
+    // A band of pressure above the sub keeps the shot audible on small speakers.
+    const rapid = code === 'smg' || code === 'carbine'
+    m.burst(o, { dur: rapid ? 0.09 : 0.19, gain: (rapid ? 0.32 : 0.56) * k,
+      type: 'bandpass', freq: L.sub * (rapid ? 3 : 4.5), freqEnd: 85, q: 0.65, attack: 0.004 })
+    // 4. Keep the action inside the automatic fire interval. No pump on the Scattergun.
+    if (own && m.has('dry') && code !== 'scattergun') m.sample('dry', o, { gain: rapid ? 0.18 : 0.24, rate: jitter(L.click, 0.05), delay: rapid ? 0.025 : 0.052 })
+    if (own && code === 'longshot') m.sample('chamber', o, { gain: 0.28, rate: 0.94, delay: 0.24 })
     // 5. the room: a dark tail that rings out after the shot
     m.burst(o, { dur: L.tail, gain: L.tailGain * k, type: 'lowpass', freq: 900, freqEnd: 120, delay: 0.02, attack: 0.01 })
     if (far > 0) farTail(m, code, pos, far)
@@ -164,7 +169,9 @@ export const EVENTS = {
   },
   hitShield(m) {
     // your shield taking it: a round striking armour plate, right on you (owner's pick 2026-12-09, Hit B)
-    armourHit(m, m.out(null, { bus: 'sfx' }), 0.45)
+    const o = m.out(null)
+    armourHit(m, o, 0.45)
+    m.sample('melee-hit', o, { gain: 0.13, rate: 1.17, delay: 0.012, lowpass: 550 })
   },
   hitHealth(m) {
     // a meaty thud into you, then your heartbeat: two dull thumps
@@ -186,6 +193,8 @@ export const EVENTS = {
     if (!pos) m.duck(0.3)
     if (m.has('shield-break')) m.sample('shield-break', o, { gain: pos ? (mine ? 1.4 : 0.8) : 0.75, rate: jitter(1, 0.04) })
     else thump(m, o, pos ? 0.5 : 0.9)
+    // A second, lower plate falling away as the shell separates.
+    m.sample('shield-hit', o, { gain: pos ? 0.24 : 0.18, rate: 0.68, lowpass: 3300, delay: 0.085 })
     if (mine && m.has('shield-break')) m.sample('shield-break', m.out(null), { gain: 0.4, rate: jitter(1.1, 0.04) })
   },
   /** Your shot landing on someone's shield: a round striking armour, where they stand. */
@@ -221,6 +230,7 @@ export const EVENTS = {
   /** Full again: the plate locks home, a pump's "ka-chunk" (Recharge A's end, played when the shield is full). */
   rechargeDone(m) {
     const o = m.out(null)
+    m.sample('mag-in', o, { gain: 0.14, rate: 0.83, delay: 0.065, lowpass: 1800 })
     if (m.has('recharge-lock')) m.sample('recharge-lock', o, { gain: 0.4 })
     else thump(m, o, 0.25)
   },
@@ -275,7 +285,7 @@ export const EVENTS = {
    * (owner's pick 2026-12-13, Melee A, from "37 hits/punches").
    */
   meleeHit(m, { pos, own, kill }) {
-    const o = m.out(pos ?? null, { bus: 'gun', max: 25 })
+    const o = m.out(pos ?? null, { bus: 'gun', spatial: true, max: 25 })
     if (m.has('melee-punch')) m.sample('melee-punch', o, { gain: 0.55, rate: jitter(1, 0.05) })
     if (kill && m.has('melee-crunch')) m.sample('melee-crunch', o, { gain: 0.45, rate: jitter(1, 0.04), delay: 0.02 })
     m.burst(o, { dur: 0.2, gain: own ? 0.45 : 0.3, type: 'lowpass', freq: 300, freqEnd: 70, attack: 0.003 })
@@ -286,7 +296,8 @@ export const EVENTS = {
     else m.burst(o, { dur: 0.08, gain: 0.08, type: 'bandpass', freq: 1200 })
   },
   land(m, { own, pos, hard }) {
-    const o = m.out(own ? null : pos, { max: 25 })
+    const o = m.out(own ? null : pos, { max: 25, spatial: true, lift: 0.24 })
+    m.sample('swap', o, { gain: hard ? 0.16 : 0.07, rate: jitter(0.9), delay: hard ? 0.07 : 0.045 })
     if (m.has('land-boots')) m.sample('land-boots', o, { gain: hard ? 0.55 : 0.28, rate: jitter(hard ? 0.95 : 1, 0.05) })
     else m.burst(o, { dur: 0.12, gain: hard ? 0.3 : 0.15, type: 'lowpass', freq: 600, freqEnd: 150 })
   },
@@ -299,9 +310,12 @@ export const EVENTS = {
     // Enemy steps are the loudest of all (no motion tracker: they are how you find people). Boots on
     // metal, eight takes, never the same one twice running.
     const gain = own ? 0.035 : enemy ? 0.16 : 0.06
-    const o = m.out(own ? null : pos, { max: run ? 28 : 18 })
-    m.lastStep = nextTake(STEPS.length, m.lastStep)
-    const id = STEPS[m.lastStep]
+    const o = m.out(own ? null : pos, { max: run ? 28 : 18, spatial: true, lift: 0.24 })
+    const key = own ? 'ownLastStep' : 'lastStep'
+    m[key] = nextTake(STEPS.length, m[key])
+    const id = STEPS[m[key]]
+    // Use the beta loadout's gear rustle under the eight metal boot takes.
+    m.sample('swap', o, { gain: gain * (run ? 0.6 : 0.35), rate: jitter(1.1, 0.06), delay: run ? 0.036 : 0.055, lowpass: own ? 2100 : 3900 })
     if (m.has(id)) m.sample(id, o, { gain: jitter(gain * 5, 0.2), rate: jitter(run ? 1.08 : 1, 0.06) })
     else m.burst(o, { dur: 0.06, gain: jitter(gain, 0.2), type: 'bandpass', freq: jitter(run ? 900 : 700, 0.15), q: 1.2 })
   },
@@ -321,7 +335,11 @@ export const EVENTS = {
   },
   boom(m, { pos, near = 0, kind = 'frag', direct = false }) {
     const rocket = kind === 'rocket'
-    const o = m.out(pos, { max: rocket ? 80 : 60 })
+    const o = m.out(pos, { bus: 'blast', max: rocket ? 80 : 60, spatial: true, lift: 0.16 })
+    // A short pressure wave, then two pieces of falling metal in the blast's direction.
+    m.burst(o, { dur: 0.19, gain: 0.85, type: 'bandpass', freq: 260, freqEnd: 65, attack: 0.006, q: 0.7 })
+    m.sample('bounce', o, { gain: 0.29, delay: 0.19, rate: jitter(0.79, 0.09) })
+    m.sample('bounce', o, { gain: 0.16, delay: 0.39, rate: jitter(1.26, 0.1) })
     m.burst(o, { dur: 1.1, gain: 0.7, type: 'lowpass', freq: 1800, freqEnd: 60, attack: 0.004 })
     m.osc(o, { freq: 55, freqEnd: 30, dur: 0.6, gain: 0.6 })
     m.sample('boom', o, { gain: 1.2, rate: jitter(rocket ? 0.86 : 1, 0.05) })
@@ -335,8 +353,8 @@ export const EVENTS = {
       // one that struck someone lands with a hard, close thump first
       if (direct) m.burst(o, { dur: 0.12, gain: 0.5, type: 'lowpass', freq: 900, freqEnd: 120, attack: 0.002 })
     }
-    // up close your ears ring for a moment
-    if (near > 0.5) m.osc(m.out(null), { freq: 3400, dur: 1.4, gain: 0.05 * near, attack: 0.05 })
+    // Up close, a low impact against your armour replaces the prolonged high ring.
+    if (near > 0.5 && o) m.sample('land-boots', m.out(null), { gain: 0.48 * near, rate: 0.63, delay: 0.026, lowpass: 330 })
   },
   death(m, { pos }) {
     m.burst(m.out(pos, { max: 30 }), { dur: 0.4, gain: 0.25, type: 'bandpass', freq: 400, freqEnd: 120 })

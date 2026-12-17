@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { GRIPS } from '../src/core/tuning.js'
 
-const BUILT = ['hammer']
+const BUILT = ['hammer', 'smg', 'sidearm']
 const root = new URL('../', import.meta.url)
 
 /** The JSON part of a .glb file. */
@@ -38,7 +38,10 @@ for (const code of BUILT) {
   })
 
   test(`the game holds the ${code} by its model's own points`, () => {
-    for (const key of ['grip', 'fore', 'sight', 'muzzle', 'butt', 'mag']) {
+    const points = ['grip', 'fore', 'sight', 'muzzle', 'mag']
+    if (code === 'sidearm') assert.equal(GRIPS[code].butt, undefined, 'a pistol uses the two-handed stance')
+    else points.push('butt')
+    for (const key of points) {
       const want = toGame(spec.points[key])
       const got = GRIPS[code][key]
       assert.ok(got, `GRIPS.${code}.${key}`)

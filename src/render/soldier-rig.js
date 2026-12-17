@@ -202,6 +202,38 @@ export class SoldierRig {
     this.down = !!on
   }
 
+  // The ready stance sinks at the knees. During a sprint, lower the weapon
+  // across the chest and counter-rotate the shoulders with the actual stride.
+  ready = 0
+  running = 0
+  strideTurn = 0
+
+  setCarry({ ready, sprint, fired }, dt) {
+    const follow = 1 - Math.exp(-dt * 15)
+    this.ready += (Number(ready) - this.ready) * follow
+    this.running += (Number(sprint) - this.running) * follow
+    if (fired || this.down) this.running = 0
+    if (this.down) this.ready = 0
+  }
+
+  #stride() {
+    this.strideTurn = 0
+    const [left, right] = this.legs
+    if (this.running < 0.005 || !this.pose.hold || !left[1] || !right[1]) return
+    refreshChain(left[1])
+    refreshChain(right[1])
+    const l = left[1].absolutePosition, r = right[1].absolutePosition
+    const yaw = this.root.rotation.y
+    const lead = (l.x-r.x)*Math.sin(yaw) + (l.z-r.z)*Math.cos(yaw)
+    this.strideTurn = Math.max(-1, Math.min(1, lead/0.52)) * this.running
+  }
+
+  landingDrop = 0
+
+  setLanding(metres) {
+    this.landingDrop = metres
+  }
+
   // ---- clips ---------------------------------------------------------------------------------------
 
   /** Cross-fade to a movement clip over `fade` seconds; `at` (0..1) is where in it to start, if it isn't already playing. */
@@ -212,15 +244,18 @@ export class SoldierRig {
     const halves = this.#halves(g)
     for (const h of halves) h.speedRatio = speed
     if (this.current === g) return
-    if (this.current) this.fading.push({ g: this.current, w: 1 })
+    const returning = this.fading.find((f) => f.g === g)
+    if (this.current) this.fading.push({ g: this.current, w: this.current.weight })
     this.fading = this.fading.filter((f) => f.g !== g)
     // both halves start on the same frame at the same speed, so they stay in step
     for (const h of halves) {
+      if (returning && loop && h.isPlaying) continue
+      if (returning) h.stop()
       h.start(loop, speed)
       if (at) h.goToFrame(h.from + (h.to - h.from) * at)
       h.setWeightForAllAnimatables(0)
     }
-    g.weight = 0
+    g.weight = returning?.w ?? 0
     this.current = g
     this.fade = Math.max(1e-3, fade)
   }
@@ -292,12 +327,16 @@ export class SoldierRig {
         upper = 0
       }
     }
+    // Interrupted fades keep the proportions of all outgoing clips.
+    let remaining = 0
     if (this.current) {
-      this.current.weight = Math.min(1, (this.current.weight ?? 0) + dt / this.fade)
+      const before = this.current.weight
+      this.current.weight = Math.min(1, before + dt / this.fade)
+      if (before < 1) remaining = (1 - this.current.weight) / (1 - before)
       this.#weigh(this.current, this.current.weight, upper)
     }
     for (const f of this.fading) {
-      f.w -= dt / this.fade
+      f.w *= remaining
       this.#weigh(f.g, Math.max(0, f.w), upper)
       if (f.w <= 0) for (const h of this.#halves(f.g)) h.stop()
     }
@@ -463,6 +502,7 @@ export class SoldierRig {
     }
     this.#readPose()
     this.#plantFeet() // before the aim: dropping the pelvis moves the chest and shoulders the aim is built on
+    this.#stride()
     this.#layAim()
     this.#lean()
     this.#holdGun()
@@ -497,8 +537,21 @@ export class SoldierRig {
       else hipsAt.clip.copyFrom(hips.position)
       hipsAt.has = false
     }
+    // The network position already includes the jump arc. Keep the leg tuck
+    // without adding the clip's half metre of pelvis travel a second time.
+    if (hips && !this.frozen && (this.current === this.clips.jump || this.fading.some((f) => f.g === this.clips.jump))) {
+      refreshChain(hips)
+      const excess = hips.absolutePosition.y - this.root.position.y - 1
+      if (excess > 0) {
+        footBack.copyFrom(hips.parent.getWorldMatrix()).invert()
+        hips.position.addInPlace(Vector3.TransformNormal(new Vector3(0, -excess, 0), footBack))
+        hipsAt.left.copyFrom(hips.position)
+        hipsAt.has = true
+      }
+    }
+    const compression = this.landingDrop + 0.043*this.ready
     const floorOn = this.footingOn && Boolean(footing)
-    const on = ready && (floorOn || this.pivotOn) && this.pose.hold && !this.frozen && this.root.isEnabled()
+    const on = ready && (floorOn || this.pivotOn || compression > 0.001) && this.pose.hold && !this.frozen && this.root.isEnabled()
     const step = this.dt / FEET.fade
     this.feetW = on ? Math.min(1, this.feetW + step) : Math.max(0, this.feetW - step)
     if (!ready || this.feetW <= 0 || this.frozen) {
@@ -529,14 +582,15 @@ export class SoldierRig {
     // standing and turning: each foot where the pivot has it (planted, or stepping on its arc)
     const steps = this.pivotOn ? this.pivot.step(at.map((a) => [a.foot[0], a.foot[2]]), this.dt) : null
     if (!steps) this.pivot.reset()
-    this.feetInfo = { w, pelvis: this.pelvis * w, offsets: this.footOff.map((o) => o * w), normals: this.footUp, plan, steps }
+    const drop = this.pelvis * w - compression
+    this.feetInfo = { w, pelvis: drop, offsets: this.footOff.map((o) => o * w), normals: this.footUp, plan, steps }
     const moved = steps && steps.some((f, i) => f.lift > 0 || Math.abs(f.x - at[i].foot[0]) + Math.abs(f.z - at[i].foot[2]) > 1e-4)
-    const still = !moved && Math.abs(this.pelvis) < 1e-3 && this.footOff.every((o) => Math.abs(o) < 1e-3) && this.footUp.every((n) => n[1] > 0.9999)
+    const still = !moved && Math.abs(drop) < 1e-3 && this.footOff.every((o) => Math.abs(o) < 1e-3) && this.footUp.every((n) => n[1] > 0.9999)
     if (still) return
     // the pelvis down (a world drop, through its parent's scale and mirror)
     footBack.copyFrom(hips.parent.getWorldMatrix())
     footBack.invert()
-    hips.position.addInPlace(Vector3.TransformNormal(new Vector3(0, this.pelvis * w, 0), footBack))
+    hips.position.addInPlace(Vector3.TransformNormal(new Vector3(0, drop, 0), footBack))
     const yaw = this.root.rotation.y
     const forward = [Math.sin(yaw), 0, Math.cos(yaw)]
     for (let i = 0; i < 2; i++) {
@@ -600,7 +654,8 @@ export class SoldierRig {
   #lean() {
     const n = this.spine[0]
     const by = (this.swing ? this.swing.push * MELEE.lean : 0) - (this.#kicked?.lean ?? 0) // a shot rocks the chest back
-    const { forward, side } = this.leanBy
+    const forward = this.leanBy.forward + 0.085*this.ready + 0.042*this.running
+    const side = this.leanBy.side + 0.044*this.strideTurn
     if (!n || !this.pose.lean || !this.root.isEnabled() || Math.abs(by) + Math.abs(forward) + Math.abs(side) < 0.005) return
     refreshChain(n)
     if (Math.abs(by) >= 0.01) {
@@ -610,6 +665,10 @@ export class SoldierRig {
     }
     // the run's lean, about the legs' own axes: forward over the right axis, sideways about the forward one
     const legs = this.root.rotation.y
+    if (this.strideTurn) {
+      Quaternion.RotationAxisToRef(Vector3.Up(), -0.105*this.strideTurn, sideQ)
+      rotateInParentSpace(n, sideQ)
+    }
     Quaternion.RotationAxisToRef(new Vector3(Math.cos(legs), 0, -Math.sin(legs)), forward, leanQ)
     Quaternion.RotationAxisToRef(new Vector3(Math.sin(legs), 0, Math.cos(legs)), -side, sideQ).multiplyToRef(leanQ, leanQ)
     rotateInParentSpace(n, leanQ)
@@ -713,12 +772,15 @@ export class SoldierRig {
     // +Z (the gun's muzzle) turned to the aim: yaw about up, then pitch (Babylon's x turn is + down)
     let rot = Quaternion.RotationYawPitchRoll(this.#aimYaw, -this.aimPitch, 0)
     if (swing) rot = rot.multiply(Quaternion.FromEulerAngles(swing.pitch, swing.yaw * 0.6, swing.roll))
+    const carry = !swing && this.running > 0.005 ? this.running : 0
+    if (carry) rot = rot.multiply(Quaternion.FromEulerAngles(0.32*carry, -0.39*carry, 0.16*carry + 0.055*this.strideTurn))
     const kicked = this.#kicked
     if (kicked) rot = rot.multiply(Quaternion.FromEulerAngles(-kicked.pitch, 0, 0)) // the muzzle up
     const size = new Vector3(GUN_SCALE, GUN_SCALE, GUN_SCALE)
     const inAim = (v) => Vector3.FromArray(v).rotateByQuaternionToRef(rot, new Vector3())
     const shoulderR = this.armR[0].absolutePosition
     const from = g.butt ? shoulderR.add(inAim(HOLD.seat)) : shoulderR.add(this.armL[0].absolutePosition).scaleInPlace(0.5).addInPlace(inAim(HOLD.pistol))
+    if (carry) from.addInPlace(inAim([0, -0.055*carry, -0.028*carry]))
     if (swing) from.addInPlace(inAim([swing.side, swing.lift, swing.push].map((v) => v * MELEE.reach)))
     if (kicked) from.addInPlace(inAim([0, 0, -kicked.push])) // and back into the shoulder
     const turn = Matrix.Compose(size, rot, Vector3.Zero())

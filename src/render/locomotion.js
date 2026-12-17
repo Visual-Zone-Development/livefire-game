@@ -1,8 +1,6 @@
-// How a soldier's legs move (pure: no Babylon). Other players' soldiers only have movement clips for
-// running forward, backpedalling and walking crouched, so instead of a separate strafe clip the legs
-// turn to face the way they're moving and run, and the upper body twists back to keep aiming
-// (as many third-person shooters do). Each clip plays at ground speed ÷ its measured stride speed
-// (assets/models/strides.json, from tools/blender/stride.py), so a planted foot stays still on the
+// The chest tracks aim independently of the feet. Short steps use the measured strafe,
+// fast lateral movement uses a longer diagonal stride. Each clip plays at ground speed
+// divided by its measured stride speed (assets/models/strides.json, from tools/blender/stride.py), so a planted foot stays still on the
 // floor instead of gliding.
 //
 //   const g = gait({ vx, vz, aimYaw, crouch, sprint }, strides)
@@ -31,7 +29,7 @@ export const GAIT = {
   // carries normal running too; the clip named 'run' is a jog of under 2 m/s. Backpedalling plays
   // whichever diagonal back-run (back_left / back_right, measured direction in strides.json dirs)
   // is on the side you're moving to, with the legs turned to line it up.
-  clips: { run: 'sprint', sprint: 'sprint', back: ['back_left', 'back_right'], crouch: 'crouch_walk' },
+  clips: { run: 'sprint', sprint: 'sprint', back: ['back_left', 'back_right'], strafe: ['strafe_left', 'strafe_right'], crouch: 'crouch_walk' },
   backRate: 2.9, // backpedals may step faster: they're shorter strides
   // Standing: the chest takes the aim and the feet stay put, until the aim goes past `reach`, or stays
   // past `settle` for `settleAfter` seconds; then the legs step round to it, `stepTime` seconds for a
@@ -68,7 +66,15 @@ export function gait({ vx = 0, vz = 0, aimYaw = 0, crouch = false, sprint = fals
   let clip = crouch ? GAIT.clips.crouch : sprint ? GAIT.clips.sprint : GAIT.clips.run
   // the legs face the way you move, the chest turns back to aim
   let legRel = rel
-  if (back) {
+  // Keep the sideways stance through small fluctuations in heading and speed.
+  const side = GAIT.clips.strafe[rel > 0 ? 1 : 0]
+  const lateral = !back && !crouch && !sprint && !!strides[side] && Number.isFinite(dirs[side]) &&
+    Math.abs(rel) > (was.lateral ? 65 : 72) * DEG && Math.abs(rel) < (was.lateral ? 113 : 105) * DEG
+  const short = lateral && speed < (was.short ? 2.05 : 1.7)
+  if (short) {
+    clip = side
+    legRel = wrapAngle(rel - dirs[side] * DEG)
+  } else if (back || lateral) {
     // the back-run that travels to the side you're moving to; turn the legs so its line is yours
     const [a, b] = GAIT.clips.back
     const da = ((dirs[a] ?? 135) * Math.PI) / 180, db = ((dirs[b] ?? -135) * Math.PI) / 180
@@ -79,8 +85,8 @@ export function gait({ vx = 0, vz = 0, aimYaw = 0, crouch = false, sprint = fals
   const twist = Math.max(-GAIT.maxTwist, Math.min(GAIT.maxTwist, -legRel))
   const legYaw = wrapAngle(aimYaw - twist)
   const stride = strides[clip] || 1
-  const rate = Math.max(GAIT.rate[0], Math.min(back ? GAIT.backRate : GAIT.rate[1], speed / stride))
-  return { clip, rate, legYaw, twist, speed, moving: true, back }
+  const rate = Math.max(GAIT.rate[0], Math.min(back || (lateral && !short) ? GAIT.backRate : GAIT.rate[1], speed / stride))
+  return { clip, rate, legYaw, twist, speed, moving: true, back, lateral, short }
 }
 
 /** How far a moving soldier's chest leans: { forward, side } in radians (+ forward, + to the right). */
@@ -91,7 +97,7 @@ export function bodyLean({ vx = 0, vz = 0, ax = 0, az = 0, turnRate = 0, legYaw 
   const speed = Math.hypot(vx, vz)
   return {
     forward: clamp(L.speed * along + L.accel * (ax * fx + az * fz), -L.max, L.max),
-    side: clamp(L.turn * speed * turnRate, -L.max, L.max)
+    side: clamp(L.turn * speed * turnRate + 0.012 * (vx * fz - vz * fx) + 0.006 * (ax * fz - az * fx), -L.max, L.max)
   }
 }
 
@@ -102,6 +108,7 @@ export class Legs {
   constructor() {
     this.legYaw = 0 // where the legs face (radians)
     this.moving = false // last frame's gait, for its hysteresis
+    this.lateral = this.short = false
     this.back = false
     this.offFor = 0 // seconds the aim has stayed past `settle` while standing
     this.turn = null // a step round in progress: { from, to, t, dur }
@@ -114,6 +121,7 @@ export class Legs {
   place(yaw) {
     this.legYaw = yaw
     this.moving = false
+    this.lateral = this.short = false
     this.back = false
     this.offFor = 0
     this.turn = null
@@ -134,6 +142,8 @@ export class Legs {
     const stopped = this.moving && !g.moving
     this.moving = g.moving
     this.back = g.back
+    this.lateral = g.lateral
+    this.short = g.short
     let { clip, rate } = g
     let stepping = 0
     const B = GAIT.stop
@@ -199,4 +209,26 @@ export function turnToward(current, target, rate, dt) {
 export const BLADE = 0.6
 export function chestBlade({ holding = false, shouldered = false } = {}) {
   return holding && shouldered ? BLADE : 0
+}
+
+
+// Remote positions carry no grounded bit. Follow the floor through ramps and keep
+// the airborne pose through zero vertical speed. The landing dip peaks after 65 ms.
+export class JumpPose {
+  air = false
+  elapsed = 0
+  impact = 0
+  descent = 0
+
+  step(gap, vy, dt, enabled = true) {
+    const air = enabled && gap > 0.08 && (this.air || Math.abs(vy) > 1.2)
+    if (air !== this.air) this.elapsed = 0
+    else this.elapsed += dt
+    if (!enabled || air) this.impact = 0
+    else if (this.air) this.impact = clamp(Math.max(this.descent, -vy) / 5, 0, 1)
+    this.descent = air ? -vy : 0
+    this.air = air
+    const t = this.elapsed
+    return this.impact * smooth(clamp(t < 0.065 ? t / 0.065 : (0.26 - t) / 0.195, 0, 1))
+  }
 }

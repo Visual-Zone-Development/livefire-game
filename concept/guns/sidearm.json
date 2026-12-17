@@ -1,0 +1,75 @@
+{
+  "code": "sidearm",
+  "budget_tris": 14000,
+  "nodes": {
+    "clip": {
+      "at": [
+        0.0,
+        0.108,
+        -0.13
+      ]
+    },
+    "bolt": {
+      "at": [
+        0.0,
+        0.0,
+        0.038
+      ]
+    },
+    "trigger": {
+      "at": [
+        0.0,
+        0.039,
+        -0.011
+      ]
+    }
+  },
+  "parts": [
+    {"name": "chassis", "type": "box", "at": [0.0, 0.007, 0.005], "size": [0.048, 0.255, 0.034], "mat": "gunmetal", "bevel": 0.002, "chamfer": [0.006, 0.006]},
+    {"name": "dust_cover", "type": "box", "at": [0.0, -0.072, -0.006], "size": [0.043, 0.105, 0.031], "mat": "polymer", "bevel": 0.002, "chamfer": [0.006, 0.006]},
+    {"name": "lug0", "type": "box", "at": [0.0, -0.045, -0.021], "size": [0.04, 0.009, 0.007], "mat": "steel", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "lug1", "type": "box", "at": [0.0, -0.061, -0.021], "size": [0.04, 0.009, 0.007], "mat": "steel", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "lug2", "type": "box", "at": [0.0, -0.077, -0.021], "size": [0.04, 0.009, 0.007], "mat": "steel", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "lug3", "type": "box", "at": [0.0, -0.093, -0.021], "size": [0.04, 0.009, 0.007], "mat": "steel", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "lug4", "type": "box", "at": [0.0, -0.109, -0.021], "size": [0.04, 0.009, 0.007], "mat": "steel", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "backstrap", "type": "box", "at": [0.0, 0.1, -0.053], "size": [0.039, 0.063, 0.12], "mat": "polymer", "bevel": 0.003, "rot": [6, 0, 0], "chamfer": [0.007, 0.007]},
+    {"name": "magwell", "type": "box", "at": [0.0, 0.106, -0.111], "size": [0.046, 0.068, 0.014], "mat": "dark", "bevel": 0.002, "chamfer": [0.005, 0.005]},
+    {"name": "rib0", "type": "box", "at": [0.0, 0.101, -0.044], "size": [0.042, 0.048, 0.006], "mat": "gunmetal", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "rib1", "type": "box", "at": [0.0, 0.102, -0.056], "size": [0.042, 0.048, 0.006], "mat": "gunmetal", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "rib2", "type": "box", "at": [0.0, 0.103, -0.068], "size": [0.042, 0.048, 0.006], "mat": "gunmetal", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "rib3", "type": "box", "at": [0.0, 0.104, -0.08], "size": [0.042, 0.048, 0.006], "mat": "gunmetal", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "rib4", "type": "box", "at": [0.0, 0.105, -0.092], "size": [0.042, 0.048, 0.006], "mat": "gunmetal", "bevel": 0.001, "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "mag", "type": "box", "at": [0.0, 0.108, -0.075], "size": [0.031, 0.049, 0.114], "mat": "steel", "bevel": 0.002, "node": "clip", "chamfer": [0.004, 0.004]},
+    {"name": "base", "type": "box", "at": [0.0, 0.108, -0.13], "size": [0.045, 0.066, 0.022], "mat": "polymer", "bevel": 0.002, "node": "clip", "chamfer": [0.006, 0.006]},
+    {"name": "catch", "type": "box", "at": [0.0, 0.108, -0.139], "size": [0.047, 0.065, 0.006], "mat": "gunmetal", "bevel": 0.001, "node": "clip", "chamfer": [0.002, 0.002], "segments": 1},
+    {"name": "guard", "type": "box", "at": [0.0, 0.022, -0.054], "size": [0.016, 0.102, 0.009], "mat": "dark", "bevel": 0.0015},
+    {"name": "rise", "type": "box", "at": [0.0, -0.026, -0.031], "size": [0.016, 0.01, 0.055], "mat": "dark", "bevel": 0.0015, "rot": [-12, 0, 0]},
+    {"name": "shoe", "type": "box", "at": [0.0, 0.039, -0.027], "size": [0.01, 0.012, 0.033], "mat": "steel", "bevel": 0.002, "node": "trigger", "rot": [-13, 0, 0]},
+    {"name": "barrel", "type": "cylinder", "at": [0.0, -0.065, 0.038], "size": [0.03, 0.164, 0.03], "mat": "steel", "bevel": 0.0, "axis": "y", "hole": 0.013, "sides": 24, "segments": 1},
+    {"name": "collar", "type": "cylinder", "at": [0.0, -0.131, 0.038], "size": [0.04, 0.034, 0.04], "mat": "dark", "bevel": 0.0, "axis": "y", "hole": 0.029, "sides": 24, "segments": 1},
+    {"name": "crown", "type": "cylinder", "at": [0.0, -0.145, 0.038], "size": [0.042, 0.01, 0.042], "mat": "gunmetal", "bevel": 0.0, "axis": "y", "hole": 0.03, "sides": 24, "segments": 1},
+    {"name": "slide", "type": "box", "at": [0.0, 0.003, 0.038], "size": [0.05, 0.259, 0.044], "mat": "olive", "bevel": 0.002, "node": "bolt", "chamfer": [0.008, 0.008]},
+    {"name": "ridge", "type": "box", "at": [0.0, 0.03, 0.058], "size": [0.031, 0.18, 0.008], "mat": "gunmetal", "bevel": 0.001, "node": "bolt", "chamfer": [0.003, 0.003], "segments": 1},
+    {"name": "serration0", "type": "box", "at": [0.025, 0.116, 0.041], "size": [0.004, 0.005, 0.026], "mat": "dark", "bevel": 0.0009, "mirror": true, "node": "bolt", "rot": [-18, 0, 0], "segments": 1},
+    {"name": "serration1", "type": "box", "at": [0.025, 0.106, 0.041], "size": [0.004, 0.005, 0.026], "mat": "dark", "bevel": 0.0009, "mirror": true, "node": "bolt", "rot": [-18, 0, 0], "segments": 1},
+    {"name": "serration2", "type": "box", "at": [0.025, 0.096, 0.041], "size": [0.004, 0.005, 0.026], "mat": "dark", "bevel": 0.0009, "mirror": true, "node": "bolt", "rot": [-18, 0, 0], "segments": 1},
+    {"name": "serration3", "type": "box", "at": [0.025, 0.086, 0.041], "size": [0.004, 0.005, 0.026], "mat": "dark", "bevel": 0.0009, "mirror": true, "node": "bolt", "rot": [-18, 0, 0], "segments": 1},
+    {"name": "serration4", "type": "box", "at": [0.025, 0.076, 0.041], "size": [0.004, 0.005, 0.026], "mat": "dark", "bevel": 0.0009, "mirror": true, "node": "bolt", "rot": [-18, 0, 0], "segments": 1},
+    {"name": "serration5", "type": "box", "at": [0.025, 0.066, 0.041], "size": [0.004, 0.005, 0.026], "mat": "dark", "bevel": 0.0009, "mirror": true, "node": "bolt", "rot": [-18, 0, 0], "segments": 1},
+    {"name": "port0", "type": "box", "at": [0.025, -0.069, 0.044], "size": [0.004, 0.011, 0.015], "mat": "bore", "bevel": 0.001, "mirror": true, "node": "bolt", "rot": [-20, 0, 0], "segments": 1},
+    {"name": "port1", "type": "box", "at": [0.025, -0.087, 0.044], "size": [0.004, 0.011, 0.015], "mat": "bore", "bevel": 0.001, "mirror": true, "node": "bolt", "rot": [-20, 0, 0], "segments": 1},
+    {"name": "port2", "type": "box", "at": [0.025, -0.105, 0.044], "size": [0.004, 0.011, 0.015], "mat": "bore", "bevel": 0.001, "mirror": true, "node": "bolt", "rot": [-20, 0, 0], "segments": 1},
+    {"name": "edge", "type": "box", "at": [0.025, -0.016, 0.028], "size": [0.004, 0.199, 0.004], "mat": "stripe", "bevel": 0.0007, "mirror": true, "node": "bolt", "segments": 1},
+    {"name": "inlay", "type": "box", "at": [0.025, 0.008, 0.044], "size": [0.004, 0.096, 0.015], "mat": "gunmetal", "bevel": 0.001, "mirror": true, "node": "bolt", "segments": 1},
+    {"name": "front", "type": "box", "at": [0.0, -0.104, 0.067], "size": [0.006, 0.014, 0.021], "mat": "dark", "bevel": 0.001, "node": "bolt", "segments": 1},
+    {"name": "pip", "type": "box", "at": [0.0, -0.096, 0.074], "size": [0.004, 0.003, 0.006], "mat": "stripe", "bevel": 0.00045, "node": "bolt", "segments": 1},
+    {"name": "notch", "type": "box", "at": [0.015, 0.114, 0.069], "size": [0.012, 0.021, 0.021], "mat": "dark", "bevel": 0.001, "mirror": true, "node": "bolt", "chamfer": [0.003, 0.003], "segments": 1},
+    {"name": "guide", "type": "box", "at": [0.013, 0.125, 0.074], "size": [0.004, 0.002, 0.004], "mat": "stripe", "bevel": 0.0005, "mirror": true, "node": "bolt", "segments": 1},
+    {"name": "rear", "type": "box", "at": [0.0, 0.141, 0.039], "size": [0.055, 0.016, 0.056], "mat": "gunmetal", "bevel": 0.002, "node": "bolt", "chamfer": [0.01, 0.01]},
+    {"name": "glass", "type": "box", "at": [0.0, 0.149, 0.039], "size": [0.034, 0.002, 0.023], "mat": "bore", "bevel": 0.0005, "node": "bolt", "segments": 1},
+    {"name": "rim", "type": "box", "at": [0.018, 0.149, 0.039], "size": [0.005, 0.004, 0.023], "mat": "dark", "bevel": 0.001, "mirror": true, "node": "bolt", "segments": 1},
+    {"name": "bezel27", "type": "box", "at": [0.0, 0.149, 0.027], "size": [0.038, 0.004, 0.004], "mat": "dark", "bevel": 0.0007, "node": "bolt", "segments": 1},
+    {"name": "bezel51", "type": "box", "at": [0.0, 0.149, 0.051], "size": [0.038, 0.004, 0.004], "mat": "dark", "bevel": 0.0007, "node": "bolt", "segments": 1}
+  ],
+  "points": {"grip": [0.0, 0.1, -0.048], "fore": [-0.03, 0.095, -0.075], "mag": [0.0, 0.108, -0.13], "sight": [0.0, 0.115, 0.08], "muzzle": [0.0, -0.15, 0.038]}
+}

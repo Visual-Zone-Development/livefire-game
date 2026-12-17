@@ -46,7 +46,7 @@ export class CameraDirector {
     const shove = calm || spectating ? [0, 0] : player.shove // a blast's jolt (FEEL.blastShove)
     const t = this.game.time
     world.setView({ x: cam.x, y: cam.y + eyeHeight, z: cam.z, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
-    sound.listen(cam.x, cam.y + eyeHeight, cam.z, cam.yaw)
+    sound.listen(cam.x, cam.y + eyeHeight, cam.z, cam.yaw, match.map)
 
     const shown = { ...v.p }
     if (spectating) delete shown[spectating]
@@ -129,6 +129,7 @@ export class CameraDirector {
     this.prevReload = reload
     world.setGun(spectating || !mine?.al ? '' : w.code, {
       dt,
+      reducedShake: this.game.settings.data.reducedShake,
       team: mine?.t ?? 'red',
       stretch: gunStretch(this.fov, this.gunFov), // keeps the gun its size whatever the world's field of view is
       // block-gun fallback (before the models load)
@@ -139,6 +140,7 @@ export class CameraDirector {
       tilt: b.slideT > 0 ? 0.25 : 0,
       // first-person arms (viewmodel.js)
       speed: b.speed,
+      vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw,
       ground: b.ground,
       sprinting: b.sprinting,
       sliding: b.slideT > 0,

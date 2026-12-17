@@ -27,6 +27,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { isSoftwareRenderer, createSlowWatch, EASE } from './quality.js'
 import { radialTexture } from './textures.js'
 import { themeOf } from './themes.js'
+import { bastionDetails } from './bastion-detail.js'
 import { PALETTE } from './palette.js'
 import { ReflectionProbe } from '@babylonjs/core/Probes/reflectionProbe'
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture'
@@ -70,6 +71,7 @@ const SURFACES = {
  */
 export const PANEL_SETS = {
   small: {},
+  fortress: { wall: 'wall_fortress', floor: 'floor_fortress' },
   large: { wall: 'wall_large', floor: 'floor_large' }
 }
 // Bloom when a theme's grade doesn't set it: only the brightest things.
@@ -190,6 +192,13 @@ export class Look {
       mesh.freezeWorldMatrix()
     }
     for (const m of container.materials) if (!Object.values(mats).includes(m)) m.dispose()
+    if (name === 'bastion') {
+      const [paint, lamps, spill] = bastionDetails(this.scene, parent)
+      meshes.push(paint, lamps, spill)
+      this.unlit.add(paint)
+      this.unlit.add(spill)
+      owned.push(paint.material.diffuseTexture, paint.material, lamps.material, spill.material.diffuseTexture, spill.material)
+    }
     const probe = this.#probe(name, theme, meshes, Object.values(mats), [lightmap, ...Object.values(this.textures)])
     if (probe) owned.push(probe)
     const dispose = () => {
@@ -296,7 +305,7 @@ export class Look {
     m.metadata.reflection = this.mapEnv
     m.reflectionTexture = light ? null : this.mapEnv
     this.mapMaterials.add(m)
-    m.roughness = surface === 'floor' ? 2.5 : 4
+    m.roughness = surface === 'floor' ? (theme.panels === 'fortress' ? 1.6 : 2.5) : 4
     // Faint face-on, stronger at glancing angles (a glossy floor shines toward the horizon).
     const reflect = theme.reflect?.[surface] ?? s.reflect
     const r = new Color3(reflect, reflect, reflect)
@@ -315,7 +324,12 @@ export class Look {
     const probe = new ReflectionProbe(`probe-${name}`, PROBE.size, this.scene, true, true)
     probe.position.set(0, PROBE.height, 0)
     for (const m of meshes) probe.renderList.push(m)
-    for (const m of this.scene.meshes) if (m.material?.name.startsWith('backdrop-')) probe.renderList.push(m)
+    for (const m of this.scene.meshes) {
+      if (!m.material?.name.startsWith('backdrop-')) continue
+      probe.renderList.push(m)
+      // The sky can still be streaming when the arena finishes loading.
+      if (m.material.diffuseTexture) textures.push(m.material.diffuseTexture)
+    }
     const cube = probe.cubeTexture
     cube.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE
     let lo = new Vector3(Infinity, Infinity, Infinity)

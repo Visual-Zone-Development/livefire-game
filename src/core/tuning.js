@@ -387,13 +387,13 @@ export const CALLSIGNS = ['Kestrel', 'Vega', 'Rook', 'Ion', 'Nova', 'Talon', 'Ec
  * in place of FEEL.hip.
  */
 export const GRIPS = {
-  smg: { butt: [0, 0.015, -0.31], grip: [0, -0.043, -0.078], fore: [0, -0.006, 0.185], mag: [0, -0.078, 0.053], sight: [0, 0.134, 0.036], muzzle: [0, 0.053, 0.31], handR: { off: [0.026, -0.03, -0.025] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.052, 0] } },
-  sidearm: { grip: [0, -0.048, -0.1], fore: [-0.03, -0.075, -0.095], mag: [0, -0.1, -0.11], sight: [0, 0.08, -0.115], muzzle: [0, 0.038, 0.15], hip: [0.1, -0.15, 0.42], reloadTilt: 0.35, handR: { off: [0.02, 0.012, -0.015] }, handL: { off: [0, 0.012, 0.01] } }, // two-handed: the left hand wraps under the right on the grip
-  carbine: { butt: [0, 0.01, -0.43], grip: [0, -0.079, -0.059], fore: [0, -0.015, 0.267], mag: [0, -0.119, -0.188], sight: [0, 0.178, 0.03], muzzle: [0, 0.054, 0.425], handR: { off: [0.026, 0.008, -0.02] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
-  scattergun: { butt: [0, 0, -0.41], grip: [0, -0.066, -0.141], fore: [0, -0.01, 0.15], mag: [0, 0, 0.047], sight: [0, 0.113, -0.057], muzzle: [0, 0.075, 0.401], handR: { off: [0.026, 0.008, -0.02] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0.06] } },
-  longshot: { butt: [0, -0.02, -0.65], grip: [0, -0.105, -0.329], fore: [0, -0.04, 0.0], mag: [0, -0.105, -0.15], sight: [0, 0.142, -0.164], muzzle: [0, 0.037, 0.635], handR: { off: [0.026, -0.005, -0.035] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.045, 0] } },
+  smg: { butt: [0, 0.015, -0.31], grip: [0, -0.043, -0.078], fore: [0, -0.039, 0.181], mag: [0, -0.078, 0.053], sight: [0, 0.134, 0.018], muzzle: [0, 0.053, 0.31], handR: { rot: [0.035, 0.19, 0], off: [0.033, -0.006, -0.028] }, handL: { rot: [-0.1, 0.06, 0.15], off: [-0.034, -0.009, -0.022] } },
+  sidearm: { grip: [0, -0.048, -0.1], fore: [-0.03, -0.075, -0.095], mag: [0, -0.13, -0.108], sight: [0, 0.08, -0.115], muzzle: [0, 0.038, 0.15], hip: [0.1, -0.15, 0.42], reloadTilt: 0.92, handR: { rot: [0, 0.16, 0], off: [0.029, -0.002, -0.019] }, handL: { off: [0, 0.012, 0.01] } }, // two-handed: the left hand wraps under the right on the grip
+  carbine: { butt: [0, 0.01, -0.43], grip: [0, -0.079, -0.059], fore: [0, -0.015, 0.267], mag: [0, -0.119, -0.188], sight: [0, 0.178, 0.03], muzzle: [0, 0.054, 0.425], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
+  scattergun: { butt: [0, 0, -0.41], grip: [0, -0.066, -0.141], fore: [0, -0.01, 0.15], mag: [0, 0, 0.047], sight: [0, 0.113, -0.057], muzzle: [0, 0.075, 0.401], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0.06] } },
+  longshot: { butt: [0, -0.02, -0.65], grip: [0, -0.105, -0.329], fore: [0, -0.04, 0.0], mag: [0, -0.105, -0.15], sight: [0, 0.142, -0.164], muzzle: [0, 0.037, 0.635], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.043] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.045, 0] } },
   // The Hammer's points are its model's (concept/guns/hammer.json "points", in the game's axes: x, z, -y); tests/gun-build.test.mjs keeps them in step.
-  hammer: { hip: [0.3, -0.25, 0.5], butt: [0, 0, -0.49], grip: [0, -0.22, -0.17], fore: [0, -0.19, 0.243], mag: [0, 0, -0.41], sight: [-0.145, 0.115, -0.165], muzzle: [0, 0.05, 0.62] }
+  hammer: { hip: [0.3, -0.25, 0.5], butt: [0, 0, -0.49], grip: [0, -0.22, -0.17], fore: [0, -0.19, 0.243], mag: [0, 0, -0.41], sight: [-0.145, 0.115, -0.165], muzzle: [0, 0.05, 0.62], handR: { rot: [0, 0.36, 0], off: [0.032, -0.008, -0.031] } }
 }
 
 /**
@@ -447,7 +447,7 @@ export const FEEL = {
   throwGun: { drop: 0.04, pitch: 0.1 }, // how far the gun dips (rig units) and tips (rad) while you throw: it stays up, only the left hand leaves it
   heldNadeBloom: 0.15, // the band of the grenade in your hand in the glow pass (1 in the world): right by the eye, a full glow floods the screen
   // How stiff each of the viewmodel's springs is (spring.js; higher settles faster).
-  springs: { lower: 160, view: 260, push: 420, gun: 380, sway: 90, dip: 120, zoom: 300, pose: 110 },
+  springs: { view: 260, push: 420, gun: 380, sway: 90, dip: 195, zoom: 300, pose: 110 },
   gunWobble: 0.5, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
   // Walking bob: steps a second (rate + perSpeed × speed), at full size from fullAt m/s; how far the
   // gun sways side to side and dips per step (rig units).

@@ -1,12 +1,11 @@
 """Flipbook sprite sheets for combat effects, drawn with noise in numpy (no downloads, no licences).
 
   python3 -I tools/make_vfx.py          (needs numpy and Pillow)
+  bash tools/make-blast.sh              (fire and smoke, needs g++ and ffmpeg)
 
 Writes assets/textures/vfx_<name>.webp: a 4 x 4 grid of 128 px frames (RGBA), played left to right,
 top to bottom by src/render/fx.js.
   muzzle     16 different flash shapes (a random one per shot, not an animation)
-  explosion  a fireball that blooms, cools and turns to smoke
-  smoke      a soft puff that spreads and thins
   dust       a thick, billowing cloud lit from above, for blasts: it swells, then thins (tinted by fx.js)
   spark      a short streak, for sparks thrown off impacts (single frame, repeated)
   scorch     16 bullet holes and scorch marks for decals (one picked at random)
@@ -81,29 +80,6 @@ def muzzle(i):
     return np.dstack([col, np.clip(a + core, 0, 1)])
 
 
-def explosion(k):
-    t = k / 15
-    n = fbm(200 + k // 2, 5, 3)
-    radius = 0.5 + 0.45 * (1 - (1 - t) ** 2)
-    edge = radius * (0.55 + 0.75 * n)
-    body = np.clip(1 - r / edge, 0, 1)
-    dens = np.clip(body * 1.6 * (0.7 + 0.6 * n), 0, 1)
-    heat = np.clip((1 - t * 1.25) * (body * 1.4 + n * 0.3), 0, 1)  # cools from the outside in
-    fire = ramp(heat, [(0, (0.12, 0.11, 0.11)), (0.25, (0.45, 0.12, 0.04)), (0.55, (1, 0.45, 0.08)), (0.8, (1, 0.8, 0.35)), (1, (1, 1, 0.9))])
-    alpha = dens * (1 - max(0, t - 0.6) / 0.4 * 0.85)
-    return np.dstack([fire, alpha])
-
-
-def smoke(k):
-    t = k / 15
-    n = fbm(300 + k // 3, 5, 3)
-    radius = 0.55 + 0.4 * t
-    body = np.clip(1 - r / (radius * (0.8 + 0.4 * n)), 0, 1) ** 1.5
-    alpha = body * (0.95 - 0.85 * t) * (0.6 + 0.7 * n)
-    grey = 0.55 + 0.25 * n
-    return np.dstack([grey, grey, grey * 1.04, np.clip(alpha, 0, 1)])
-
-
 def dust(k):
     # a heap of lumps made one cloud with ragged edges, dense in the middle, its top lit and its underside in shade
     t = k / 15
@@ -146,8 +122,6 @@ def scorch(i):
 
 os.makedirs(OUT, exist_ok=True)
 save('muzzle', [muzzle(i) for i in range(16)])
-save('explosion', [explosion(k) for k in range(16)])
-save('smoke', [smoke(k) for k in range(16)])
 save('dust', [dust(k) for k in range(16)])
 save('spark', [spark(k) for k in range(16)])
 save('scorch', [scorch(i) for i in range(16)])

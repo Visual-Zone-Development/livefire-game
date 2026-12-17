@@ -1,7 +1,7 @@
 // How the soldiers look beyond their textures (STYLE.md → Soldier style). Pure data: models.js and
 // visor.js apply it, tests/soldier-looks.test.mjs holds the rules.
 //
-// The soldier is the Breacher again (owner, 2026-12-10): its visor is painted gold on Red and cyan on
+// The soldier is the Breacher again (owner, 2026-12-10): breacher.js tints its dark visor amber on Red and cyan on
 // Blue in its own texture, and it has no chest light, so the glows below are off (SOLDIER_GLOWS).
 // They were drawn for the key-art soldier (concept/soldier4-sheet.png, 0.23.0 to 0.45.0), whose visor
 // is one narrow slit of plain black glass: one band across it with a short tick down at each end, in

@@ -5,7 +5,7 @@
 // synthesised placeholder plays instead, so nothing is ever silent. The announcer lines are the real test takes (public/audio/announcer/*.ogg).
 //
 //   const sound = createSound(audio)       a Sound (or a silent stand-in without Web Audio)
-//   sound.listen(x, y, z, yaw)              each frame, from your eyes
+//   sound.listen(x, y, z, yaw, map)              each frame, from your eyes
 //   sound.play('shot', { code, pos, own })  see events.js
 //   sound.announce('round-1')               queued (announcer.js): lines never talk over each other
 //   sound.tick()                            each frame, starts the next queued line
@@ -51,18 +51,18 @@ export class Sound {
   }
 
   /** Each frame, from your eyes: where you hear from. */
-  listen(x, y, z, yaw) {
+  listen(x, y, z, yaw, map) {
     // A bad camera value must never stop the frame (an AudioParam set to NaN throws).
     if (![x, y, z, yaw].every(Number.isFinite)) return
     try {
-      this.#listen(x, y, z, yaw)
+      this.#listen(x, y, z, yaw, map)
     } catch {
       // a sound must never break the game
     }
   }
 
-  #listen(x, y, z, yaw) {
-    this.mixer.ear = [x, y, z]
+  #listen(x, y, z, yaw, map) {
+    this.mixer.listen([x, y, z], map)
     const l = this.ctx.listener
     const fx = Math.sin(yaw), fz = -Math.cos(yaw) // z flipped, as for every sound position
     if (l.positionX) {

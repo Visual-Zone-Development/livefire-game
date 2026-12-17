@@ -12,7 +12,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 
 class GunFinishPlugin extends MaterialPluginBase {
   constructor(material, { mask, accent, glow, tint, rim }) {
-    super(material, 'GunFinish', 210, { GUN_FINISH: false, GUN_MASK_MAP: false })
+    super(material, 'GunFinish', 210, { GUN_FINISH: false, GUN_MASK_MAP: false, FP_FINISH: false })
     this.mask = mask
     this.accent = accent
     this.glow = glow
@@ -24,7 +24,8 @@ class GunFinishPlugin extends MaterialPluginBase {
   get #mapped() {
     return typeof this.mask !== 'number'
   }
-  prepareDefines(defines) {
+  prepareDefines(defines, scene, mesh) {
+    defines.FP_FINISH = mesh?.renderingGroupId === 1
     defines.GUN_FINISH = true
     defines.GUN_MASK_MAP = this.#mapped
   }
@@ -82,7 +83,15 @@ class GunFinishPlugin extends MaterialPluginBase {
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         #ifdef GUN_FINISH
         finalEmissive += gunAccent.rgb * gunAccent.a * gunMask;
-        finalEmissive += gunRim.rgb * pow(1.0 - clamp(dot(normalW, viewDirectionW), 0.0, 1.0), gunRim.a);
+        float edge = 1.0 - clamp(dot(normalW, viewDirectionW), 0.0, 1.0);
+        finalEmissive += gunRim.rgb * pow(edge, gunRim.a);
+        #if defined(FP_FINISH) && defined(METALLICWORKFLOW)
+        // Broad studio reflection on the metal paint. Leave polymer and the
+        // illuminated stripe alone, including on the shared third-person model.
+        float satin = reflectivityOut.metallic * (1.0 - gunMask);
+        float sky = clamp(normalW.y * 0.5 + 0.5, 0.0, 1.0);
+        finalEmissive += gunRim.rgb * satin * (0.1 + sky * sky * 0.94 + edge * edge * 1.35);
+        #endif
         #endif
       `
     }

@@ -151,6 +151,8 @@ test('the shield shell follows the soldier\'s own skeleton, stays out of its bod
   shell.set(0.8, { colour: new Color3(0.4, 0.8, 1), near: true })
   assert.equal(shell.meshes[0].isEnabled(), true)
   if (shell.meshes[1]) assert.equal(shell.meshes[1].isEnabled(), false, 'one body at a time: the close-up one up close')
+  shell.set(1.05, { colour: Color3.White(), swell: 0.23 })
+  assert.ok(shell.material.needAlphaBlending(), 'broken cells reveal the armour even at peak brightness')
   shell.set(0, { colour: new Color3(0.4, 0.8, 1) })
   assert.ok(shell.meshes.every((m) => !m.isEnabled()), 'gone once its light fades')
   shell.dispose()
@@ -173,4 +175,164 @@ test("another soldier's Hammer kicks up and back when they fire, and settles bac
   assert.ok(rig.gun.getAbsolutePosition().subtract(at).length() > 0.02, 'the gun back')
   for (let i = 0; i < 120; i++) rig.update(1 / 60)
   assert.ok(Math.abs(muzzleRise() - rest) < 1e-3, 'settled')
+})
+
+test('interrupted direction changes preserve clip weights and the returning stride', () => {
+  const rig = new SoldierRig(lib, 'blue')
+  rig.play('idle')
+  rig.update(0.2)
+  for (const name of ['strafe_left', 'strafe_right', 'strafe_left', 'idle']) {
+    const previous = rig.fading.find((f) => f.g === rig.clips[name])
+    rig.play(name)
+    if (previous) assert.equal(rig.current.weight, previous.w)
+    rig.update(0.035)
+    const sum = rig.fading.reduce((total, f) => total + f.w, rig.current.weight)
+    assert.ok(Math.abs(sum - 1) < 1e-6)
+  }
+  rig.update(0.2)
+  assert.equal(rig.fading.length, 0)
+  rig.dispose()
+})
+
+test('jump tuck follows world height and landing bends the knees without lowering the boots', async () => {
+  const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  if (!scene.activeCamera) new FreeCamera('cam', new Vector3(0, 1.6, -4), scene)
+  const rig = new SoldierRig(lib, 'blue')
+  rig.root.position.y = 2
+  scene.useConstantAnimationDeltaTime = true
+  rig.play('jump', { at: 0.42, speed: 0.75, loop: false })
+  rig.update(0.25)
+  scene.render()
+  assert.ok(Math.abs(rig.hips.absolutePosition.y - 3) < 0.02)
+  for (const leg of rig.legs) assert.ok(leg[2].absolutePosition.y > 2.35)
+  rig.play('idle', { speed: 0 })
+  rig.update(0.25)
+  scene.render()
+  const y = rig.hips.absolutePosition.y
+  const soles = rig.legs.map((leg) => leg[2].absolutePosition.y)
+  rig.setLanding(0.075)
+  rig.update(0.065)
+  scene.render()
+  assert.ok(Math.abs(y - rig.hips.absolutePosition.y - 0.075) < 0.005)
+  rig.legs.forEach((leg, i) => assert.ok(Math.abs(leg[2].absolutePosition.y - soles[i]) < 0.02))
+  rig.dispose()
+})
+
+test('Breacher plates share the animated mesh, weights and draw call at both distances', async () => {
+  const { fitPlates } = await import('../src/render/breacher-plates.js')
+  const asset = await glb('soldier.glb')
+  const meshes = asset.meshes.filter(m => m.name.startsWith('soldier_lod'))
+  assert.equal(meshes.length, 2)
+  const original = meshes.map(m => m.getTotalVertices())
+  const starts = meshes.map(m => m.getTotalIndices())
+  const bones = asset.skeletons[0].bones
+  for (const [i, name] of [[1,'LeftUpLeg'],[2,'LeftLeg'],[5,'RightUpLeg'],[6,'RightLeg'],[10,'Spine01'],[12,'LeftShoulder'],[13,'LeftArm'],[17,'Head'],[20,'RightShoulder'],[21,'RightArm']]) {
+    assert.equal(bones.find(b => b.getIndex() === i)?.name, name)
+  }
+  fitPlates(asset)
+  for (const [i, mesh] of meshes.entries()) {
+    assert.ok(mesh.getTotalVertices() > original[i])
+    assert.ok(mesh.getTotalVertices() < 65536)
+    assert.equal(mesh.subMeshes.length, 1)
+    assert.equal(mesh.subMeshes[0].indexCount, mesh.getTotalIndices())
+    const indices = mesh.getIndices()
+    const positions = mesh.getVerticesData('position')
+    const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+    const vertex = j => Vector3.FromArray(positions, indices[j] * 3)
+    for (let j = starts[i]; j < indices.length; j += 3) {
+      const a = vertex(j), b = vertex(j + 1), c = vertex(j + 2)
+      const cross = Vector3.Cross(b.subtract(a), c.subtract(a))
+      assert.ok(cross.lengthSquared() > 1e-20, `collapsed triangle on ${mesh.name} at ${j}`)
+    }
+    const weights = mesh.getVerticesData('matricesWeights')
+    const normals = mesh.getVerticesData('normal')
+    for (let j = original[i]; j < mesh.getTotalVertices(); j++) {
+      assert.ok(Math.abs(weights[4*j] + weights[4*j+1] - 1) < 1e-6)
+      assert.ok(Math.abs(Math.hypot(...normals.slice(3*j,3*j+3)) - 1) < 1e-6)
+    }
+  }
+  asset.dispose()
+})
+
+test('Breacher wear stays inside its atlas tiles and the shoulder stencil is close-up only', async () => {
+  const { buildPlates } = await import('../src/render/breacher-plates.js')
+  for (const detailed of [true, false]) {
+    const { uvs2, positions, indices } = buildPlates(detailed)
+    assert.equal(uvs2.length, positions.length / 3 * 2)
+    const tiles = new Set()
+    const tile = i => {
+      const x = uvs2[2*i] * 1024, y = uvs2[2*i+1] * 512
+      if (x === 0 && y === 0) return -1
+      assert.ok(x%256 >= 20 && x%256 <= 236 && y%256 >= 20 && y%256 <= 236)
+      return Math.floor(x/256) + 4*Math.floor(y/256)
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const first = tile(indices[i])
+      assert.equal(first, tile(indices[i+1]))
+      assert.equal(first, tile(indices[i+2]))
+      tiles.add(first)
+    }
+    assert.equal(tiles.has(1), detailed)
+    assert.ok(tiles.has(7) && tiles.has(-1))
+  }
+})
+
+test('ready stance plants both boots, sprint alternates shoulders and firing restores aim', async () => {
+  const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  if (!scene.activeCamera) new FreeCamera('cam', new Vector3(0, 1.6, -4), scene)
+  scene.useConstantAnimationDeltaTime = true
+  const rig = new SoldierRig(lib, 'red')
+  rig.setGun('smg')
+  rig.play('idle', { speed: 0 })
+  const frame = (ready, sprint, fired = false) => {
+    rig.setCarry({ ready, sprint, fired }, 1/60)
+    rig.update(1/60)
+    scene.render()
+  }
+  for (let i=0; i<20; i++) frame(false, false)
+  const soles = rig.legs.map(leg => leg[2].absolutePosition.clone())
+  const hip = rig.hips.absolutePosition.y
+  for (let i=0; i<25; i++) frame(true, false)
+  assert.ok(hip - rig.hips.absolutePosition.y > 0.04)
+  rig.legs.forEach((leg, i) => assert.ok(leg[2].absolutePosition.subtract(soles[i]).length() < 0.01))
+  const aim = () => rig.gun.getDirection(Vector3.Forward()).normalize().y
+  const readyAim = aim()
+  rig.play('sprint')
+  const turns = []
+  for (let i=0; i<75; i++) {
+    frame(false, true)
+    turns.push(rig.strideTurn)
+  }
+  assert.ok(Math.min(...turns) < -0.35 && Math.max(...turns) > 0.35)
+  assert.ok(aim() < readyAim - 0.2)
+  frame(false, false, true)
+  assert.equal(rig.strideTurn, 0)
+  assert.ok(Math.abs(aim()-readyAim) < 0.01)
+  rig.dispose()
+})
+
+test('Breacher proportions broaden the shoulders while the helmet, hands and boots keep their fit', async () => {
+  const { fitPlates } = await import('../src/render/breacher-plates.js')
+  const asset = await glb('soldier.glb')
+  const mesh = asset.meshes.find(m => m.name === 'soldier_lod0')
+  const before = mesh.getVerticesData('position').slice()
+  fitPlates(asset)
+  const after = mesh.getVerticesData('position')
+  let shoulder = 0, cuff = 0
+  for (let i=0; i<before.length; i+=3) {
+    const y = before[i+1]
+    assert.equal(after[i+1], y)
+    if (y <= 0.98 || y >= 1.58) {
+      assert.equal(after[i], before[i])
+      assert.equal(after[i+2], before[i+2])
+    }
+    const gain = Math.abs(after[i])-Math.abs(before[i])
+    if (y > 1.35 && y < 1.5) shoulder = Math.max(shoulder, gain)
+    if (y > 1.06 && y < 1.15) cuff = Math.max(cuff, gain)
+  }
+  assert.ok(shoulder > 0.025 && shoulder < 0.04)
+  assert.ok(cuff > 0.008 && cuff < 0.025)
+  asset.dispose()
 })

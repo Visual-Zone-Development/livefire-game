@@ -12,16 +12,16 @@
   },
   "bastion": {
     "title": "Blue hour",
-    "sky": {"zenith": "#3d4766", "horizon": "#5a6479"},
-    "fog": {"color": "#4b5367", "density": 0.008},
+    "sky": {"zenith": "#536d96", "horizon": "#efc8ac"},
+    "fog": {"color": "#879aba", "density": 0.008},
     "grid": "#4a5a74",
     "surfaces": {"white": "#eceef1", "grey": "#d6d8dc", "steel": "#9a9ea6", "dark": "#50545c", "floor": "#a9acb2", "trench": "#7a7e86", "outer": "#e2e4e8", "deck": "#c2c5ca"},
     "grade": {"exposure": 1.15, "contrast": 1.12, "level": 1.88, "vignette": "#05090f", "bloom": {"threshold": 0.85, "weight": 0.22}},
-    "panels": "large",
-    "reflect": {"floor": 0.55, "deck": 0.4, "trench": 0.4},
+    "panels": "fortress",
+    "reflect": {"floor": 0.7, "deck": 0.18, "trench": 0.4},
     "core": true,
     "motes": {"color": "#d8e2f0", "count": 70},
-    "backdrop": {"kind": "keep", "tint": "#3a4660", "lines": "#aebbd0"},
+    "backdrop": {"kind": "keep", "tint": "#7387a8", "lines": "#ffdfad"},
     "bake": {"sun": [0, -1, 0.45], "sunColor": [0.98, 0.98, 1.0], "sunEnergy": 1.6, "skyTop": [0.82, 0.84, 0.88], "skyMid": [0.42, 0.43, 0.45], "sky": 1.5, "glow": 1.3, "skyLow": [0.2, 0.2, 0.21]}
   },
   "circuit": {

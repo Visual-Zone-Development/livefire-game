@@ -32,12 +32,14 @@ import { Viewport } from '@babylonjs/core/Maths/math.viewport'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
 import '@babylonjs/core/Rendering/outlineRenderer' // the shield's glowing edge on a hit soldier
+import { localLight } from './first-person-feel.js'
 import { MAPS } from '../core/maps.js'
 import { createMap } from '../core/map.js'
 import { TUNING } from '../core/tuning.js'
-import { loadModels } from './models.js'
+import { FP_LIGHT_MASK, loadModels } from './models.js'
 import { createPhysics } from './physics.js'
 import { Effects } from './fx.js'
+import { BlastDetail } from './blast-detail.js'
 import { Look } from './look.js'
 import { PALETTE, Materials } from './palette.js'
 import { MapView } from './map-view.js'
@@ -92,11 +94,11 @@ export class World {
     this.physics = null // set once Havok starts
     // the floor under a soldier's feet (foot-plant.js): the rules' own map of what is drawn
     this.ground = null // { name, map }
-    this.floorAt = (x, z, maxY) => this.#groundMap()?.surfaceUnder(x, z, FOOT_PROBE, maxY) ?? -Infinity
+    this.floorAt = (x, z, maxY, radius = FOOT_PROBE) => this.#groundMap()?.surfaceUnder(x, z, radius, maxY) ?? -Infinity
     this.footIk = 'auto' // debug: 'on' or 'off' forces the foot IK whatever the tier and distance
     this.#buildScene()
     this.materials = new Materials(this.scene)
-    this.effects = new Effects(this.scene)
+    this.effects = new Effects(this.scene, new BlastDetail(this.scene, () => this.#groundMap(), () => this.mode === 'match' && this.look.tier === 'high'))
     this.backdrop = new Backdrop(this.scene, this.look)
     this.map = new MapView(this)
     this.soldiers = new SoldierRoster(this)
@@ -143,6 +145,13 @@ export class World {
     sky.groundColor = Color3.FromHexString('#1a2533')
     const sun = new DirectionalLight('sun', new Vector3(-0.45, -1, 0.35), scene)
     sun.intensity = 0.7
+    // Camera-relative soft key. Only the local arms and held model catch it.
+    const key = new DirectionalLight('visor-key', new Vector3(0.85, -0.55, -0.4).normalize(), scene)
+    key.parent = eye
+    key.includeOnlyWithLayerMask = FP_LIGHT_MASK
+    key.diffuse = Color3.FromHexString('#daeaff')
+    key.intensity = 4.2
+    this.visorKey = key
     const glow = new GlowLayer('glow', scene, { mainTextureFixedSize: 512, blurKernelSize: 40 })
     glow.intensity = 0.7
     this.look = new Look(scene, [eye, orbit, hero], glow)
@@ -240,6 +249,14 @@ export class World {
     this.rockets.sound = start
   }
   setGun(code, pose) {
+    if (code && MAPS[this.map.name]) {
+      const key = this.visorKey
+      const [r, g, b] = localLight(MAPS[this.map.name], this.eye.position)
+      const k = 1 - Math.exp(-12 * (pose?.dt ?? 1 / 60))
+      const c = key.diffuse
+      c.set(c.r + (r - c.r) * k, c.g + (g - c.g) * k, c.b + (b - c.b) * k)
+      key.specular.copyFrom(c)
+    }
     this.gun.set(code, pose)
   }
 
@@ -272,8 +289,8 @@ export class World {
     this.tracers.fire(from, to, colour, opts)
   }
   /** A muzzle flash; own: your gun's, drawn in the first-person layer so the gun can't hide it. */
-  muzzle(pos, size = 0.22, own = false) {
-    this.effects.flash(pos, size, { group: own ? 1 : 0, parent: own ? this.gun.muzzleNode() : null })
+  muzzle(pos, size = 0.22, own = false, code) {
+    this.effects.flash(pos, size, { code, group: own ? 1 : 0, parent: own ? this.gun.muzzleNode() : null })
   }
   /** A blast going off: kind 'frag' or 'rocket' (a rocket's is bigger and hotter). */
   boom(pos, radius, kind = 'frag') {
@@ -308,8 +325,8 @@ export class World {
 
   // ---- soldiers -----------------------------------------------------------------------------------
 
-  flashSoldier(id, kind) {
-    this.soldiers.flash(id, kind)
+  flashSoldier(id, kind, point) {
+    this.soldiers.flash(id, kind, point)
   }
   /** How a soldier was last hit, for their ragdoll if it kills: { dir (unit vector), power, lift?, spin? } (soldiers.js). */
   knock(id, k) {

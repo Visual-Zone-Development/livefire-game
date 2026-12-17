@@ -54,8 +54,14 @@ test('the world stays readable: walls lighter than floors, nothing in it as vivi
 test('a theme picks panels and gloss the game has: a known panel set, with its textures, and reflections only on surfaces it tints', () => {
   for (const name of ALL_MAPS) {
     const t = THEMES[name]
-    assert.ok(['small', 'large', undefined].includes(t.panels), `${name}: panels is 'small' or 'large'`)
-    if (t.panels === 'large') for (const kind of ['wall_large', 'floor_large']) assert.ok(existsSync(new URL(`../assets/textures/panel_${kind}_albedo.webp`, import.meta.url)), `${name}: the ${kind} panels are made (tools/make_panels.py)`)
+    assert.ok(['small', 'large', 'fortress', undefined].includes(t.panels), `${name}: unknown panel set`)
+    for (const kind of ['wall', 'floor']) {
+      const suffix = !t.panels || t.panels === 'small' ? '' : '_' + t.panels
+      for (const layer of ['albedo', 'normal']) {
+        const file = `panel_${kind}${suffix}_${layer}.webp`
+        assert.ok(existsSync(new URL('../assets/textures/' + file, import.meta.url)), `${name}: missing ${file}`)
+      }
+    }
     for (const [s, k] of Object.entries(t.reflect ?? {})) {
       assert.ok(s in t.surfaces, `${name}: ${s} is one of its surfaces`)
       assert.ok(k >= 0 && k <= 1, `${name}: ${s} reflects between none and all`)

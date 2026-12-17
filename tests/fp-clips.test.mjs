@@ -18,12 +18,12 @@ test('a track eases between keys and holds at its ends', () => {
 
 test('a gun without a clip of its own plays the shared reload', () => {
   for (const r of [0.1, 0.3, 0.5, 0.7, 0.9]) {
-    const p = reloadPose(r, 'carbine'), s = sharedReload(r)
+    const p = reloadPose(r, 'fallback'), s = sharedReload(r)
     for (const k of Object.keys(s)) assert.deepEqual(p[k], s[k], k)
     assert.equal(p.yaw, 0)
     assert.deepEqual(p.parts, {})
   }
-  assert.deepEqual(reloadBeats('carbine'), RELOAD_BEATS)
+  assert.deepEqual(reloadBeats('fallback'), RELOAD_BEATS)
 })
 
 test("the Hammer's reload starts and ends at rest", () => {
@@ -121,9 +121,10 @@ test("the Hammer's beats land in order on what the hands do, each with a sound",
   assert.deepEqual(beatsBetween(beats, -1, 1), ['latch', 'magOut', 'magIn', 'chamber'])
 })
 
-test('every gun with its own clip exists, and has a model built from parts with the nodes it moves', () => {
+test('every clip names an existing gun and only moves nodes the model has', () => {
   for (const [code, clips] of Object.entries(FP_CLIPS)) {
     assert.ok(WEAPONS[code], code)
+    if (!Object.keys(clips.reload.parts).length) continue
     const spec = JSON.parse(readFileSync(new URL(`../concept/guns/${code}.json`, import.meta.url), 'utf8'))
     for (const node of Object.keys(clips.reload.parts)) assert.ok(spec.nodes[node], `${code} has a ${node} node`)
   }
@@ -142,4 +143,54 @@ test("the Hammer's shot starts and ends at rest, slamming back and up in between
 
 test('a gun without a firing clip of its own leaves it to the springs', () => {
   assert.ok(Object.values(firePose(0.05, 'smg')).every((v) => v === 0))
+})
+
+test('each fixed model has its own timed reload, seating the palm and releasing the grip', () => {
+  const paths = new Set()
+  for (const code of ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot']) {
+    const beats = reloadBeats(code)
+    const { magOut, magIn, chamber } = Object.fromEntries(beats)
+    assert.deepEqual(beatsBetween(beats, -1, 1), ['magOut', 'magIn', 'chamber'])
+    assert.ok(magOut < magIn && magIn < chamber && chamber < 1)
+    assert.ok(moved(reloadPose(0, code)) < 1e-9)
+    assert.ok(moved(reloadPose(1, code)) < 1e-9)
+    const release = reloadPose(magOut, code)
+    assert.equal(release.toMag, 1)
+    assert.equal(len(release.handOff), 0)
+    const pull = reloadPose((magOut + magIn) / 2, code)
+    assert.ok(pull.handOff[1] < -0.2)
+    paths.add(JSON.stringify(pull.handOff))
+    const seat = reloadPose(magIn, code)
+    assert.equal(seat.toMag, 1)
+    assert.ok(seat.handFlat > 0 && seat.handOff[1] > 0)
+    assert.ok(reloadPose(chamber, code).toMag < 0.2)
+  }
+  assert.equal(paths.size, 5)
+})
+
+test('SMG hand follows the magazine, clearing the well before moving sideways', () => {
+  for (const r of [0.26, 0.29, 0.32, 0.37, 0.42, 0.48, 0.575, 0.62]) {
+    const p = reloadPose(r, 'smg')
+    assert.equal(p.toMag, 1)
+    assert.deepEqual(p.handOff, p.parts.clip.pos)
+    const [x, y, z] = p.parts.clip.pos
+    if (y > -0.065) assert.equal(Math.hypot(x, z), 0)
+  }
+  assert.ok(reloadPose(0.42, 'smg').parts.clip.pos[0] < -0.08)
+  for (const r of [0.65, 1]) assert.equal(len(reloadPose(r, 'smg').parts.clip.pos), 0)
+})
+
+test('Sidearm magazine follows the support hand and clears the grip vertically', () => {
+  for (const r of [0.22, 0.265, 0.31, 0.365, 0.445, 0.515, 0.56]) {
+    const p = reloadPose(r, 'sidearm')
+    assert.equal(p.toMag, 1)
+    assert.deepEqual(p.handOff, p.parts.clip.pos)
+    const [x, y, z] = p.parts.clip.pos
+    if (y > -0.12) assert.equal(Math.hypot(x, z), 0)
+  }
+  assert.ok(reloadPose(0.365, 'sidearm').parts.clip.pos[1] < -0.24)
+  assert.equal(len(reloadPose(0.61, 'sidearm').parts.clip.pos), 0)
+  const idle = reloadPose(-1, 'sidearm')
+  idle.parts.bolt = { pos: [0, 0, -0.039] }
+  assert.deepEqual(reloadPose(-1, 'smg').parts, {})
 })

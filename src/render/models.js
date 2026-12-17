@@ -15,11 +15,14 @@
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import '@babylonjs/loaders/glTF/glTFFileLoader'
 import '@babylonjs/loaders/glTF/2.0'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { addRim } from './rim.js'
 import { addGunFinish } from './gun-finish.js'
 import { addVisor } from './visor.js'
+import { BreacherFinish } from './breacher.js'
+import { fitPlates } from './breacher-plates.js'
 import { SOLDIER_FINISH, SOLDIER_GLOWS, VISOR, CHEST_LIGHT } from './soldier-looks.js'
 import { GUN_FINISH, PICKUP_DISPLAY, gunLook } from './gun-looks.js'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
@@ -28,7 +31,7 @@ import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { hexRgb } from './skyline.js'
 import { SoldierRig } from './soldier-rig.js'
 import { buildBlockGun } from './block-art.js'
-import { posesOf, blendPoses } from './finger-poses.js'
+import { posesOf, blendPoses, fitGlove } from './finger-poses.js'
 import { Materials } from './palette.js'
 
 const url = (file) => new URL(`../../assets/models/${file}`, import.meta.url).href
@@ -37,24 +40,22 @@ const ACTIONS_URL = url('soldier_actions.glb')
 const MOVES_URL = url('soldier_moves.glb')
 const BLUE_URL = url('soldier_blue.webp')
 const WEAPON_URLS = {
-  smg: url('weapon_smg.glb'),
-  sidearm: url('weapon_sidearm.glb'),
+  smg: url('gun_smg.glb'),
+  sidearm: url('gun_sidearm.glb'),
   carbine: url('weapon_carbine.glb'),
   scattergun: url('weapon_scattergun.glb'),
   longshot: url('weapon_longshot.glb'),
   hammer: url('gun_hammer.glb')
 }
 // Guns built from parts (tools/blender/gun_build.py): their own materials, the stripe a material of its own, no paint or mask.
-const BUILT = new Set(['hammer'])
+const BUILT = new Set(['hammer', 'smg', 'sidearm'])
 const MASK_URLS = {
-  smg: url('weapon_smg_mask.webp'),
-  sidearm: url('weapon_sidearm_mask.webp'),
   carbine: url('weapon_carbine_mask.webp'),
   scattergun: url('weapon_scattergun_mask.webp'),
   longshot: url('weapon_longshot_mask.webp')
 }
 // Each gun's paint (tools/blender/gun_paint.py): its colour, and roughness and metal, used in place of the model's own maps.
-const GUN_CODES = ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot']
+const GUN_CODES = ['carbine', 'scattergun', 'longshot']
 const PAINT_URLS = Object.fromEntries(GUN_CODES.map((c) => [c, { colour: url(`weapon_${c}_paint.webp`), orm: url(`weapon_${c}_orm.webp`) }]))
 const ARM_URLS = { right: url('fp_arm_right.glb'), left: url('fp_arm_left.glb') }
 
@@ -79,6 +80,55 @@ function matte(container, { flat = false } = {}) {
   }
 }
 
+// Both skinned gloves share a tile. Mipmaps turn the fine weave into a smooth
+// charcoal tone at a distance. Keep the forearm's matte undersuit separate.
+function finishArms(scene, arms) {
+  const weave = new DynamicTexture('glove-weave', 64, scene, true)
+  const ctx = weave.getContext()
+  ctx.fillStyle = '#989ca4'
+  ctx.fillRect(0, 0, 64, 64)
+  for (let y = 0; y < 64; y += 4) {
+    for (let x = 0; x < 64; x += 4) {
+      const across = (x + y) % 8 === 0
+      ctx.fillStyle = across ? '#e4e6eb' : '#c1c5cc'
+      ctx.fillRect(x, y, across ? 4 : 3, across ? 3 : 4)
+    }
+  }
+  weave.uScale = weave.vScale = 4
+  weave.update()
+  for (const arm of arms) {
+    matte(arm, { flat: SOLDIER_FINISH.flatArms })
+    // The donor sleeve flares asymmetrically. Fit it inside the octagonal
+    // cuff once before instancing, easing back to full size at the elbow.
+    const sleeve = arm.meshes.find(mesh => mesh.name === 'forearm')
+    const vertices = sleeve?.getVerticesData('position', true, true)
+    if (vertices) {
+      for (let i = 0; i < vertices.length; i += 3) {
+        const depth = -vertices[i + 2]
+        const radius = 0.032 + Math.max(0, depth - 0.025) * 0.13 + Math.max(0, depth - 0.16)
+        const scale = Math.min(1, radius / Math.hypot(vertices[i], vertices[i + 1]))
+        vertices[i] *= scale
+        vertices[i + 1] *= scale
+      }
+      sleeve.setVerticesData('position', vertices)
+    }
+    for (const m of arm.materials) {
+      if (!('metallic' in m)) continue
+      if (m.name === 'glove') {
+        m.albedoColor.set(0.112, 0.127, 0.145)
+        m.albedoTexture = weave
+        m.metallic = 0
+        m.roughness = 0.9
+      } else {
+        m.roughness = 0.79
+        m.metallic = 0.16
+      }
+    }
+  }
+}
+
+export const FP_LIGHT_MASK = 0x10000000 // extra bit outside the default camera mask
+
 export async function loadModels(scene) {
   // The actions and moves are a bonus: if they fail to load, soldiers play the stock clips.
   const [soldier, actionClips, moveClips, armR, armL] = await Promise.all([
@@ -89,7 +139,8 @@ export async function loadModels(scene) {
     LoadAssetContainerAsync(ARM_URLS.left, scene)
   ])
   matte(soldier)
-  for (const c of [armR, armL]) matte(c, { flat: SOLDIER_FINISH.flatArms })
+  if (!SOLDIER_GLOWS) fitPlates(soldier)
+  finishArms(scene, [armR, armL])
   return new ModelLibrary(scene, { soldier, actionClips, moveClips, arms: { right: armR, left: armL } })
 }
 
@@ -114,10 +165,11 @@ export class ModelLibrary {
     this.fingerPoses = {}
     for (const [side, c] of Object.entries(arms)) {
       for (const g of c.animationGroups) g.stop()
-      this.fingerPoses[side] = posesOf(c.animationGroups.map((g) => ({
+      const poses = posesOf(c.animationGroups.map((g) => ({
         name: g.name,
         tracks: g.targetedAnimations.map((t) => ({ bone: t.target.name, property: t.animation.targetProperty, keys: t.animation.getKeys().map((k) => k.value.asArray?.() ?? k.value) }))
       })))
+      this.fingerPoses[side] = fitGlove(poses, side)
     }
     this.blockMaterials = null // for guns drawn in blocks (no model yet), made on first use
     const red = soldier.materials[0]
@@ -129,6 +181,12 @@ export class ModelLibrary {
       const chest = { ...CHEST_LIGHT, rgb: hexRgb(CHEST_LIGHT.colour) }
       addVisor(red, hexRgb(VISOR.colours.red), VISOR, chest)
       addVisor(this.blueMaterial, hexRgb(VISOR.colours.blue), VISOR, chest)
+    } else {
+      const detail = new Texture(new URL('../../assets/textures/breacher_finish.webp', import.meta.url).href, scene, false, false)
+      detail.wrapU = detail.wrapV = Texture.CLAMP_ADDRESSMODE
+      detail.gammaSpace = false
+      new BreacherFinish(red, 'red', detail)
+      new BreacherFinish(this.blueMaterial, 'blue', detail)
     }
     this.rims = [addRim(red, [0.55, 0.12, 0.05], { power: 2.6 }), addRim(this.blueMaterial, [0.08, 0.2, 0.6], { power: 2.6 })]
   }
@@ -179,6 +237,7 @@ export class ModelLibrary {
       for (const r of inst.rootNodes) r.parent = node
       for (const m of node.getChildMeshes()) {
         m.renderingGroupId = group
+        if (group === 1) m.layerMask |= FP_LIGHT_MASK
         m.isPickable = false
         if (gold && m.material) m.material = this.#goldOf(m.material)
       }
@@ -218,6 +277,7 @@ export class ModelLibrary {
     node.metadata = { fingers }
     for (const m of node.getChildMeshes()) {
       m.renderingGroupId = group
+      if (group === 1) m.layerMask |= FP_LIGHT_MASK
       m.isPickable = false
       m.alwaysSelectAsActiveMesh = true
       if (team === 'blue' && m.material && m.material.name !== 'glove') {
@@ -242,7 +302,7 @@ export class ModelLibrary {
       }
       return
     }
-    const mask = new Texture(MASK_URLS[code] ?? MASK_URLS.smg, this.scene, false, false)
+    const mask = new Texture(MASK_URLS[code], this.scene, false, false)
     const paint = PAINT_URLS[code]
     for (const m of container.materials) {
       if (!('metallic' in m)) continue

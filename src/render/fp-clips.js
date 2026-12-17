@@ -132,8 +132,69 @@ const HAMMER_FIRE = {
   }
 }
 
-/** The guns with clips of their own: a reload, and a firing kick. */
-export const FP_CLIPS = { hammer: { reload: HAMMER_RELOAD, fire: HAMMER_FIRE } }
+// Move the support
+// hand relative to each grip, clear the housing on the way down, then let
+// the palm open briefly as it presses home. Sound and motion share the keys.
+function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn }) {
+  const pull = out + 0.14
+  const ready = seat - 0.14
+  const grip = out - 0.035
+  return {
+    beats: [['magOut', out], ['magIn', seat], ['chamber', settle]],
+    parts: {},
+    gun: {
+      roll: [[0, 0], [grip, roll], [pull, roll * 0.8], [seat, roll], [settle, roll * 0.58], [1, 0]],
+      yaw: [[0, 0], [out, yaw], [ready, yaw * 0.65], [seat, yaw], [1, 0]],
+      pitch: [[0, 0], [grip, -0.14], [pull, 0.055], [seat, -0.12], [settle, -0.17], [1, 0]],
+      drop: [[0, 0], [out, -lift], [pull, 0.034], [ready, 0.03], [seat, -lift], [1, 0]],
+      side: [[0, 0], [out, -0.05], [pull, -0.02], [seat, -0.055], [1, 0]],
+      push: [[0, 0], [out, -0.03], [pull, -0.055], [seat, -0.025], [settle, -0.04], [1, 0]]
+    },
+    hand: {
+      toMag: [[0.08, 0], [grip, 1], [seat + 0.035, 1], [settle + 0.035, 0]],
+      grab: [[0, ZERO]],
+      off: [[0, ZERO], [out, ZERO], [pull, reach], [ready, [reach[0] * 0.5, reach[1], 0]],
+        [seat, [0, 0.012, 0]], [seat + 0.035, ZERO], [1, ZERO]],
+      turn: [[0.08, ZERO], [grip, turn], [seat, turn], [settle + 0.035, ZERO]],
+      flat: [[seat - 0.075, 0], [seat, 0.42], [settle, 0]]
+    }
+  }
+}
+
+// Keep the glove on the moving magazine. It clears the well vertically
+// before the hand draws it out of view, then returns on the insertion line.
+const SMG_RELOAD = reloadClip({ out: 0.26, seat: 0.65, settle: 0.83, roll: -0.54, yaw: -0.38, lift: 0.072, reach: ZERO, turn: [0.02, -0.08, -0.14] })
+SMG_RELOAD.parts.clip = { pos: [
+  [0.26, ZERO], [0.32, [0, -0.066, 0]], [0.42, [-0.095, -0.265, -0.09]],
+  [0.48, [-0.078, -0.26, -0.02]], [0.575, [0, -0.075, 0]], [0.65, ZERO]
+] }
+SMG_RELOAD.hand.off = [
+  [0.08, ZERO], [0.15, [-0.05, -0.045, 0]], [0.225, ZERO],
+  [0.63, ZERO], [0.65, [0, 0.009, 0]], [0.685, ZERO],
+  [0.76, [-0.045, -0.045, 0]], [0.865, ZERO]
+]
+
+// The support hand drops to the magazine floor plate before extracting it.
+// Keep it on the magazine until the palm taps it home.
+const SIDEARM_RELOAD = reloadClip({ out: 0.22, seat: 0.61, settle: 0.79, roll: -0.64, yaw: -0.43, lift: 0.063, reach: ZERO, turn: [-0.18, 0.12, -0.3] })
+SIDEARM_RELOAD.parts.clip = { pos: [
+  [0.22, ZERO], [0.31, [0, -0.123, 0]], [0.365, [-0.05, -0.25, -0.045]],
+  [0.445, [-0.07, -0.255, -0.02]], [0.515, [0, -0.134, 0]], [0.61, ZERO]
+] }
+SIDEARM_RELOAD.hand.off = [
+  [0.08, ZERO], [0.14, [-0.026, -0.018, 0]], [0.185, ZERO],
+  [0.595, ZERO], [0.61, [0, 0.008, 0]], [0.645, ZERO],
+  [0.72, [-0.025, -0.016, 0]], [0.825, ZERO]
+]
+
+export const FP_CLIPS = {
+  smg: { reload: SMG_RELOAD },
+  sidearm: { reload: SIDEARM_RELOAD },
+  carbine: { reload: reloadClip({ out: 0.32, seat: 0.69, settle: 0.88, roll: 0.64, yaw: 0.22, lift: 0.04, reach: [-0.115, -0.24, -0.015], turn: [0.25, -0.26, -0.46] }) },
+  scattergun: { reload: reloadClip({ out: 0.28, seat: 0.72, settle: 0.88, roll: 0.75, yaw: -0.045, lift: 0.021, reach: [-0.1, -0.32, -0.09], turn: [0.18, 0.1, -0.56] }) },
+  longshot: { reload: reloadClip({ out: 0.34, seat: 0.74, settle: 0.9, roll: 0.43, yaw: 0.18, lift: 0.025, reach: [-0.07, -0.3, -0.12], turn: [0.22, -0.12, -0.22] }) },
+  hammer: { reload: HAMMER_RELOAD, fire: HAMMER_FIRE }
+}
 
 const STILL_GUN = { yaw: 0, pitch: 0, roll: 0, drop: 0, side: 0, push: 0 }
 
@@ -145,12 +206,12 @@ export function firePose(t, code) {
   return out
 }
 
-const REST = { yaw: 0, pitch: 0, roll: 0, drop: 0, side: 0, push: 0, toMag: 0, grab: ZERO, handOff: ZERO, handTurn: ZERO, handFlat: 0, handTwist: 0, parts: {} }
+const REST = { yaw: 0, pitch: 0, roll: 0, drop: 0, side: 0, push: 0, toMag: 0, grab: ZERO, handOff: ZERO, handTurn: ZERO, handFlat: 0, handTwist: 0 }
 
 export function reloadPose(r, code) {
   const clip = FP_CLIPS[code]?.reload
-  if (!clip) return { ...REST, ...sharedReload(r) }
-  if (!(r >= 0)) return { ...REST }
+  if (!clip) return { ...REST, parts: {}, ...sharedReload(r) }
+  if (!(r >= 0)) return { ...REST, parts: {} }
   r = clamp01(r)
   const g = clip.gun
   const parts = {}
@@ -158,6 +219,7 @@ export function reloadPose(r, code) {
     parts[name] = { pos: p.pos ? sampleTrack(p.pos, r) : ZERO, rot: p.rot ? sampleTrack(p.rot, r) : ZERO, show: p.show ? stepTrack(p.show, r) : null }
   }
   const toMag = sampleTrack(clip.hand.toMag, r)
+  const off = clip.hand.off ? sampleTrack(clip.hand.off, r) : ZERO
   return {
     yaw: sampleTrack(g.yaw, r),
     pitch: sampleTrack(g.pitch, r),
@@ -168,7 +230,7 @@ export function reloadPose(r, code) {
     toMag,
     grab: sampleTrack(clip.hand.grab, r),
     // the hand holds the clip: it goes where the clip goes, plus its own moves
-    handOff: (parts.clip?.pos ?? ZERO).map((v, i) => v + (clip.hand.off ? sampleTrack(clip.hand.off, r)[i] : 0)),
+    handOff: (parts.clip?.pos ?? ZERO).map((v, i) => v + off[i]),
     handTurn: sampleTrack(clip.hand.turn, r),
     handFlat: clip.hand.flat ? sampleTrack(clip.hand.flat, r) : 0,
     handTwist: clip.hand.twist ? sampleTrack(clip.hand.twist, r) : 0,

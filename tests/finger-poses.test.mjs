@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { posesOf, blendPoses, handWeights } from '../src/render/finger-poses.js'
+import { posesOf, blendPoses, handWeights, fitGlove } from '../src/render/finger-poses.js'
 
 const close = (a, b, eps = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < eps)
 const curl = (deg) => [Math.sin((deg * Math.PI) / 360), 0, 0, Math.cos((deg * Math.PI) / 360)] // a turn about x
@@ -83,4 +83,19 @@ test('each pose on a glove really is its own pose (the open hand is not the grip
     const dot = Math.abs(turn('grip').reduce((s, v, i) => s + v * turn('open')[i], 0))
     assert.ok(dot < 0.999, `fp_arm_${side}.glb: the index finger is the same in 'grip' and 'open' (re-run tools/blender/fp_arms.py)`)
   }
+})
+
+test('trigger travel moves the index independently of the fitted grip', () => {
+  const index = 'f_index.01.R', middle = 'f_middle.01.R'
+  const poses = {
+    grip: { [index]: curl(25), [middle]: curl(70) },
+    trigger: { [index]: curl(50), [middle]: curl(70) },
+    grab: { [index]: curl(40), [middle]: curl(45) },
+    open: { [index]: curl(8), [middle]: curl(10) }
+  }
+  const { grip, trigger } = fitGlove(poses, 'right')
+  assert.ok(grip[index][0] < poses.grip[index][0])
+  assert.deepEqual(trigger[index], poses.trigger[index])
+  assert.deepEqual(grip[middle], trigger[middle])
+  assert.ok(grip[middle][0] > poses.grab[middle][0] && grip[middle][0] < poses.grip[middle][0])
 })

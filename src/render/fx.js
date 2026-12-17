@@ -1,6 +1,6 @@
 // Combat effects: muzzle flashes, sparks, shield shards, dust, explosions, casings, the
 // muzzle light and bullet-hole decals. Pooled, so nothing allocates per shot. The flipbook sheets
-// come from tools/make_vfx.py (4 × 4 frames of 128 px); the soft glow is drawn in code.
+// come from tools/make-blast.sh (8 × 4) and tools/make_vfx.py (4 × 4); the soft glow is drawn in code.
 //
 //   const fx = new Effects(scene)
 //   fx.flash(pos, size, { group, parent }) a muzzle flash (group 1 = your own, over the gun; with a
@@ -27,6 +27,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { TUNING } from '../core/tuning.js'
+import { animatePuff, BurstTimeline, muzzleProfiles } from './combat-feel.js'
 import { radialTexture } from './textures.js'
 
 const SHEET = (n) => new URL(`../../assets/textures/vfx_${n}.webp`, import.meta.url).href
@@ -71,10 +72,12 @@ export class Effects {
   #pools = {} // kind → { list, i }
   #systems = [] // every particle system, so a time scale reaches them all
   #sheets = {}
+  #timeline = new BurstTimeline()
   #flashI = 0
   #decalI = 0
 
-  constructor(scene) {
+  constructor(scene, detail) {
+    this.detail = detail
     this.scene = scene
     this.timeScale = 1
     // One soft round glow, drawn once.
@@ -98,7 +101,7 @@ export class Effects {
    * A muzzle flash. On your own gun the flash is a child of the muzzle (parent), so it moves with the
    * gun and shrinks with the first-person rig instead of hanging in the air where the muzzle was.
    */
-  flash(p, size = 0.22, { group = 0, parent = null } = {}) {
+  flash(p, size = 0.22, { group = 0, parent = null, code } = {}) {
     const f = this.flashes[this.#flashI]
     this.#flashI = (this.#flashI + 1) % this.flashes.length
     f.m.parent = parent
@@ -106,7 +109,12 @@ export class Effects {
     else f.m.position.copyFrom(toVector(p))
     f.m.renderingGroupId = group
     f.size = size * (2.2 + Math.random() * 0.8)
-    f.m.scaling.setAll(f.size)
+    const profile = muzzleProfiles[code] ?? muzzleProfiles.sidearm
+    f.life = profile.life
+    f.width = profile.width
+    f.m.material.emissiveColor.set(...profile.rgb)
+    f.m.material.alpha = 1
+    f.m.scaling.set(f.size * f.width, f.size, 1)
     f.m.rotation.z = Math.random() * Math.PI * 2
     randomCell(f.tex)
     f.m.setEnabled(true)
@@ -129,8 +137,10 @@ export class Effects {
     else if (kind === 'health') this.#burst('health', pos, 12, { speed: [3, 7], size: [0.04, 0.07], life: [0.1, 0.22], gravity: 9, spread: 0.8, streak: true })
     else if (kind === 'head') this.#burst('head', pos, 18, { speed: [3, 8], size: [0.05, 0.08], life: [0.12, 0.26], gravity: 6, spread: 1, streak: true })
     else {
-      this.#burst('wall', pos, 7, { speed: [3, 7], size: [0.04, 0.07], life: [0.08, 0.2], gravity: 12, dir: n, spread: 0.6, streak: true })
-      this.#puffs('smoke', pos, 2, { life: [0.5, 0.8], size: [0.25, 0.45], speed: [0.3, 0.7], dir: n, spread: 0.3, tint: 0.55 })
+      // Hot streaks bounce out first, heavier chips drop through the lingering dust.
+      this.#burst('dust', pos, 5, { speed: [1.3, 3.2], size: [0.025, 0.058], life: [0.24, 0.46], gravity: 13, dir: n, spread: 0.52, pool: 'wall-chip' })
+      this.#burst('wall', pos, 8, { speed: [3, 7], size: [0.04, 0.07], life: [0.08, 0.2], gravity: 12, dir: n, spread: 0.6, streak: true })
+      this.#puffs('smoke', pos, 2, { life: [0.38, 0.68], size: [0.18, 0.39], speed: [0.45, 1], dir: n, spread: 0.28, gravity: 0.65, tint: 0.52 })
       if (n) this.decal(pos, n, 0.16 + Math.random() * 0.06)
     }
   }
@@ -144,11 +154,19 @@ export class Effects {
     // Far away the shards are drawn bigger, so a pop across the map still reads as one.
     const cam = this.scene.activeCamera?.globalPosition
     const far = cam ? Math.min(2.5, Math.max(1, Vector3.Distance(cam, pos) / POP_SIZE_FROM)) : 1
-    const shards = this.#burst('shard', pos, 90, { speed: [3, 10], size: [0.04, 0.11], life: [0.3, 0.65], gravity: 6, spread: 1, colors: [new Color4(0.9, 1, 1, 1), new Color4(0.35, 0.8, 1, 1)], pool: 'pop-shard' })
+    // Split the discharge across the torso, with slower fragments cascading down.
+    this.#burst('shard', pos.add(new Vector3(0, 0.38, 0)), 38, { speed: [1.6, 4.8], size: [0.035 * far, 0.085 * far], life: [0.28, 0.54], gravity: 8, dir: new Vector3(0, -0.42, 0), spread: 0.94, colors: [new Color4(0.85, 1, 1, 1), new Color4(0.18, 0.66, 1, 1)], pool: 'pop-fall' })
+    const shards = this.#burst('shard', pos, 34, { speed: [2, 6], size: [0.04, 0.11], life: [0.3, 0.65], gravity: 6, dir: new Vector3(0, 0.2, 0), spread: 1, colors: [new Color4(0.9, 1, 1, 1), new Color4(0.35, 0.8, 1, 1)], pool: 'pop-shard' })
     shards.minSize = 0.04 * far
     shards.maxSize = 0.11 * far
     this.#burst('shard', pos, 26, { speed: [4, 9], size: [0.03, 0.05], life: [0.25, 0.45], gravity: 2, spread: 1, streak: true, colors: [new Color4(1, 1, 1, 1), new Color4(0.5, 0.9, 1, 1)], pool: 'pop-arc' })
-    this.flashLight(pos, [0.55, 0.9, 1], 11, 0.36, 10)
+    this.#timeline.after(0.085, () => {
+      for (const side of [-1, 1]) {
+        const shoulder = pos.add(new Vector3(0, side * 0.34, 0))
+        this.#burst('shield', shoulder, 14, { speed: [2, 5], size: [0.025 * far, 0.057 * far], life: [0.15, 0.34], dir: new Vector3(0, side * 0.35, 0), gravity: 4, spread: 0.95, streak: true, pool: 'pop-split' })
+      }
+    })
+    this.flashLight(pos, [0.3, 0.72, 1], 8, 0.19, 8)
   }
 
   /**
@@ -159,21 +177,34 @@ export class Effects {
   explosion(p, radius = TUNING.grenade.radius, kind = 'frag') {
     const B = BLAST[kind] ?? BLAST.frag
     const z = B.size
+    this.detail?.burst(toVector(p), z)
     const n = (c) => Math.round(c * B.count)
     const pos = toVector(p)
     const up = (y) => pos.add(new Vector3(0, y * z, 0))
     const sized = (a) => [a[0] * z, a[1] * z]
-    // a big fireball and a core flash, tongues of flame shooting out of it, and debris thrown well out
-    this.#puffs('explosion', pos, 12, { life: [0.45, 0.8], size: sized([2, 3.6]), speed: sized([0.8, 2.6]), spread: 1, additive: false, pool: 'blast-fire' })
-    this.#puffs('explosion', up(0.4), 5, { life: [0.25, 0.45], size: sized([1.8, 3]), speed: sized([0.6, 2]), spread: 0.8, additive: true, pool: 'blast-hot' })
-    this.#puffs('explosion', up(0.3), 3, { life: [0.12, 0.2], size: sized([3.2, 4.4]), speed: [0, 0.3], spread: 0.3, additive: true, pool: 'blast-glare' })
-    this.#burst('flame', up(0.3), n(26), { speed: sized([7, 13]), size: sized([0.3, 0.5]), life: [0.12, 0.24], spread: 1, dir: new Vector3(0, 0.45, 0), streak: true, stretch: [0.9, 1.3, 3, 5], texture: this.glowTex, pool: 'blast-tongue' })
-    this.#burst('wall', pos, n(60), { speed: sized([8, 18]), size: [0.05, 0.11], life: [0.25, 0.6], gravity: 14, spread: 1, streak: true, pool: 'blast-debris' })
+    // A short ignition, then separate tongues of fire at different ages. Keep
+    // their dark edges by alpha blending the rolling fire instead of adding it.
+    this.#puffs('explosion', up(0.12), 4, { life: [0.56, 0.79], size: sized([2.8, 3.7]), speed: sized([0.85, 1.8]), spread: 0.85, pool: 'blast-fire' })
+    this.#puffs('explosion', up(0.22), 1, { life: [0.1, 0.14], size: sized([1.6, 2]), speed: [0, 0.3], additive: true, pool: 'blast-hot' })
+    this.#timeline.after(0.16, () => this.#puffs('smoke', up(0.7), n(6), { life: [1.3, 2.1], size: sized([1.2, 2.4]), speed: sized([0.5, 1.3]), spread: 0.9, gravity: 0.5, tint: 0.42, pool: 'blast-smoke' }))
+    // Spokes of hot fragments cut through the fireball. Vary the azimuth per blast.
+    const angle = Math.random() * Math.PI * 2
+    for (let i = 0; i < 4; i++) {
+      const a = angle + i * Math.PI / 2
+      const dir = new Vector3(Math.cos(a), 0.38 + Math.random() * 0.65, Math.sin(a))
+      const origin = pos.add(dir.scale(z * (0.24 + 0.08 * i)))
+      this.#timeline.after(0.045 + i * 0.032, () => {
+        this.#puffs('explosion', origin, 2, { life: [0.43, 0.71], size: sized([1.8, 2.6]), speed: sized([0.52, 1.12]), dir, spread: 0.34, gravity: 1.5, tint: 1, pool: 'blast-lobe' })
+      })
+      this.#burst('ember', pos, n(8), { speed: sized([6, 12]), size: [0.09, 0.17], life: [0.24, 0.52], gravity: 17, dir, spread: 0.14, streak: true, pool: 'blast-jet' })
+    }
+    this.#burst('wall', pos, n(32), { speed: sized([8, 18]), size: [0.05, 0.11], life: [0.25, 0.6], gravity: 14, spread: 1, streak: true, pool: 'blast-debris' })
+    this.#burst('dust', pos, n(24), { speed: sized([3, 7]), size: [0.08, 0.16], life: [0.5, 0.9], gravity: 6, spread: 1, pool: 'blast-dust' })
     // a white-hot flash the instant it goes off
-    this.#burst('flash', up(0.3), 3, { speed: [0, 0.2], size: sized([3.5, 5]), life: [0.06, 0.1], spread: 0.1, pool: 'blast-flash' })
+    this.#burst('flash', up(0.3), 1, { speed: [0, 0.2], size: sized([2, 2.8]), life: [0.04, 0.065], spread: 0.1, pool: 'blast-flash' })
     if (B.core) {
       // a rocket's: a white core that hangs a beat longer, and dark dirt and chunks thrown up out of it
-      this.#puffs('explosion', up(0.3), 4, { life: [0.18, 0.3], size: sized([2.2, 3]), speed: [0, 0.4], spread: 0.4, additive: true, pool: 'blast-core' })
+      this.#puffs('explosion', up(0.3), 2, { life: [0.13, 0.18], size: sized([1.4, 2]), speed: [0, 0.4], spread: 0.4, additive: true, pool: 'blast-core' })
       this.#burst('flesh', pos, 30, { speed: [6, 13], size: [0.06, 0.12], life: [0.5, 0.9], gravity: 16, dir: new Vector3(0, 1.4, 0), spread: 0.8, colors: [new Color4(0.24, 0.2, 0.17, 1), new Color4(0.1, 0.09, 0.08, 1)], pool: 'blast-dirt' })
     }
     // glowing embers thrown up that arc down and fade
@@ -247,6 +278,8 @@ export class Effects {
   }
 
   clearDecals() {
+    this.#timeline.clear()
+    this.detail?.clear()
     for (const d of this.decals) d.m.setEnabled(false)
   }
 
@@ -279,10 +312,14 @@ export class Effects {
 
   update(dt) {
     dt *= this.timeScale
+    this.#timeline.advance(dt)
+    this.detail?.update(dt)
     for (const f of this.flashes) {
       if (f.t >= 1) continue
-      f.t += dt / 0.05
-      f.m.scaling.setAll(f.size * (1 + f.t * 0.3))
+      f.t += dt / f.life
+      const span = f.size * (1 + f.t * 0.26)
+      f.m.scaling.set(span * f.width, span, 1)
+      f.m.material.alpha = Math.max(0, 1 - f.t ** 3)
       if (f.t >= 1) f.m.setEnabled(false)
     }
     for (const d of this.decals) {
@@ -307,7 +344,7 @@ export class Effects {
    */
   #aftermath(pos, { radius, sized, n }) {
     const up = (y) => pos.add(new Vector3(0, y, 0))
-    const later = (ms, f) => setTimeout(f, ms / Math.max(0.05, this.timeScale))
+    const later = (ms, f) => this.#timeline.after(ms / 1000, f)
     // the dust: out of the fire once it has flared (before that it hid the flames), up and out, where it hangs
     later(90, () => this.#puffs('dust', up(0.5), n(14), { life: [1.6, 2.6], size: sized([1.4, 2.8]), speed: sized([1.6, 4]), spread: 1, gravity: 0.5, color: BLAST_DUST, pool: 'blast-cloud' }))
     // and rolling out along the floor in a ring (six directions: a pool holds six systems), about as far as the blast reaches
@@ -323,8 +360,8 @@ export class Effects {
     for (const [ms, k] of [[160, 0], [300, 1]]) {
       later(ms, () => {
         const a = Math.random() * Math.PI * 2 + k * Math.PI
-        const q = pos.add(new Vector3(Math.cos(a) * 0.9, 0.2 + Math.random() * 0.5, Math.sin(a) * 0.9))
-        this.#puffs('explosion', q, 3, { life: [0.2, 0.35], size: [0.9, 1.6], speed: [0.4, 1.2], spread: 0.8, additive: true, pool: 'blast-pop' })
+        const q = pos.add(new Vector3(Math.cos(a) * 0.55, 0.3 + Math.random() * 0.45, Math.sin(a) * 0.55))
+        this.#puffs('explosion', q, 2, { life: [0.27, 0.43], size: [0.9, 1.45], speed: [0.4, 1.2], spread: 0.8, tint: 0.75, additive: false, pool: 'blast-pop' })
         this.#burst('ember', q, 12, { speed: [3, 7], size: [0.04, 0.07], life: [0.6, 1.2], gravity: 9, dir: new Vector3(0, 1, 0), spread: 1, streak: true, pool: 'blast-ember2' })
       })
     }
@@ -405,13 +442,7 @@ export class Effects {
    */
   #puffs(kind, pos, count, { life = [0.6, 1], size = [0.4, 0.8], speed = [0.2, 0.6], spread = 0.6, dir = null, additive = false, gravity = 0, rot = true, tint = 1, color = null, pool = null } = {}) {
     const ps = this.#system(pool ?? kind, (p) => {
-      p.isAnimationSheetEnabled = true
-      p.spriteCellWidth = 128
-      p.spriteCellHeight = 128
-      p.startSpriteCellID = 0
-      p.endSpriteCellID = CELLS * CELLS - 1
-      p.spriteCellLoop = false
-      p.spriteRandomStartCell = false
+      animatePuff(p, kind === 'dust' ? 16 : 32)
       p.blendMode = additive ? ParticleSystem.BLENDMODE_ADD : ParticleSystem.BLENDMODE_STANDARD
       p.minLifeTime = life[0]
       p.maxLifeTime = life[1]
@@ -420,7 +451,7 @@ export class Effects {
       p.minEmitPower = speed[0]
       p.maxEmitPower = speed[1]
       p.gravity = new Vector3(0, gravity, 0)
-      const [r, g, b] = color ?? [tint, tint, tint * 1.04] // color: a tint of its own (a blast's brown dust), in place of grey
+      const [r, g, b] = color ?? (kind === 'explosion' ? [tint, tint * 0.96, tint * 0.92] : [tint, tint, tint * 1.04]) // color: a tint of its own (a blast's brown dust), in place of grey
       p.color1 = p.color2 = new Color4(r, g, b, 1)
       p.colorDead = new Color4(r, g, b, 0)
       if (rot) {
@@ -430,7 +461,7 @@ export class Effects {
         p.maxAngularSpeed = 0.6
       }
       p.updateSpeed = 1 / 60
-      p.spriteCellChangeSpeed = 0 // 0: the frames follow each particle's age, over its whole life
+
     }, { texture: this.#sheet(kind), size: 40 })
     ps.emitter.copyFrom(pos)
     const d = dir ?? new Vector3(0, 1, 0)

@@ -11,7 +11,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { TUNING } from '../core/tuning.js'
 import { clamp, clamp01, wrapAngle } from '../core/math.js'
 import { triggers } from './actions.js'
-import { Legs, GAIT, turnToward, bodyLean } from './locomotion.js'
+import { JumpPose, Legs, GAIT, turnToward, bodyLean } from './locomotion.js'
 import { spring } from './spring.js'
 import { idleVariety } from './idle.js'
 import { plantsFeet } from './quality.js'
@@ -19,6 +19,7 @@ import { LOD_DISTANCE } from './soldier-rig.js'
 import { stillUp } from './ragdoll-plan.js'
 import { PALETTE } from './palette.js'
 import { buildBlockGun, buildBlockSoldier, buildShieldShell, BLOCK_GUN_AT } from './block-art.js'
+import { ImpactLean, ShieldWave } from './combat-feel.js'
 import { ShieldShell } from './shield-shell.js'
 import STRIDES from '../../assets/models/strides.json'
 
@@ -29,7 +30,6 @@ const ARC = new Color3(0.92, 1, 1)
 const OUTLINE_REF = 12 // metres: past this the flash's outline widens with distance, so it stays a few pixels wide
 const STILL_STANDING_AFTER = 1.2 // seconds after a death before the safety net looks
 const TURN_RATE = 9 // radians a second the legs turn to the aim in a slide or a jump (they never snap)
-const JUMPING = 2.5 // m/s up or down: the jump clip
 const RAGDOLL_PUSH = { power: 2, lift: 1.2, carry: 0.8, spin: 1 } // a death with no recent hit: a push back; how much of their speed it keeps; how fast (rad/s) it starts to turn
 
 // Hit flashes on the whole soldier (their real model), drawn over the skinned mesh so they follow the
@@ -72,6 +72,7 @@ export class SoldierView {
     this.last = null // { x, y, z, t } last time we saw them
     this.vel = [0, 0, 0]
     this.legYaw = undefined
+    this.jump = new JumpPose()
     this.legs = new Legs() // planted, stepping round or moving (locomotion.js)
     this.idle = idleVariety() // this soldier's own pace and start point in the idle (idle.js)
     this.lean = { forward: [0, 0], side: [0, 0], vel: [0, 0] } // the chest's lean (value, speed) and last frame's velocity
@@ -88,6 +89,8 @@ export class SoldierView {
     this.flickT = 0
     this.shimmer = false
     this.shieldShell = null // the model's shell of light (shield-shell.js), made on the first shield hit off the light tier
+    this.wave = new ShieldWave()
+    this.impact = new ImpactLean()
     this.shellK = 0 // how lit the shell is from hits, 0..1, fading
     this.popT = 0 // seconds left of the shell bursting as the shield breaks
     this.glowing = false // the body is in the glow pass's shield colour (look.js reads mesh.metadata.shieldGlow)
@@ -103,6 +106,8 @@ export class SoldierView {
 
   /** Their row from the host (wire.js) this frame. */
   sync(p) {
+    this.wave.sync(this.sh, p.sh, this.al && p.al)
+    if (this.model && this.wave.mode === 2) this.#shellReady()
     this.sh = p.sh
     this.al = p.al
     if (this.model) this.#animate(p)
@@ -111,6 +116,11 @@ export class SoldierView {
 
   /** Each drawn frame: the clips, a hit flash fading, the shield's look and its shell. */
   update(dt) {
+    if (this.model && !this.dead) {
+      this.impact.step(dt)
+      const { forward, side } = this.lean
+      this.model.setLean?.(forward[0] - this.impact.back, side[0] + this.impact.side)
+    }
     this.model?.update(dt)
     if (this.model) {
       this.#fadeFlash(dt)
@@ -123,9 +133,11 @@ export class SoldierView {
    * shield all over them, faint-ish on a full shield and blazing near empty; a break bursts it white;
    * once it's down, hits show on the body itself (warm, with a flinch) and no shield at all.
    */
-  flash(kind) {
+  flash(kind, point) {
     if (!this.model) return this.#shellHit(kind === 'pop' ? 'break' : kind === 'shield' ? 'hit' : 'none')
     const S = TUNING.hitFeel.shell
+    if (!this.dead) this.impact.hit(kind, point, this.root.position, this.root.rotation.y)
+    this.wave.hit(kind === 'shield' ? point : null, this.root.position)
     const left = clamp01((this.sh ?? TUNING.vitals.shield) / TUNING.vitals.shield)
     if ((kind === 'shield' || kind === 'pop') && this.#shellReady()) {
       if (kind === 'pop') {
@@ -272,6 +284,7 @@ export class SoldierView {
     const physics = this.world.physics
     if (!p.al && !this.dead) {
       this.dead = true
+      this.impact = new ImpactLean()
       if (physics) {
         this.model.freeze()
         const k = this.knock && now - this.knock.t < 1 ? this.knock : { dir: [-Math.sin(p.yw), 0, -Math.cos(p.yw)], power: RAGDOLL_PUSH.power }
@@ -325,6 +338,9 @@ export class SoldierView {
     const g = this.legs.step({ vx, vz, aimYaw: p.yw, snap: fired || !p.al, crouch: !!p.cr, sprint: !!p.sp }, fdt, STRIDES.strides, STRIDES.dirs)
     const aimYaw = g.aimYaw // the aim the body shows: it follows a flick over a moment (GAIT.aimRate)
     let { clip, rate, loop } = g
+    const floor = this.jump.air || Math.abs(vy) > 1.2 ? this.world.floorAt?.(p.x, p.z, p.y + 0.06, TUNING.body.radius) : p.y
+    const dip = this.jump.step(p.y - (floor ?? -Infinity), vy, fdt, p.al && !p.sl)
+    this.model.setLanding?.(0.075 * dip)
     let air = true // a slide, jump or death: the legs turn with the aim and are placed afresh after
     if (!p.al) {
       // the death clip always plays at its own speed (issue #1: it took the gait's rate, which is 0
@@ -334,7 +350,10 @@ export class SoldierView {
       rate = 1
     } else if (p.sl) {
       clip = 'slide'
-    } else if (Math.abs(vy) > JUMPING) {
+      rate = 1
+    } else if (this.jump.air) {
+      // Start at takeoff and hold the extension on a long fall.
+      rate = this.jump.elapsed < 0.74 ? 0.75 : 0
       clip = 'jump'
       loop = false
     } else air = false
@@ -342,29 +361,35 @@ export class SoldierView {
       this.legYaw = turnToward(this.legYaw ?? aimYaw, aimYaw, TURN_RATE, fdt)
       this.legs.place(this.legYaw)
     } else this.legYaw = g.legYaw
-    this.#leanInto(air ? null : vx, vz, fdt, wrapAngle(this.legYaw - (this.root.rotation.y ?? this.legYaw)))
+    this.#leanInto(air ? null : vx, vz, dip, fdt, wrapAngle(this.legYaw - (this.root.rotation.y ?? this.legYaw)))
     this.root.rotation.set(0, this.legYaw, 0)
     this.model.setTwist(p.al ? clamp(wrapAngle(aimYaw - this.legYaw), -GAIT.maxTwist, GAIT.maxTwist) : 0)
     this.model.setAim?.(p.pt ?? 0)
     const idle = clip === 'idle'
-    this.model.play(clip, { speed: idle ? rate * this.idle.pace : rate, loop, at: idle ? this.idle.at : 0, fade: clip === GAIT.stop.clip ? GAIT.stop.fade : undefined })
+    this.model.play(clip, { speed: idle ? rate * this.idle.pace : rate, loop, at: idle ? this.idle.at : clip === 'jump' ? 0.25 : 0, fade: clip === GAIT.stop.clip ? GAIT.stop.fade : undefined })
     // feet on ramps and steps (foot-plant.js), while they're on the ground: up close on High only
     const grounded = p.al && clip !== 'slide' && clip !== 'jump'
     this.model.setFooting(grounded && this.#feetPlanted() ? this.world.floorAt : null, p.y)
     // standing, the feet stay planted and step round as the body turns (pivot.js): within the full model's range
-    this.model.setPivot?.(grounded && !air && !this.legs.moving && !this.legs.braking && this.#cameraDistance() < LOD_DISTANCE)
+    const planted = grounded && !air && !this.legs.moving && !this.legs.braking && this.#cameraDistance() < LOD_DISTANCE
+    this.model.setPivot?.(planted)
+    this.model.setCarry?.({
+      ready: planted && idle && !p.cr,
+      sprint: !air && !!p.sp && this.legs.moving && !p.cr,
+      fired
+    }, fdt)
   }
 
   /** The chest leans into speed, starts, stops and turns (locomotion.js bodyLean), eased. (Standing, the ready stance's clip breathes.) */
-  #leanInto(vx, vz, fdt, turned) {
+  #leanInto(vx, vz, dip, fdt, turned) {
     const L = this.lean
     const dt = Math.max(fdt, 1e-3)
     const want = vx === null ? { forward: 0, side: 0 } : bodyLean({ vx, vz, ax: (vx - L.vel[0]) / dt, az: (vz - L.vel[1]) / dt, turnRate: turned / dt, legYaw: this.legYaw })
     L.vel = vx === null ? [0, 0] : [vx, vz]
     const k = (4 / GAIT.lean.time) ** 2 // a critically damped spring that settles in about `time`
-    L.forward = spring(L.forward[0], L.forward[1], want.forward, k, fdt)
+    L.forward = spring(L.forward[0], L.forward[1], want.forward + 0.115 * dip, k, fdt)
     L.side = spring(L.side[0], L.side[1], want.side, k, fdt)
-    this.model.setLean?.(L.forward[0], L.side[0])
+    if (this.dead) this.model.setLean?.(0, 0)
   }
 
   #feetPlanted() {
@@ -405,22 +430,25 @@ export class SoldierView {
     const S = TUNING.hitFeel.shell
     const weakAt = WEAK * TUNING.vitals.shield
     const weak = this.al && this.sh > 0 && this.sh < weakAt
+    this.wave.advance(dt)
     this.flickT += dt
     // an uneven flicker, stronger the closer it is to empty
     const flicker = weak ? Math.max(0, (S.weakPeak * 0.4 + S.weakPeak * 0.6 * (1 - this.sh / weakAt)) * (0.55 + 0.45 * Math.sin(this.flickT * 23) * Math.sin(this.flickT * 7.3))) : 0
     if (this.shieldShell && this.world.look?.tier !== 'light') {
       this.shellK = Math.max(0, this.shellK - dt / S.hitTime)
       let level = this.al ? Math.max(this.shellK, flicker) : 0
+      if (this.wave.mode === 1) level = Math.max(level, 0.7 * (1 - this.wave.phase))
+      if (this.wave.mode === 2) level = Math.max(level, 0.54 * Math.sin(Math.PI * this.wave.phase))
       let swell = 0
       let colour = SHIELD_GLOW
       if (this.popT > 0) {
         this.popT -= dt
         swell = 1 - Math.max(0, this.popT) / S.popTime
-        level = Math.max(level, 1.4 * (1 - swell * swell))
+        level = Math.max(level, 1.05 * (1 - swell ** 3))
         colour = Color3.Lerp(ARC, SHIELD_GLOW, swell)
       }
-      this.shieldShell.set(level, { colour, swell, near: this.#cameraDistance() < LOD_DISTANCE })
-      this.#glow(level * S.aura, colour)
+      this.shieldShell.set(level, { colour, swell, wave: this.wave, near: this.#cameraDistance() < LOD_DISTANCE })
+      this.#glow(level * S.aura * (swell > 0 ? 0.58 * (1 - swell) : 0.28), colour)
       if (this.shimmer) this.#clearOverlay()
       return
     }
@@ -515,8 +543,8 @@ export class SoldierRoster {
     this.views.clear()
   }
 
-  flash(id, kind) {
-    this.views.get(id)?.flash(kind)
+  flash(id, kind, point) {
+    this.views.get(id)?.flash(kind, point)
   }
 
   /**
