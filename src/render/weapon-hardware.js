@@ -56,7 +56,8 @@ function assembly(name, parent, material, build) {
   return mount(mesh, parent, material)
 }
 
-export function fitArmour(scene, limbs) {
+export function fitArmour(scene, limbs, team) {
+  const enamel = team === 'blue' ? [0.13, 0.46, 0.88] : [0.84, 0.21, 0.12]
   const mat = new StandardMaterial('fp-satin', scene)
   mat.specularColor.set(0.23, 0.26, 0.3)
   mat.specularPower = 48
@@ -76,7 +77,12 @@ export function fitArmour(scene, limbs) {
         const z = -78-i*40, w = 98+i*8
         plate(0,0,z,w,w+4,40,30,slate)
         plate(0,0,z+1,w+4,w+8,34,32,bright)
-        plate(0,0,z+2,w+6,w+10,27,33,[0.26,0.3,0.34])
+        plate(0,0,z+2,w+6,w+10,27,33,i === 0 ? steel : enamel)
+        // Small exposed metal edges on the raised ridges.
+        for (const x of [-1,1]) {
+          plate(x*14,(w+10)/2,z-8+i*2,7+i*2,2,2,0.6,bright)
+          plate(x*(w+6)/2,6-i*5,z-11,2,9+i*3,2,0.6,bright)
+        }
         plate(0,(w+10)/2,z,27,4,18,2,slate)
         plate(0,(w+14)/2,z,16,2,4,1,bright)
       }
@@ -84,18 +90,6 @@ export function fitArmour(scene, limbs) {
       plate(sign*49,0,-90,29,48,71,9,slate)
       for (let i=0;i<3;i++) plate(sign*64,0,-72-i*10,4,34,4,1,steel)
     })
-    // Finger bones run along local +Y and curl toward +Z. The rigid
-    // pads ride the back of each proximal phalanx, clear of the next joint.
-    for (const bone of limb.node.getDescendants(false)) {
-      if (!/^f_(index|middle|ring|pinky)\.01\.[LR]$/.test(bone.name)) continue
-      const small = bone.name.includes('pinky')
-      const w = small ? 14 : 17, h = small ? 15 : 21
-      assembly('knuckle-' + bone.name, bone, mat, plate => {
-        plate(0,6,-8,w,h,6,4,slate)
-        plate(0,6,-11,w-2,h-3,3,3,steel)
-        plate(0,5,-13,w-5,h-8,2,2,slate)
-      })
-    }
     assembly('glove-guard', limb.node, mat, plate => {
       plate(sign*12,-3,0,11,61,46,5,slate)
       for (let i=0;i<3;i++) {

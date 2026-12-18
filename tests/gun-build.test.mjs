@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { GRIPS } from '../src/core/tuning.js'
 
-const BUILT = ['hammer', 'smg', 'sidearm']
+const BUILT = ['hammer', 'smg', 'sidearm', 'carbine', 'scattergun', 'longshot']
 const root = new URL('../', import.meta.url)
 
 /** The JSON part of a .glb file. */
@@ -36,6 +36,18 @@ for (const code of BUILT) {
     for (const node of Object.keys(spec.nodes)) assert.ok(names.has(node), `node ${node}`)
     assert.ok(gltf.materials.some((m) => m.name === 'stripe'))
   })
+
+  if (spec.bake_contacts) {
+    test(`the ${code} model carries contact shading on solid parts only`, () => {
+      for (const mesh of gltf.meshes) {
+        for (const { attributes, material } of mesh.primitives) {
+          const name = gltf.materials[material].name
+          const solid = !['stripe', 'glass', 'counter'].includes(name)
+          assert.equal('COLOR_0' in attributes, solid, mesh.name)
+        }
+      }
+    })
+  }
 
   test(`the game holds the ${code} by its model's own points`, () => {
     const points = ['grip', 'fore', 'sight', 'muzzle', 'mag']

@@ -371,10 +371,13 @@ export class SoldierView {
     const grounded = p.al && clip !== 'slide' && clip !== 'jump'
     this.model.setFooting(grounded && this.#feetPlanted() ? this.world.floorAt : null, p.y)
     // standing, the feet stay planted and step round as the body turns (pivot.js): within the full model's range
-    const planted = grounded && !air && !this.legs.moving && !this.legs.braking && this.#cameraDistance() < LOD_DISTANCE
+    const close = grounded && this.#cameraDistance() < LOD_DISTANCE
+    const planted = close && !this.legs.moving && !this.legs.braking
     this.model.setPivot?.(planted)
     this.model.setCarry?.({
       ready: planted && idle && !p.cr,
+      crouch: close && !!p.cr,
+      moving: close && this.legs.moving,
       sprint: !air && !!p.sp && this.legs.moving && !p.cr,
       fired
     }, fdt)

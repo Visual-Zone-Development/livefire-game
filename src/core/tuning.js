@@ -390,7 +390,7 @@ export const GRIPS = {
   smg: { butt: [0, 0.015, -0.31], grip: [0, -0.043, -0.078], fore: [0, -0.039, 0.181], mag: [0, -0.078, 0.053], sight: [0, 0.134, 0.018], muzzle: [0, 0.053, 0.31], handR: { rot: [0.035, 0.19, 0], off: [0.033, -0.006, -0.028] }, handL: { rot: [-0.1, 0.06, 0.15], off: [-0.034, -0.009, -0.022] } },
   sidearm: { grip: [0, -0.048, -0.1], fore: [-0.03, -0.075, -0.095], mag: [0, -0.13, -0.108], sight: [0, 0.08, -0.115], muzzle: [0, 0.038, 0.15], hip: [0.1, -0.15, 0.42], reloadTilt: 0.92, handR: { rot: [0, 0.16, 0], off: [0.029, -0.002, -0.019] }, handL: { off: [0, 0.012, 0.01] } }, // two-handed: the left hand wraps under the right on the grip
   carbine: { butt: [0, 0.01, -0.43], grip: [0, -0.079, -0.059], fore: [0, -0.015, 0.267], mag: [0, -0.119, -0.188], sight: [0, 0.178, 0.03], muzzle: [0, 0.054, 0.425], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
-  scattergun: { butt: [0, 0, -0.41], grip: [0, -0.066, -0.141], fore: [0, -0.01, 0.15], mag: [0, 0, 0.047], sight: [0, 0.113, -0.057], muzzle: [0, 0.075, 0.401], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0.06] } },
+  scattergun: { butt: [0, 0, -0.41], grip: [0, -0.066, -0.141], fore: [0, -0.01, 0.15], mag: [0, -0.09, 0.047], sight: [0, 0.113, -0.057], muzzle: [0, 0.075, 0.401], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0.06] } },
   longshot: { butt: [0, -0.02, -0.65], grip: [0, -0.105, -0.329], fore: [0, -0.04, 0.0], mag: [0, -0.105, -0.15], sight: [0, 0.142, -0.164], muzzle: [0, 0.037, 0.635], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.043] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.045, 0] } },
   // The Hammer's points are its model's (concept/guns/hammer.json "points", in the game's axes: x, z, -y); tests/gun-build.test.mjs keeps them in step.
   hammer: { hip: [0.3, -0.25, 0.5], butt: [0, 0, -0.49], grip: [0, -0.22, -0.17], fore: [0, -0.19, 0.243], mag: [0, 0, -0.41], sight: [-0.145, 0.115, -0.165], muzzle: [0, 0.05, 0.62], handR: { rot: [0, 0.36, 0], off: [0.032, -0.008, -0.031] } }
@@ -449,17 +449,16 @@ export const FEEL = {
   // How stiff each of the viewmodel's springs is (spring.js; higher settles faster).
   springs: { view: 260, push: 420, gun: 380, sway: 90, dip: 195, zoom: 300, pose: 110 },
   gunWobble: 0.5, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
-  // Walking bob: steps a second (rate + perSpeed × speed), at full size from fullAt m/s; how far the
-  // gun sways side to side and dips per step (rig units).
-  bob: { rate: 6, perSpeed: 0.9, fullAt: 9.5, side: 0.02, dip: 0.022 },
+  // Stride clock in radians per second. Weapon-specific amplitudes live in first-person-feel.js.
+  bob: { rate: 6, perSpeed: 0.9, fullAt: 9.5 },
   recoil: {
-    smg: { kick: [0.006, 0.004, 0.03, 0.08], roll: 0.03, side: 0.004, shake: 0.05 },
-    sidearm: { kick: [0.028, 0.006, 0.075, 0.38], roll: 0.09, side: 0.01, shake: 0.35 },
-    carbine: { kick: [0.006, 0.002, 0.022, 0.055], roll: 0.018, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
-    scattergun: { kick: [0.05, 0.01, 0.13, 0.48], roll: 0.12, side: 0.018, shake: 0.7 },
-    longshot: { kick: [0.06, 0.008, 0.15, 0.42], roll: 0.1, side: 0.014, shake: 0.8 },
+    smg: { kick: [0.006, 0.004, 0.036, 0.062], roll: 0.017, side: 0.0025, shake: 0.05 },
+    sidearm: { kick: [0.028, 0.006, 0.082, 0.34], roll: 0.056, side: 0.01, shake: 0.35 },
+    carbine: { kick: [0.006, 0.002, 0.026, 0.05], roll: 0.012, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
+    scattergun: { kick: [0.05, 0.01, 0.145, 0.42], roll: 0.079, side: 0.018, shake: 0.7 },
+    longshot: { kick: [0.06, 0.008, 0.162, 0.37], roll: 0.055, side: 0.014, shake: 0.8 },
     // the gun's own kick is its firing clip (fp-clips.js HAMMER_FIRE); the springs add the view's jolt and a little shake on top
-    hammer: { kick: [0.12, 0.018, 0.04, 0.1], roll: 0.02, side: 0.006, shake: 1 }
+    hammer: { kick: [0.12, 0.018, 0.048, 0.085], roll: 0.016, side: 0.006, shake: 1 }
   },
   firePunch: { hammer: 0.03 }, // radians the field of view punches out on a shot, as on a kill (camera.js)
   // A blast near you jolts the view away from it: radians at its centre, fading to nothing by `reach`

@@ -208,12 +208,21 @@ export class SoldierRig {
   running = 0
   strideTurn = 0
 
-  setCarry({ ready, sprint, fired }, dt) {
+  crouched = 0
+  travel = 0
+  support = 0
+  #aimHold = 0
+
+  setCarry({ ready, sprint, fired, crouch = false, moving = false }, dt) {
     const follow = 1 - Math.exp(-dt * 15)
     this.ready += (Number(ready) - this.ready) * follow
+    this.crouched += (Number(crouch) - this.crouched) * follow
+    this.travel += (Number(moving) - this.travel) * follow
+    // Keep the stock seated between shots even if sprint packets overlap fire.
+    this.#aimHold = fired ? 0.16 : Math.max(0, this.#aimHold - dt)
     this.running += (Number(sprint) - this.running) * follow
-    if (fired || this.down) this.running = 0
-    if (this.down) this.ready = 0
+    if (this.#aimHold > 0) this.running = 0
+    if (this.down) this.ready = this.running = this.travel = this.crouched = this.#aimHold = 0
   }
 
   #stride() {
@@ -549,7 +558,11 @@ export class SoldierRig {
         hipsAt.has = true
       }
     }
-    const compression = this.landingDrop + 0.043*this.ready
+    this.support = 0
+    const compression = this.landingDrop + 0.043*this.ready + 0.018*this.crouched
+    // Reuse the floor solve for lateral weight transfer. Low detail keeps
+    // the baked stride without paying for another pair of leg solves.
+    const transfer = this.footingOn ? this.travel : 0
     const floorOn = this.footingOn && Boolean(footing)
     const on = ready && (floorOn || this.pivotOn || compression > 0.001) && this.pose.hold && !this.frozen && this.root.isEnabled()
     const step = this.dt / FEET.fade
@@ -582,17 +595,26 @@ export class SoldierRig {
     // standing and turning: each foot where the pivot has it (planted, or stepping on its arc)
     const steps = this.pivotOn ? this.pivot.step(at.map((a) => [a.foot[0], a.foot[2]]), this.dt) : null
     if (!steps) this.pivot.reset()
-    const drop = this.pelvis * w - compression
-    this.feetInfo = { w, pelvis: drop, offsets: this.footOff.map((o) => o * w), normals: this.footUp, plan, steps }
-    const moved = steps && steps.some((f, i) => f.lift > 0 || Math.abs(f.x - at[i].foot[0]) + Math.abs(f.z - at[i].foot[2]) > 1e-4)
-    const still = !moved && Math.abs(drop) < 1e-3 && this.footOff.every((o) => Math.abs(o) < 1e-3) && this.footUp.every((n) => n[1] > 0.9999)
-    if (still) return
-    // the pelvis down (a world drop, through its parent's scale and mirror)
-    footBack.copyFrom(hips.parent.getWorldMatrix())
-    footBack.invert()
-    hips.position.addInPlace(Vector3.TransformNormal(new Vector3(0, drop, 0), footBack))
     const yaw = this.root.rotation.y
     const forward = [Math.sin(yaw), 0, Math.cos(yaw)]
+    // Project the lower ankle onto the lateral axis, including cross-steps.
+    // Measure the clip before terrain offsets so stairs cannot fake a stride.
+    const left = at[0].foot, right = at[1].foot
+    const span = (left[0]-right[0])*forward[2] - (left[2]-right[2])*forward[0]
+    const lift = Math.tanh((right[1]-left[1])*11)
+    this.support = transfer*w*lift*Math.tanh(span*4)
+    const shift = 0.029*this.support
+    const setback = 0.035*this.crouched + 0.42*this.landingDrop
+    const drop = this.pelvis * w - compression - 0.012*Math.abs(this.support)
+    this.feetInfo = { w, pelvis: drop, offsets: this.footOff.map((o) => o * w), normals: this.footUp, plan, steps }
+    const moved = steps && steps.some((f, i) => f.lift > 0 || Math.abs(f.x - at[i].foot[0]) + Math.abs(f.z - at[i].foot[2]) > 1e-4)
+    const still = !moved && Math.abs(drop) + Math.abs(shift) + setback < 1e-3 && this.footOff.every((o) => Math.abs(o) < 1e-3) && this.footUp.every((n) => n[1] > 0.9999)
+    if (still) return
+    // Move the pelvis in world space, leaving both ankle targets in place.
+    footBack.copyFrom(hips.parent.getWorldMatrix())
+    footBack.invert()
+    const offset = new Vector3(shift*forward[2]-setback*forward[0], drop, -shift*forward[0]-setback*forward[2])
+    hips.position.addInPlace(Vector3.TransformNormal(offset, footBack))
     for (let i = 0; i < 2; i++) {
       refreshChain(legs[i][2])
       const f = at[i].foot
@@ -654,8 +676,8 @@ export class SoldierRig {
   #lean() {
     const n = this.spine[0]
     const by = (this.swing ? this.swing.push * MELEE.lean : 0) - (this.#kicked?.lean ?? 0) // a shot rocks the chest back
-    const forward = this.leanBy.forward + 0.085*this.ready + 0.042*this.running
-    const side = this.leanBy.side + 0.044*this.strideTurn
+    const forward = this.leanBy.forward + 0.085*this.ready + 0.074*this.running + 0.105*this.crouched
+    const side = this.leanBy.side + 0.044*this.strideTurn - 0.038*this.support
     if (!n || !this.pose.lean || !this.root.isEnabled() || Math.abs(by) + Math.abs(forward) + Math.abs(side) < 0.005) return
     refreshChain(n)
     if (Math.abs(by) >= 0.01) {
@@ -773,7 +795,7 @@ export class SoldierRig {
     let rot = Quaternion.RotationYawPitchRoll(this.#aimYaw, -this.aimPitch, 0)
     if (swing) rot = rot.multiply(Quaternion.FromEulerAngles(swing.pitch, swing.yaw * 0.6, swing.roll))
     const carry = !swing && this.running > 0.005 ? this.running : 0
-    if (carry) rot = rot.multiply(Quaternion.FromEulerAngles(0.32*carry, -0.39*carry, 0.16*carry + 0.055*this.strideTurn))
+    if (carry) rot = rot.multiply(Quaternion.FromEulerAngles(0.32*carry + 0.044*Math.abs(this.strideTurn), -0.39*carry + 0.053*this.strideTurn, 0.16*carry + 0.055*this.strideTurn))
     const kicked = this.#kicked
     if (kicked) rot = rot.multiply(Quaternion.FromEulerAngles(-kicked.pitch, 0, 0)) // the muzzle up
     const size = new Vector3(GUN_SCALE, GUN_SCALE, GUN_SCALE)

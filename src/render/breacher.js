@@ -51,27 +51,37 @@ export class BreacherFinish extends MaterialPluginBase {
         uniform sampler2D plateSampler;
         varying vec2 vPlate;
         vec3 plateDetail;
+        float steel, grain;
+        // Filter in screen space, but anchor the grain to the unposed suit.
+        float threadBand(float t) {
+          return sin(6.2831853*t)*(1.0-smoothstep(0.20,0.48,fwidth(t)));
+        }
         float glassCoverage(vec3 paint) {
           float dark = 1.0 - smoothstep(0.009, 0.035, max(paint.r,max(paint.g,paint.b)));
           float front = smoothstep(0.055,0.088,vSuitRest.z) * (1.0-smoothstep(0.084,0.101,abs(vSuitRest.x)));
-          float chin = smoothstep(1.593,1.607,vSuitRest.y);
-          return dark * front * chin * (1.0-smoothstep(1.683,1.696,vSuitRest.y));
+          // Sweep the gasket up at the cheeks, keeping the jaw hardware opaque.
+          float chin = smoothstep(1.601,1.608,vSuitRest.y - 0.028*smoothstep(0.034,0.079,abs(vSuitRest.x)));
+          return (1.0-step(-0.5,vPlate.x)) * dark * front * chin * (1.0-smoothstep(1.683,1.696,vSuitRest.y));
         }
       `,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
         float glass = glassCoverage(surfaceAlbedo);
         float paint = smoothstep(0.04,0.23,max(surfaceAlbedo.r,surfaceAlbedo.b) - surfaceAlbedo.g);
-        // Fine diagonal weave, fading before it can alias on distant figures.
-        float thread = dot(vSuitRest,vec3(155.,260.,125.));
-        float nearCloth = 1.0-smoothstep(0.23,0.5,fwidth(thread));
-        float weave = nearCloth * sin(6.2831853*thread);
-        surfaceAlbedo *= mix(0.74+0.13*weave,0.94,paint);
-        // Keep the original suit at (0,0) neutral, including the last mip.
+        float original = 1.0-step(-0.5,vPlate.x);
+        float cloth = original*(1.0-paint)*(1.0-glass);
+        float warp = threadBand(dot(vSuitRest,vec3(86.,145.,77.)));
+        float weft = threadBand(dot(vSuitRest,vec3(-86.,145.,-77.)));
+        surfaceAlbedo *= mix(0.94,0.76+0.09*warp+0.06*weft,cloth);
+        // Keep the original suit at (-1,-1) neutral, including the last mip.
         // Use projected area so narrow bevels retain a glint up close.
         vec2 du = dFdx(vPlate), dv = dFdy(vPlate);
         float visible = 1.0 - smoothstep(0.0008,0.006,abs(du.x*dv.y-du.y*dv.x));
         plateDetail = texture2D(plateSampler, vPlate).rgb * step(0.001,vPlate.x) * visible;
+        float hardware = (1.0-step(0.001,vPlate.x))*step(0.5,vPlate.y);
+        steel = max(hardware,plateDetail.r);
+        grain = threadBand(dot(vSuitRest,vec3(9.,231.,13.)));
         surfaceAlbedo = mix(surfaceAlbedo,vec3(0.38,0.42,0.46),plateDetail.r);
+        surfaceAlbedo *= 1.0+steel*0.12*grain;
         surfaceAlbedo = mix(surfaceAlbedo,vec3(0.83,0.85,0.77),plateDetail.g);
         surfaceAlbedo *= 1.0-plateDetail.b;
       `,
@@ -79,25 +89,29 @@ export class BreacherFinish extends MaterialPluginBase {
         float coating = smoothstep(0.04,0.23,max(surfaceAlbedo.r,surfaceAlbedo.b)-surfaceAlbedo.g);
         float lens = glassCoverage(surfaceAlbedo);
         metallicRoughness.g = mix(mix(0.88,clamp(metallicRoughness.g*0.72,0.38,0.63),coating),0.26,lens);
-        metallicRoughness.r = mix(mix(0.02,0.21,coating),0.72,plateDetail.r);
-        metallicRoughness.g = mix(metallicRoughness.g,0.36,plateDetail.r);
+        metallicRoughness.r = mix(mix(0.02,0.21,coating),0.74,steel);
+        metallicRoughness.g = mix(metallicRoughness.g,0.35+0.09*grain,steel);
       `,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
         // A cool sky over a darker ground reflected in the curved faceplate.
         vec3 ray = reflect(-viewDirectionW,normalW);
         float edge = 1.0-clamp(dot(viewDirectionW,normalW),0.0,1.0);
         float key = max(0.0,dot(ray,normalize(vec3(-0.45,0.83,0.33))));
-        finalEmissive += (1.0-glass)*vec3(0.68,0.81,1.0)*(0.115*edge*edge+0.22*pow(key,22.0));
-        finalEmissive += plateDetail.r * vec3(0.16,0.19,0.22) * (0.6+key);
-        float horizon = (vSuitRest.y-1.636)*12.0 + 0.24*ray.y + 8.0*vSuitRest.x*vSuitRest.x;
+        float sky = smoothstep(-0.18,0.48,ray.y);
+        float satin = (0.065+0.07*sky)*edge*edge+0.18*pow(key,22.0);
+        float metal = 0.045+0.16*sky+0.27*pow(key,44.0)+0.11*edge*edge;
+        finalEmissive += (1.0-glass)*vec3(0.68,0.81,1.0)*mix(satin*(1.0-0.75*cloth),metal,steel);
+        float horizon = (vSuitRest.y-1.636)*12.0 + 0.13*ray.y + 9.0*vSuitRest.x*vSuitRest.x;
         float skyBand = smoothstep(-0.12,0.25,horizon);
-        float glint = 1.0-smoothstep(0.0,0.085,abs(horizon-0.19));
+        float glint = 0.38*(1.0-smoothstep(0.0,0.115,abs(horizon-0.19)));
+        float browShade = 1.0-0.64*smoothstep(1.663,1.688,vSuitRest.y);
+        float reflection = pow(key,38.0) + 0.24*edge*edge;
         #ifdef BREACHER_BLUE
           vec3 tint = vec3(0.015,0.46,0.78);
         #else
           vec3 tint = vec3(0.92,0.34,0.032);
         #endif
-        finalEmissive += glass*(tint*(0.11+0.77*skyBand)+vec3(0.31,0.37,0.42)*glint);
+        finalEmissive += glass*browShade*(tint*(0.12+0.84*skyBand)+vec3(0.36,0.41,0.47)*(glint+reflection));
       `
     }
   }

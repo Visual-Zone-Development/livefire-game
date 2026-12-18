@@ -210,11 +210,13 @@ test('jump tuck follows world height and landing bends the knees without lowerin
   rig.update(0.25)
   scene.render()
   const y = rig.hips.absolutePosition.y
+  const z = rig.hips.absolutePosition.z
   const soles = rig.legs.map((leg) => leg[2].absolutePosition.y)
   rig.setLanding(0.075)
   rig.update(0.065)
   scene.render()
   assert.ok(Math.abs(y - rig.hips.absolutePosition.y - 0.075) < 0.005)
+  assert.ok(Math.abs(z - rig.hips.absolutePosition.z - 0.0315) < 0.005)
   rig.legs.forEach((leg, i) => assert.ok(Math.abs(leg[2].absolutePosition.y - soles[i]) < 0.02))
   rig.dispose()
 })
@@ -227,7 +229,7 @@ test('Breacher plates share the animated mesh, weights and draw call at both dis
   const original = meshes.map(m => m.getTotalVertices())
   const starts = meshes.map(m => m.getTotalIndices())
   const bones = asset.skeletons[0].bones
-  for (const [i, name] of [[1,'LeftUpLeg'],[2,'LeftLeg'],[5,'RightUpLeg'],[6,'RightLeg'],[10,'Spine01'],[12,'LeftShoulder'],[13,'LeftArm'],[17,'Head'],[20,'RightShoulder'],[21,'RightArm']]) {
+  for (const [i, name] of [[0,'Hips'],[1,'LeftUpLeg'],[2,'LeftLeg'],[5,'RightUpLeg'],[6,'RightLeg'],[9,'Spine02'],[10,'Spine01'],[12,'LeftShoulder'],[13,'LeftArm'],[17,'Head'],[20,'RightShoulder'],[21,'RightArm']]) {
     assert.equal(bones.find(b => b.getIndex() === i)?.name, name)
   }
   fitPlates(asset)
@@ -238,6 +240,10 @@ test('Breacher plates share the animated mesh, weights and draw call at both dis
     assert.equal(mesh.subMeshes[0].indexCount, mesh.getTotalIndices())
     const indices = mesh.getIndices()
     const positions = mesh.getVerticesData('position')
+    const detail = mesh.getVerticesData('uv2')
+    // Only original helmet texels may contribute to the reflective visor.
+    assert.ok(detail.slice(0, original[i] * 2).every(v => v < 0))
+    assert.ok(detail.slice(original[i] * 2).every(v => v >= 0))
     const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
     const vertex = j => Vector3.FromArray(positions, indices[j] * 3)
     for (let j = starts[i]; j < indices.length; j += 3) {
@@ -255,15 +261,88 @@ test('Breacher plates share the animated mesh, weights and draw call at both dis
   asset.dispose()
 })
 
+test('Breacher upper shells face out and keep each seam attached to its plate', async () => {
+  const { buildPlates } = await import('../src/render/breacher-plates.js')
+  for (const detailed of [false, true]) {
+    const { positions, normals, matricesIndices, matricesWeights, uvs2 } = buildPlates(detailed)
+    const shells = new Set()
+    for (let i = 0; i < positions.length / 3; i++) {
+      const x = positions[3*i], shoulder = x > 0 ? 12 : 20
+      const bone = matricesIndices[4*i], next = matricesIndices[4*i+1]
+      if (![12,14,20,22].includes(bone)) continue
+      const cuff = bone === shoulder+2, chest = next === 10
+      assert.equal(bone, cuff ? shoulder+2 : shoulder)
+      assert.equal(next, cuff ? 0 : chest ? 10 : shoulder+1)
+      assert.equal(matricesWeights[4*i], cuff ? 1 : chest ? 0.36 : 0.58)
+      // Exclude seam walls, chamfers and the back of each shell.
+      const u = uvs2[2*i], v = uvs2[2*i+1]
+      if (u === 0 || v > 0.5) continue
+      assert.ok(chest ? normals[3*i+2] > 0.8 : normals[3*i]*Math.sign(x) > 0.8)
+      shells.add(bone + '/' + next)
+    }
+    assert.equal(shells.size, 6)
+  }
+})
+
+test('Breacher leg guards follow their own leg and stay clear of the knee hinge', async () => {
+  const { buildPlates } = await import('../src/render/breacher-plates.js')
+  for (const detailed of [false, true]) {
+    const { positions, matricesIndices, matricesWeights } = buildPlates(detailed)
+    const thighs = new Set(), shins = new Set()
+    for (let i = 0; i < positions.length / 3; i++) {
+      const x = positions[i*3], y = positions[i*3+1]
+      const thigh = x > 0 ? 1 : 5
+      if (y > 0.61 && y < 0.89) {
+        assert.equal(matricesIndices[i*4], thigh)
+        assert.equal(matricesWeights[i*4], 1)
+        thighs.add(thigh)
+      }
+      if (y > 0.25 && y < 0.45) {
+        assert.ok(Math.abs(x) < 0.29, "no stacked outer calf shell")
+        assert.equal(matricesIndices[i*4], thigh + 1)
+        assert.equal(matricesWeights[i*4], 1)
+        shins.add(thigh)
+      }
+    }
+    assert.equal(thighs.size, 2)
+    assert.equal(shins.size, 2)
+  }
+})
+
+test('knee shells bridge the hinge and boot guards stay above the sole at both distances', async () => {
+  const { buildPlates } = await import('../src/render/breacher-plates.js')
+  for (const detailed of [true, false]) {
+    const { positions, matricesIndices, matricesWeights } = buildPlates(detailed)
+    const joints = new Set()
+    for (let i=0; i<positions.length/3; i++) {
+      const [x,y,z] = positions.slice(3*i,3*i+3)
+      const thigh = x > 0 ? 1 : 5, foot = thigh+2
+      const [primary, secondary] = matricesIndices.slice(4*i,4*i+2)
+      if (y > 0.45 && y < 0.61 && z > 0.06) {
+        assert.deepEqual([primary,secondary],[thigh+1,thigh])
+      } else if (y < 0.22) {
+        assert.ok(y > 0.01)
+        assert.equal(primary,foot)
+        assert.equal(secondary,z > 0.05 ? foot+1 : thigh+1)
+      } else continue
+      assert.ok(matricesWeights[4*i] > 0 && matricesWeights[4*i] < 1)
+      joints.add(primary + '/' + secondary)
+    }
+    assert.equal(joints.size, 6)
+  }
+})
+
 test('Breacher wear stays inside its atlas tiles and the shoulder stencil is close-up only', async () => {
   const { buildPlates } = await import('../src/render/breacher-plates.js')
   for (const detailed of [true, false]) {
-    const { uvs2, positions, indices } = buildPlates(detailed)
+    const { uvs2, positions, indices, matricesIndices } = buildPlates(detailed)
+    assert.ok(!matricesIndices.includes(17), 'keep added hardware off the helmet')
     assert.equal(uvs2.length, positions.length / 3 * 2)
     const tiles = new Set()
     const tile = i => {
       const x = uvs2[2*i] * 1024, y = uvs2[2*i+1] * 512
       if (x === 0 && y === 0) return -1
+      if (x === 0 && y === 512) return -2 // brushed alloy
       assert.ok(x%256 >= 20 && x%256 <= 236 && y%256 >= 20 && y%256 <= 236)
       return Math.floor(x/256) + 4*Math.floor(y/256)
     }
@@ -274,7 +353,7 @@ test('Breacher wear stays inside its atlas tiles and the shoulder stencil is clo
       tiles.add(first)
     }
     assert.equal(tiles.has(1), detailed)
-    assert.ok(tiles.has(7) && tiles.has(-1))
+    assert.ok(tiles.has(7) && tiles.has(-1) && tiles.has(-2))
   }
 })
 
@@ -310,6 +389,12 @@ test('ready stance plants both boots, sprint alternates shoulders and firing res
   frame(false, false, true)
   assert.equal(rig.strideTurn, 0)
   assert.ok(Math.abs(aim()-readyAim) < 0.01)
+  for (let i=0; i<8; i++) {
+    frame(false, true)
+    assert.ok(Math.abs(aim()-readyAim) < 0.01)
+  }
+  for (let i=0; i<20; i++) frame(false, true)
+  assert.ok(aim() < readyAim - 0.2)
   rig.dispose()
 })
 
@@ -332,7 +417,76 @@ test('Breacher proportions broaden the shoulders while the helmet, hands and boo
     if (y > 1.35 && y < 1.5) shoulder = Math.max(shoulder, gain)
     if (y > 1.06 && y < 1.15) cuff = Math.max(cuff, gain)
   }
-  assert.ok(shoulder > 0.025 && shoulder < 0.04)
-  assert.ok(cuff > 0.008 && cuff < 0.025)
+  assert.ok(shoulder > 0.011 && shoulder < 0.018)
+  assert.ok(cuff > 0.004 && cuff < 0.012)
   asset.dispose()
+})
+
+test('glove pads move with the first two segments of each finger in one skinned mesh', async () => {
+  const { fitFingerPads } = await import('../src/render/glove-pads.js')
+  for (const side of ['left','right']) {
+    const asset = await glb('fp_arm_' + side + '.glb')
+    const hand = asset.meshes.find(m => m.name === 'hand')
+    const start = hand.getTotalVertices()
+    fitFingerPads(hand)
+    assert.equal(hand.subMeshes.length, 1)
+    assert.equal(hand.subMeshes[0].indexCount, hand.getTotalIndices())
+    const joints = hand.getVerticesData('matricesIndices')
+    const weights = hand.getVerticesData('matricesWeights')
+    const positions = hand.getVerticesData('position')
+    const fingers = new Set()
+    for (let i=start; i<hand.getTotalVertices(); i++) {
+      const bone = hand.skeleton.bones.find(b => b.getIndex() === joints[4*i])
+      fingers.add(bone.name)
+      assert.match(bone.name, /^f_(index|middle|ring|pinky)\.0[12]\.[LR]$/)
+      assert.equal(weights[4*i], 1)
+      assert.ok(positions[3*i+2] > 0.015 && positions[3*i+2] < 0.115)
+    }
+    assert.equal(fingers.size, 8)
+    asset.dispose()
+  }
+})
+
+test('elbow guards bridge the upper and lower arm on both sides and distances', async () => {
+  const { buildPlates } = await import('../src/render/breacher-plates.js')
+  for (const detailed of [false,true]) {
+    const { positions, matricesIndices, matricesWeights } = buildPlates(detailed)
+    const arms = new Set()
+    for (let i=0; i<positions.length/3; i++) {
+      const upper = matricesIndices[4*i]
+      if (upper !== 13 && upper !== 21) continue
+      assert.equal(matricesIndices[4*i+1], upper+1)
+      assert.ok(matricesWeights[4*i] > 0.4 && matricesWeights[4*i] < 0.6)
+      assert.ok(positions[3*i+2] < -0.05)
+      arms.add(upper)
+    }
+    assert.equal(arms.size, 2)
+  }
+})
+
+test('strafe shifts weight between feet and crouch sinks back without sliding the boots', async () => {
+  const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  if (!scene.activeCamera) new FreeCamera('cam', new Vector3(0, 1.6, -4), scene)
+  scene.useConstantAnimationDeltaTime = true
+  const rig = new SoldierRig(lib, 'blue')
+  rig.setGun('smg')
+  rig.setFooting(() => 0)
+  const frame = (moving, crouch) => {
+    rig.setCarry({ ready:false, sprint:false, moving, crouch }, 1/60)
+    rig.update(1/60)
+    scene.render()
+    return rig.support
+  }
+  rig.play('strafe_right', { speed: 2 })
+  const steps = Array.from({ length: 90 }, () => frame(true,false))
+  assert.ok(Math.min(...steps) < -0.1 && Math.max(...steps) > 0.1)
+  rig.play('crouch_walk', { speed: 0 })
+  for (let i=0;i<40;i++) frame(false,false)
+  const soles = rig.legs.map(leg => leg[2].absolutePosition.clone())
+  const hip = rig.hips.absolutePosition.clone()
+  for (let i=0;i<40;i++) frame(false,true)
+  assert.ok(hip.z - rig.hips.absolutePosition.z > 0.03)
+  rig.legs.forEach((leg,i) => assert.ok(leg[2].absolutePosition.subtract(soles[i]).length() < 0.01))
+  rig.dispose()
 })

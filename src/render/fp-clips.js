@@ -85,8 +85,8 @@ const HAMMER_RELOAD = {
   gun: {
     yaw: [[0, 0], [0.16, 0.45], [0.86, 0.45], [1, 0]],
     pitch: [[0, 0], [0.16, -0.42], [0.35, -0.42], [0.39, -0.56], [0.43, -0.38], [0.47, -0.42], [0.58, -0.42], [0.64, -0.36], [0.72, -0.42], [0.77, -0.43], [0.785, -0.52], [0.82, -0.39], [0.85, -0.42], [0.875, -0.36], [0.96, 0]],
-    roll: [[0, 0], [0.16, 0.3], [0.88, 0.3], [1, 0]],
-    drop: [[0, 0], [0.07, 0.1], [0.16, -0.2], [0.2, -0.16], [0.26, -0.16], [0.3, -0.2], [0.35, -0.2], [0.39, -0.24], [0.43, -0.19], [0.47, -0.2], [0.58, -0.2], [0.64, -0.17], [0.72, -0.2], [0.81, -0.16], [0.87, -0.16], [0.94, 0.22], [1, 0]],
+    roll: [[0, 0], [0.16, 0.3], [0.86, 0.3], [0.96, -0.025], [1, 0]],
+    drop: [[0, 0], [0.07, 0.1], [0.16, -0.2], [0.2, -0.16], [0.26, -0.16], [0.3, -0.2], [0.35, -0.2], [0.39, -0.24], [0.43, -0.19], [0.47, -0.2], [0.58, -0.2], [0.64, -0.17], [0.72, -0.2], [0.81, -0.16], [0.87, -0.16], [0.94, 0.085], [1, 0]],
     side: [[0, 0], [0.16, 0], [0.88, 0], [1, 0]],
     push: [[0, 0], [0.16, 0.15], [0.77, 0.15], [0.785, 0.18], [0.82, 0.14], [0.85, 0.15], [0.93, 0.2], [0.975, 0]] // back to its distance first, then it rises (no lunge at you)
   },
@@ -135,7 +135,7 @@ const HAMMER_FIRE = {
 // Move the support
 // hand relative to each grip, clear the housing on the way down, then let
 // the palm open briefly as it presses home. Sound and motion share the keys.
-function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn }) {
+function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn, twist = -0.18 }) {
   const pull = out + 0.14
   const ready = seat - 0.14
   const grip = out - 0.035
@@ -145,8 +145,10 @@ function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn }) {
     gun: {
       roll: [[0, 0], [grip, roll], [pull, roll * 0.8], [seat, roll], [settle, roll * 0.58], [1, 0]],
       yaw: [[0, 0], [out, yaw], [ready, yaw * 0.65], [seat, yaw], [1, 0]],
-      pitch: [[0, 0], [grip, -0.14], [pull, 0.055], [seat, -0.12], [settle, -0.17], [1, 0]],
-      drop: [[0, 0], [out, -lift], [pull, 0.034], [ready, 0.03], [seat, -lift], [1, 0]],
+      pitch: [[0, 0], [grip, -0.14], [pull, -0.035], [seat - 0.025, -0.075],
+        [seat + 0.025, -0.15], [settle, -0.055], [settle + 0.05, 0.018], [1, 0]],
+      drop: [[0, 0], [out, -lift], [pull, -lift * 0.45], [seat - 0.02, -lift * 0.68],
+        [seat + 0.025, -lift * 1.1], [settle, -lift * 0.3], [settle + 0.05, 0.008], [1, 0]],
       side: [[0, 0], [out, -0.05], [pull, -0.02], [seat, -0.055], [1, 0]],
       push: [[0, 0], [out, -0.03], [pull, -0.055], [seat, -0.025], [settle, -0.04], [1, 0]]
     },
@@ -155,6 +157,8 @@ function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn }) {
       grab: [[0, ZERO]],
       off: [[0, ZERO], [out, ZERO], [pull, reach], [ready, [reach[0] * 0.5, reach[1], 0]],
         [seat, [0, 0.012, 0]], [seat + 0.035, ZERO], [1, ZERO]],
+      twist: [[0.08, 0], [(0.08 + grip) / 2, twist], [grip, 0],
+        [seat + 0.035, 0], [(seat + settle) / 2 + 0.035, twist * 0.8], [settle + 0.035, 0]],
       turn: [[0.08, ZERO], [grip, turn], [seat, turn], [settle + 0.035, ZERO]],
       flat: [[seat - 0.075, 0], [seat, 0.42], [settle, 0]]
     }
@@ -164,9 +168,16 @@ function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn }) {
 // Keep the glove on the moving magazine. It clears the well vertically
 // before the hand draws it out of view, then returns on the insertion line.
 const SMG_RELOAD = reloadClip({ out: 0.26, seat: 0.65, settle: 0.83, roll: -0.54, yaw: -0.38, lift: 0.072, reach: ZERO, turn: [0.02, -0.08, -0.14] })
+// Hold the receiver up through extraction. The seat gives it a short
+// upward knock, then the shoulder catches the stock as the bolt closes.
+SMG_RELOAD.gun.drop = [[0, 0], [0.22, -0.068], [0.37, -0.041], [0.57, -0.056],
+  [0.63, -0.048], [0.67, -0.079], [0.73, -0.055], [0.9, 0.009], [1, 0]]
+SMG_RELOAD.gun.pitch = [[0, 0], [0.22, -0.12], [0.39, -0.045], [0.63, -0.08],
+  [0.675, -0.145], [0.78, -0.095], [0.9, 0.026], [1, 0]]
+SMG_RELOAD.hand.twist = [[0.08, 0], [0.15, -0.24], [0.225, 0], [0.685, 0], [0.77, -0.19], [0.865, 0]]
 SMG_RELOAD.parts.clip = { pos: [
-  [0.26, ZERO], [0.32, [0, -0.066, 0]], [0.42, [-0.095, -0.265, -0.09]],
-  [0.48, [-0.078, -0.26, -0.02]], [0.575, [0, -0.075, 0]], [0.65, ZERO]
+  [0.26, ZERO], [0.32, [0, -0.066, 0]], [0.42, [-0.105, -0.33, -0.09]],
+  [0.48, [-0.078, -0.315, -0.02]], [0.575, [0, -0.075, 0]], [0.65, ZERO]
 ] }
 SMG_RELOAD.hand.off = [
   [0.08, ZERO], [0.15, [-0.05, -0.045, 0]], [0.225, ZERO],
@@ -176,7 +187,7 @@ SMG_RELOAD.hand.off = [
 
 // The support hand drops to the magazine floor plate before extracting it.
 // Keep it on the magazine until the palm taps it home.
-const SIDEARM_RELOAD = reloadClip({ out: 0.22, seat: 0.61, settle: 0.79, roll: -0.64, yaw: -0.43, lift: 0.063, reach: ZERO, turn: [-0.18, 0.12, -0.3] })
+const SIDEARM_RELOAD = reloadClip({ twist: -0.12, out: 0.22, seat: 0.61, settle: 0.79, roll: -0.64, yaw: -0.43, lift: 0.063, reach: ZERO, turn: [-0.18, 0.12, -0.3] })
 SIDEARM_RELOAD.parts.clip = { pos: [
   [0.22, ZERO], [0.31, [0, -0.123, 0]], [0.365, [-0.05, -0.25, -0.045]],
   [0.445, [-0.07, -0.255, -0.02]], [0.515, [0, -0.134, 0]], [0.61, ZERO]
@@ -187,12 +198,59 @@ SIDEARM_RELOAD.hand.off = [
   [0.72, [-0.025, -0.016, 0]], [0.825, ZERO]
 ]
 
+// Sweep outside the firing hand to reach the rear magazine.
+const CARBINE_RELOAD = reloadClip({ twist: -0.26, out: 0.32, seat: 0.69, settle: 0.88, roll: -0.55, yaw: -0.46, lift: 0.085, reach: ZERO, turn: [0.05, -0.15, -1.04] })
+CARBINE_RELOAD.parts.clip = { pos: [
+  [0.32, ZERO], [0.38, [0, -0.09, 0]], [0.465, [-0.08, -0.26, -0.04]],
+  [0.535, [-0.09, -0.26, 0]], [0.615, [0, -0.098, 0]], [0.69, ZERO]
+] }
+CARBINE_RELOAD.hand.off = [
+  [0.08, ZERO], [0.195, [-0.115, -0.055, 0]], [0.285, ZERO],
+  [0.67, ZERO], [0.69, [0, 0.009, 0]], [0.725, ZERO],
+  [0.81, [-0.115, -0.055, 0]], [0.915, ZERO]
+]
+
+// The receiver lifts first, then the weight of the barrel pulls it past rest.
+const SCATTER_FIRE = {
+  len: 0.46,
+  gun: {
+    pitch: [[0, 0], [0.048, -0.078], [0.13, -0.037], [0.26, 0.016], [0.46, 0]],
+    push: [[0, 0], [0.042, -0.036], [0.19, 0.007], [0.36, 0]],
+    roll: [[0, 0], [0.065, -0.042], [0.22, 0.011], [0.4, 0]]
+  }
+}
+
+const SCATTER_RELOAD = reloadClip({ twist: -0.21, out: 0.28, seat: 0.72, settle: 0.88, roll: -0.61, yaw: -0.34, lift: 0.081, reach: ZERO, turn: [0.07, -0.12, -1.05] })
+// Offset the forward palm seat when the hand rotates onto the wide magazine.
+SCATTER_RELOAD.hand.grab = [[0, [0, 0.01, -0.079]]]
+SCATTER_RELOAD.parts.clip = { pos: [
+  [0.28, ZERO], [0.35, [0, -0.085, 0]], [0.435, [-0.102, -0.30, -0.075]],
+  [0.53, [-0.085, -0.29, -0.02]], [0.65, [0, -0.09, 0]], [0.72, ZERO]
+] }
+SCATTER_RELOAD.hand.off = [
+  [0.08, ZERO], [0.165, [-0.088, -0.058, 0]], [0.245, ZERO],
+  [0.70, ZERO], [0.72, [0, 0.011, 0]], [0.755, ZERO],
+  [0.83, [-0.08, -0.048, 0]], [0.915, ZERO]
+]
+
+const LONGSHOT_RELOAD = reloadClip({ twist: -0.16, out: 0.34, seat: 0.74, settle: 0.9, roll: -0.46, yaw: -0.28, lift: 0.078, reach: ZERO, turn: [0.05, -0.09, -1.05] })
+LONGSHOT_RELOAD.hand.grab = [[0, [0, 0.006, -0.022]]]
+LONGSHOT_RELOAD.parts.clip = { pos: [
+  [0.34, ZERO], [0.41, [0, -0.096, 0]], [0.49, [-0.09, -0.29, -0.07]],
+  [0.56, [-0.08, -0.28, -0.04]], [0.66, [0, -0.09, 0]], [0.74, ZERO]
+] }
+LONGSHOT_RELOAD.hand.off = [
+  [0.08, ZERO], [0.19, [-0.085, -0.05, 0]], [0.305, ZERO],
+  [0.72, ZERO], [0.74, [0, 0.009, 0]], [0.775, ZERO],
+  [0.86, [-0.085, -0.05, 0]], [0.935, ZERO]
+]
+
 export const FP_CLIPS = {
   smg: { reload: SMG_RELOAD },
   sidearm: { reload: SIDEARM_RELOAD },
-  carbine: { reload: reloadClip({ out: 0.32, seat: 0.69, settle: 0.88, roll: 0.64, yaw: 0.22, lift: 0.04, reach: [-0.115, -0.24, -0.015], turn: [0.25, -0.26, -0.46] }) },
-  scattergun: { reload: reloadClip({ out: 0.28, seat: 0.72, settle: 0.88, roll: 0.75, yaw: -0.045, lift: 0.021, reach: [-0.1, -0.32, -0.09], turn: [0.18, 0.1, -0.56] }) },
-  longshot: { reload: reloadClip({ out: 0.34, seat: 0.74, settle: 0.9, roll: 0.43, yaw: 0.18, lift: 0.025, reach: [-0.07, -0.3, -0.12], turn: [0.22, -0.12, -0.22] }) },
+  carbine: { reload: CARBINE_RELOAD },
+  scattergun: { reload: SCATTER_RELOAD, fire: SCATTER_FIRE },
+  longshot: { reload: LONGSHOT_RELOAD },
   hammer: { reload: HAMMER_RELOAD, fire: HAMMER_FIRE }
 }
 

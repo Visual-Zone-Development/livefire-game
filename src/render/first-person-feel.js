@@ -62,23 +62,6 @@ export function swapPose(progress) {
   return { draw, lower, side: arc * 0.028, roll: arc * -0.13 }
 }
 
-// The support arm swings with the stride. Slide entry compresses the arms,
-// then relaxes into a lower carry. The signed landing spring rebounds once.
-export function carryPose(phase, stride, sprint, slide, dip, reduced) {
-  const motion = reduced ? 0.25 : 1
-  const swing = Math.sin(phase) * stride * sprint * motion
-  const rise = Math.sin(2 * phase) * stride * sprint * motion
-  const impact = dip * motion
-  return {
-    side: 0.022 * swing - 0.032 * slide,
-    lift: 0.012 * rise - 0.036 * slide + 0.55 * impact,
-    push: 0.018 * rise - 0.042 * slide + 0.26 * impact,
-    pitch: 0.033 * rise - 0.78 * impact - 0.055 * slide,
-    yaw: 0.072 * swing - 0.06 * slide,
-    roll: -0.064 * swing + 0.28 * impact
-  }
-}
-
 // Filter actual body velocity in world space. Turning in place already has
 // its own look sway. The spring rates give a short pull on starts and stops.
 const unit = x => Math.max(-1, Math.min(1, x))
@@ -121,5 +104,41 @@ export class CarryInertia {
       yaw: weight * (-0.043 * pull + 0.055 * run),
       roll: weight * (0.079 * strafe + 0.035 * pull + 0.082 * slide - 0.05 * run)
     }
+  }
+}
+
+
+// Sprint offsets are in rig units and radians. Heavier barrels trail the
+// footfall longer, with less lateral swing and a longer wrist recovery.
+const handling = {
+  smg:        { delay: 0.38, swing: 1,    lower: 0.055, tuck: 0.034, pitch: 0.21, yaw: 0.49, roll: 0.32, brace: 0.075, recovery: 0.18 },
+  sidearm:    { delay: 0.23, swing: 1.12, lower: 0.046, tuck: 0.065, pitch: 0.31, yaw: 0.26, roll: 0.22, brace: 0.065, recovery: 0.14 },
+  carbine:    { delay: 0.48, swing: 0.88, lower: 0.061, tuck: 0.045, pitch: 0.18, yaw: 0.51, roll: 0.34, brace: 0.058, recovery: 0.19 },
+  scattergun: { delay: 0.61, swing: 0.79, lower: 0.066, tuck: 0.048, pitch: 0.23, yaw: 0.45, roll: 0.29, brace: 0.12,  recovery: 0.31 },
+  longshot:   { delay: 0.74, swing: 0.67, lower: 0.071, tuck: 0.039, pitch: 0.16, yaw: 0.39, roll: 0.23, brace: 0.095, recovery: 0.36 },
+  hammer:     { delay: 0.85, swing: 0.52, lower: 0.043, tuck: 0.018, pitch: 0.14, yaw: 0.18, roll: 0.12, brace: 0.08,  recovery: 0.44 }
+}
+
+export function wristBrace(code, age, toMag, toHand) {
+  const { brace, recovery } = handling[code] ?? handling.smg
+  if (age <= 0 || age >= recovery) return 0
+  return brace * Math.sin(Math.PI * age / recovery) * (1 - toMag) * (1 - toHand)
+}
+
+export function weaponCarry(code, phase, stride, sprint, slide, dip, reduced, breath, sprintRate, zoom = 0) {
+  const h = handling[code] ?? handling.smg
+  const impact = dip * (reduced ? 0.25 : 1)
+  const weight = (reduced ? 0.25 : 1) * (1 - zoom * 0.85)
+  const step = stride * weight * h.swing
+  const swing = Math.sin(phase - h.delay) * step
+  const rise = Math.cos(phase * 2 - h.delay - 0.17) * step
+  const transition = unit(sprintRate / 4) * weight
+  return {
+    side: swing * (0.012 + 0.017 * sprint) - sprint * 0.046 - 0.032 * slide,
+    lift: -(step + rise) * 0.007 - sprint * h.lower - 0.036 * slide + 0.55 * impact,
+    push: 0.012 * rise + breath.lift * 0.9 - sprint * h.tuck - 0.024 * transition - 0.042 * slide + 0.26 * impact,
+    pitch: 0.018 * rise - breath.lift * 1.55 + sprint * h.pitch + 0.048 * transition - 0.78 * impact - 0.055 * slide,
+    yaw: swing * (0.022 + 0.043 * sprint) - sprint * h.yaw - 0.06 * slide,
+    roll: Math.cos(phase) * step * (0.027 + 0.036 * sprint) + sprint * h.roll + 0.28 * impact
   }
 }

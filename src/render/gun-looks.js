@@ -18,8 +18,8 @@ export const GUN_FINISH = {
 
 // Not the sheet's orange-red: that is the Red team's colour, and a Blue soldier would carry an enemy-coloured line.
 // Not white either: the painted edge wear is pale, and a pale stripe is one more scratch. Mint is no team's colour.
-const STARTER = { accent: '#7dffb4', glow: 0.5 }
-const PICKUP = { accent: '#ffc845', glow: 0.6 } // pickup-gold: gold only ever means "pickup" (DESIGN.md)
+const STARTER = { accent: '#7dffb4', glow: 0.28 }
+const PICKUP = { accent: '#ffc845', glow: 0.32 } // pickup-gold: gold only ever means "pickup" (DESIGN.md)
 
 /**
  * Per gun: the stripe's colour and how hard it glows. Starting guns have a mint stripe; pickups
@@ -30,8 +30,8 @@ export const GUN_LOOKS = {
   sidearm: { ...STARTER },
   carbine: { ...PICKUP },
   scattergun: { ...PICKUP },
-  longshot: { ...PICKUP, glow: 0.8 }, // the power weapon: the brightest band
-  hammer: { ...PICKUP, glow: 0.8 } // a power weapon too
+  longshot: { ...PICKUP, glow: 0.43 }, // the power weapon: the brightest band
+  hammer: { ...PICKUP, glow: 0.43 } // a power weapon too
 }
 
 /**
@@ -39,7 +39,7 @@ export const GUN_LOOKS = {
  * by tools/gun_masks.py. A gun built from parts (tools/blender/gun_build.py, from the Hammer on) carries its own
  * paint and a stripe material of its own, so it needs neither.
  */
-export const MESHY_GUNS = ['carbine', 'scattergun', 'longshot']
+export const MESHY_GUNS = []
 
 export function gunLook(code) {
   return GUN_LOOKS[code] ?? GUN_LOOKS.smg

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CarryInertia, breathing, localLight, stepWeight, carryPose, reverseSwap, swapPose, EXCHANGE } from '../src/render/first-person-feel.js'
+import { CarryInertia, breathing, localLight, stepWeight, weaponCarry, wristBrace, reverseSwap, swapPose, EXCHANGE } from '../src/render/first-person-feel.js'
 
 test('breathing stays centred, subtle and disappears at zero weight', () => {
   const low = breathing(3, 1), high = breathing(1, 1)
@@ -50,13 +50,15 @@ test('swaps exchange out of sight, reverse continuously and settle by the end of
 })
 
 test('the stride alternates, sliding lowers the hands and reduced shake attenuates impact', () => {
-  const a = carryPose(Math.PI / 2, 1, 1, 0, 0, false)
-  const b = carryPose(3 * Math.PI / 2, 1, 1, 0, 0, false)
-  assert.ok(a.side > 0 && b.side < 0 && a.roll < 0 && b.roll > 0)
-  const slide = carryPose(0, 0, 0, 1, 0, false)
-  assert.ok(slide.lift < 0 && slide.push < 0)
-  const landing = carryPose(0, 0, 0, 0, -0.04, false)
-  const calm = carryPose(0, 0, 0, 0, -0.04, true)
+  const carry = (phase, stride, slide, dip, reduced) =>
+    weaponCarry('smg', phase, stride, 0, slide, dip, reduced, breathing(0, 0), 0)
+  const a = carry(0, 1, 0, 0, false)
+  const b = carry(Math.PI, 1, 0, 0, false)
+  assert.ok(a.side < 0 && b.side > 0 && a.roll > 0 && b.roll < 0)
+  const slide = carry(0, 0, 1, 0, false)
+  assert.ok(slide.lift < 0 && slide.pitch < 0)
+  const landing = carry(0, 0, 0, -0.04, false)
+  const calm = carry(0, 0, 0, -0.04, true)
   assert.ok(landing.lift < 0 && landing.pitch > 0)
   assert.equal(calm.lift, landing.lift * 0.25)
 })
@@ -96,4 +98,39 @@ test('jump and landing follow vertical speed and settle consistently across fram
   assert.ok(land(20, 10) < land(20, 4))
   assert.ok(Math.abs(land(20, 10) - land(144, 10)) < 1e-10)
   assert.equal(land(20, 10), land(20, 30))
+})
+
+test('SMG carry settles without a stride and keeps the slide and landing response', () => {
+  const still = breathing(0, 0)
+  for (const phase of [0, 1, 2, 3]) {
+    const pose = weaponCarry('smg', phase, 0, 0, 0, 0, false, still, 0)
+    assert.ok(Object.values(pose).every(v => v === 0))
+    const landed = weaponCarry('smg', phase, 0, 0, 1, -0.03, false, still, 0)
+    assert.ok(Math.abs(landed.lift + 0.0525) < 1e-8)
+  }
+})
+
+test('SMG sprint has a stable centre with less motion under reduced shake', () => {
+  const carry = (phase, reduced) => weaponCarry('smg', phase, 1, 1, 0, 0, reduced, breathing(0, 0), 0)
+  for (const reduced of [true, false]) {
+    const a = carry(0, reduced), b = carry(Math.PI, reduced)
+    assert.ok(Math.abs((a.yaw + b.yaw) / 2 + 0.49) < 1e-8)
+    assert.ok(Math.abs(a.roll - b.roll) > 0)
+    assert.ok(Math.abs(a.roll - b.roll) < (reduced ? 0.04 : 0.14))
+  }
+})
+
+test('each weapon carries differently and the wrist releases for reloads and throws', () => {
+  const codes = ['smg', 'carbine', 'sidearm', 'longshot', 'scattergun', 'hammer']
+  const yaw = new Set()
+  for (const code of codes) {
+    const pose = weaponCarry(code, 0, 1, 1, 0, 0, false, breathing(0, 0), 0)
+    yaw.add(pose.yaw)
+    assert.ok(Object.values(pose).every(Number.isFinite))
+    assert.ok(wristBrace(code, 0.06, 0, 0) > 0)
+    assert.equal(wristBrace(code, 0.06, 1, 0), 0)
+    assert.equal(wristBrace(code, 0.06, 0, 1), 0)
+    assert.equal(wristBrace(code, 0.5, 0, 0), 0)
+  }
+  assert.equal(yaw.size, codes.length)
 })

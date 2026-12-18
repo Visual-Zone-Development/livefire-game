@@ -123,3 +123,20 @@ export class ImpactLean {
     }
   }
 }
+
+// Visual dimensions in metres. The rocket launcher has its own exhaust.
+export const discharge = {
+  smg:        { back: 0.34, length: 0.023, diameter: 0.010, smoke: 0.11, opacity: 0.18 },
+  sidearm:    { back: 0.15, length: 0.027, diameter: 0.012, smoke: 0.14, opacity: 0.25 },
+  carbine:    { back: 0.53, length: 0.041, diameter: 0.011, smoke: 0.14, opacity: 0.19 },
+  scattergun: { back: 0.47, length: 0.056, diameter: 0.019, smoke: 0.23, opacity: 0.38 },
+  longshot:   { back: 0.86, length: 0.059, diameter: 0.014, smoke: 0.21, opacity: 0.34 }
+}
+
+// Bias sparks along the surface at grazing angles, away from it at normal incidence.
+export function sparkDirection(normal, incoming) {
+  const dot = incoming.reduce((sum, v, i) => sum + v * normal[i], 0)
+  const dir = normal.map((v, i) => incoming[i] + (0.55 - dot) * v)
+  const length = Math.hypot(...dir)
+  return dir.map(v => v / length)
+}

@@ -196,6 +196,58 @@ def mirrored(part):
     return twin
 
 
+# Leave room in the vertex colours for polished edges. Compensate in
+# the material so broad faces retain the original linear base colour.
+EDGE_GAIN = {'dark': 2.15, 'gunmetal': 1.85, 'olive': 1.7, 'steel': 1.25}
+
+
+def bake_contacts(objects):
+    """Short-range occlusion per face corner, isolated to each rigid assembly."""
+    from mathutils.bvhtree import BVHTree
+
+    vertices, polygons = [], []
+    for obj in objects:
+        base = len(vertices)
+        vertices.extend(obj.matrix_world @ v.co for v in obj.data.vertices)
+        polygons.extend([base + i for i in face.vertices] for face in obj.data.polygons)
+    tree = BVHTree.FromPolygons(vertices, polygons)
+    # Cosine-weighted hemisphere. Fade out contacts beyond 12 mm.
+    rays = []
+    for i in range(24):
+        r = math.sqrt((i + .5) / 24)
+        a = i * 2.399963
+        rays.append(Vector((r * math.cos(a), r * math.sin(a), math.sqrt(1 - r*r))))
+    for obj in objects:
+        mesh = obj.data
+        gain = EDGE_GAIN.get(obj.data.materials[0].name, 1)
+        colors = mesh.color_attributes.new(name='Contact', type='BYTE_COLOR', domain='CORNER')
+        for face in mesh.polygons:
+            normal = (obj.matrix_world.to_3x3() @ face.normal).normalized()
+            rotate = normal.to_track_quat('Z', 'Y')
+            directions = [rotate @ ray for ray in rays]
+            center = obj.matrix_world @ face.center
+            # Only long, narrow bevels. Leave broad panels and fastener
+            # heads alone. The mesh is already in metres at unit scale.
+            span = max((mesh.vertices[a].co - mesh.vertices[b].co).length for a, b in face.edge_keys)
+            bevel = gain > 1 and span > .009 and face.area < span * .002
+
+            for index in face.loop_indices:
+                pos = obj.matrix_world @ mesh.vertices[mesh.loops[index].vertex_index].co
+                origin = pos.lerp(center, .04) + normal * .00012
+                blocked = 0
+                for direction in directions:
+                    distance = tree.ray_cast(origin, direction, .012)[3]
+                    if distance is not None:
+                        blocked += 1 - distance / .012
+                shade = max(.22, 1 - 1.45 * blocked / len(rays))
+                if bevel:
+                    # Polishing varies along a rim and fades inside joints.
+                    wear = .65 + .35 * math.sin(pos.x * 217 + pos.y * 173 + pos.z * 291)
+                    shade *= 1 + (gain - 1) * wear * shade
+                value = shade / gain
+                colors.data[index].color = (value, value, value, 1)
+
+
 def build(code):
     raw = open(os.path.join(SPEC, f'{code}.json'), 'rb').read()
     spec = json.loads(raw)
@@ -256,11 +308,35 @@ def build(code):
             bpy.ops.object.join()
         obj = bpy.context.view_layer.objects.active
         obj.name = f'{name}_{mat}'
+        # Project each face in gun space at a consistent grain scale. The
+        # UVs stay on the moving parts as the action cycles.
+        mesh = obj.data
+        uv = mesh.uv_layers.new(name='Finish')
+        world = obj.matrix_world
+        for face in mesh.polygons:
+            normal = world.to_3x3() @ face.normal
+            axis = max(range(3), key=lambda i: abs(normal[i]))
+            for index in face.loop_indices:
+                x, y, z = world @ mesh.vertices[mesh.loops[index].vertex_index].co
+                u, v = ((y, z), (x, z), (y, x))[axis]
+                uv.data[index].uv = (u / 0.16, v / 0.16)
         joined.append(obj)
+    export_options = {}
+    if spec.get('bake_contacts'):
+        for node in nodes.values():
+            solids = [o for o in joined if o.parent == node and o.data.materials[0].name not in ('stripe', 'glass', 'counter')]
+            if solids:
+                bake_contacts(solids)
+        for name, gain in EDGE_GAIN.items():
+            mat = bpy.data.materials.get(name)
+            if mat:
+                base = mat.node_tree.nodes['Principled BSDF'].inputs['Base Color']
+                base.default_value = (*(v * gain for v in MATS[name][0]), 1)
+        export_options['export_vertex_color'] = 'ACTIVE'
     tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in joined)
     budget = spec.get('budget_tris', 12000)
     out = os.path.join(OUT, f'gun_{code}.glb')
-    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_apply=True, export_animations=False, export_extras=True)
+    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_apply=True, export_animations=False, export_extras=True, **export_options)
     size = [max(v) - min(v) for v in zip(*[o.matrix_world @ Vector(c) for o in joined for c in o.bound_box])]
     print(f'{code}: {len(spec["parts"])} parts, {len(nodes)} nodes, {tris} triangles (budget {budget}), {size[0]:.3f} x {size[1]:.3f} x {size[2]:.3f} m -> {out}')
     if tris > budget:

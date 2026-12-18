@@ -498,7 +498,7 @@ export class LocalPlayer {
       const muzzle = world.fpMuzzleAt(eye, b.yaw, b.pitch) ?? [eye[0] + aim[0] * 0.7 + right[0] * 0.18, eye[1] - 0.17 + aim[1] * 0.7, eye[2] + aim[2] * 0.7 + right[2] * 0.18]
       world.muzzle(muzzle, 0.06 * heavy, true, w.code)
       world.muzzleLight(muzzle, heavy)
-      if (w.code === 'smg' || w.code === 'carbine') world.casing([muzzle[0] - aim[0] * 0.25, muzzle[1] - aim[1] * 0.25, muzzle[2] - aim[2] * 0.25], right)
+      if (!d.projectile && !(FEEL.scope[w.code] && zoomLevel > 1)) world.casing(muzzle, right, w.code, aim)
       // A rocket: the host flies it and works out the blast; it leaves from your eye, straight where you aim.
       if (d.projectile === 'rocket') {
         match.session.event('rocket', { o: eye, d: aim })
@@ -522,7 +522,7 @@ export class LocalPlayer {
           match.session.event('shot', { to: hit.id, dmg, head: hit.head, code: w.code })
           const l = landed.get(hit.id) ?? { dmg: 0, n: 0, head: false }
           landed.set(hit.id, { dmg: l.dmg + dmg, n: l.n + 1, head: l.head || hit.head, point: l.point ?? end })
-        } else if (hit.wall) world.impact(end, 'wall', map?.surfaceNormal(end, dir) ?? [-dir[0], -dir[1], -dir[2]])
+        } else if (hit.wall) world.impact(end, 'wall', map?.surfaceNormal(end, dir) ?? [-dir[0], -dir[1], -dir[2]], dir)
       }
       // Your hit, shown now: the marker, its sound, the flash on their body and a shield's pop. The host's
       // confirmation only upgrades it (a kill).

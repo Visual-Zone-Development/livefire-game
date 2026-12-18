@@ -6,9 +6,9 @@ import { reloadBeats } from './fp-clips.js'
 export const INSTRUMENTS = {
   smg:        { at: [0, 98, -167], width: 33, yaw: 0, pitch: 0, recessed: true, slide: 0.043, cycle: 0.063 },
   sidearm:    { at: [0, 39, -151], width: 29, yaw: 0, pitch: 0, recessed: true, slide: 0.039, cycle: 0.115 },
-  carbine:    { at: [0, 110, -246], width: 32, yaw: 0, pitch: 0, rail: [-41, 57, -108], cycle: 0.058 },
-  scattergun: { at: [0, 91, -270], width: 29, yaw: 0, pitch: 0, rail: [-31, 55, -116], cycle: 0.19 },
-  longshot:   { at: [0, 82, -424], width: 34, yaw: 0, pitch: 0, rail: [-45, 57, -305], cycle: 0.32 },
+  carbine:    { at: [0, 110, -256], width: 32, yaw: 0, pitch: 0, recessed: true, slide: 0.042, cycle: 0.058 },
+  scattergun: { at: [0, 87, -276], width: 29, yaw: 0, pitch: 0, recessed: true, slide: 0.064, cycle: 0.19 },
+  longshot:   { at: [0, 82, -427], width: 34, yaw: 0, pitch: 0, recessed: true, slide: 0.062, cycle: 0.32 },
   hammer:     { at: [-105, 8, -300], width: 48, yaw: Math.PI / 2, pitch: 0, cycle: 0 }
 }
 

@@ -1,11 +1,11 @@
 // Combat effects: muzzle flashes, sparks, shield shards, dust, explosions, casings, the
-// muzzle light and bullet-hole decals. Pooled, so nothing allocates per shot. The flipbook sheets
+// muzzle light and bullet-hole decals. Meshes and particle systems are pooled. The flipbook sheets
 // come from tools/make-blast.sh (8 × 4) and tools/make_vfx.py (4 × 4); the soft glow is drawn in code.
 //
 //   const fx = new Effects(scene)
 //   fx.flash(pos, size, { group, parent }) a muzzle flash (group 1 = your own, over the gun; with a
 //                                         parent node it rides that node, e.g. your gun's muzzle)
-//   fx.impact(pos, 'shield' | 'health' | 'head' | 'wall', normal?)
+//   fx.impact(pos, 'shield' | 'health' | 'head' | 'wall', normal?, incoming?)
 //   fx.shieldPop(pos)                     a shield breaking: flash, light, shards and arcs (no ring: issue #5)
 //   fx.explosion(pos, radius)             fireball and flame tongues, a dust cloud that billows up and hangs, a dust ring
 //                                         rolling out along the floor, debris, light, scorch
@@ -13,7 +13,7 @@
 //   fx.trail(pos, dir, n)                 a few puffs of a rocket's smoke trail, drifting back along -dir
 //   fx.decal(pos, normal, size?)          a bullet hole / scorch on a surface (fades after a while)
 //   fx.clearDecals()                      e.g. on a new round or map
-//   fx.casing(pos, right)                 brass flying out to the right
+//   fx.casing(pos, right, code, aim)                 brass flying out to the right
 //   fx.muzzleLight(pos, strength)
 //   fx.setTimeScale(k)                   slow every effect (hit-stop on a kill; 1 = normal)
 //   fx.update(dt)
@@ -23,11 +23,12 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
-import { TUNING } from '../core/tuning.js'
-import { animatePuff, BurstTimeline, muzzleProfiles } from './combat-feel.js'
+import { TUNING, FEEL } from '../core/tuning.js'
+import { animatePuff, BurstTimeline, muzzleProfiles, discharge, sparkDirection } from './combat-feel.js'
 import { radialTexture } from './textures.js'
 
 const SHEET = (n) => new URL(`../../assets/textures/vfx_${n}.webp`, import.meta.url).href
@@ -35,6 +36,11 @@ const CELLS = 4 // frames per row in every sheet
 const DECALS = 64
 const DECAL_LIFE = 14 // seconds before a bullet hole fades out
 const POOL = 6 // particle systems per kind, reused in turn
+const CASES = 10 // covers 0.56 seconds of sustained SMG fire
+const CASE_PROFILE = [
+  [0, -0.5], [0.52, -0.5], [0.52, -0.43], [0.42, -0.42], [0.42, -0.36],
+  [0.5, -0.34], [0.47, 0.5], [0.38, 0.5], [0.38, 0.12], [0, 0.12]
+].map(([r, y]) => new Vector3(r, y, 0))
 const FLASHES = 6 // muzzle flash billboards, reused in turn
 
 const COLORS = {
@@ -46,7 +52,6 @@ const COLORS = {
   dust: [new Color4(0.78, 0.8, 0.84, 0.7), new Color4(0.62, 0.65, 0.7, 0.5)],
   flame: [new Color4(1, 0.93, 0.62, 1), new Color4(1, 0.5, 0.12, 1)], // a blast's tongues of flame: yellow-white to orange
   nade: [new Color4(1, 0.9, 0.55, 1), new Color4(1, 0.55, 0.15, 1)], // a live grenade's streak
-  brass: [new Color4(1, 0.82, 0.4, 1), new Color4(0.85, 0.62, 0.25, 1)],
   ember: [new Color4(1, 0.75, 0.35, 1), new Color4(1, 0.35, 0.08, 1)],
   flash: [new Color4(1, 0.97, 0.88, 1), new Color4(1, 0.85, 0.6, 1)]
 }
@@ -73,6 +78,8 @@ export class Effects {
   #systems = [] // every particle system, so a time scale reaches them all
   #sheets = {}
   #timeline = new BurstTimeline()
+  #cases = []
+  #caseIndex = 0
   #flashI = 0
   #decalI = 0
 
@@ -112,6 +119,7 @@ export class Effects {
     const profile = muzzleProfiles[code] ?? muzzleProfiles.sidearm
     f.life = profile.life
     f.width = profile.width
+    f.rgb = profile.rgb
     f.m.material.emissiveColor.set(...profile.rgb)
     f.m.material.alpha = 1
     f.m.scaling.set(f.size * f.width, f.size, 1)
@@ -119,6 +127,14 @@ export class Effects {
     randomCell(f.tex)
     f.m.setEnabled(true)
     f.t = 0
+    const gas = discharge[code]
+    if (gas && group === 1 && parent?.isEnabled()) {
+      // Detach smoke in world space so it trails the barrel during recoil.
+      this.#puffs('smoke', toVector(p), 1, {
+        pool: 'barrel', size: [gas.smoke * 0.7, gas.smoke], life: [0.24, 0.42],
+        speed: [0.18, 0.31], spread: 0.45, gravity: 0.26, tint: 0.53, opacity: gas.opacity
+      })
+    }
   }
 
   /**
@@ -126,7 +142,7 @@ export class Effects {
    * dark-red sparks and a dark puff, nothing blue, so you can tell at a glance their shield is down),
    * or on a wall (with dust and a bullet hole).
    */
-  impact(p, kind, normal = null) {
+  impact(p, kind, normal = null, incoming = null) {
     const pos = toVector(p)
     const n = normal ? toVector(normal) : null
     if (kind === 'shield') this.#burst('shield', pos, 18, { speed: [1.5, 4.5], size: [0.03, 0.07], life: [0.15, 0.3], spread: 0.9 })
@@ -139,7 +155,9 @@ export class Effects {
     else {
       // Hot streaks bounce out first, heavier chips drop through the lingering dust.
       this.#burst('dust', pos, 5, { speed: [1.3, 3.2], size: [0.025, 0.058], life: [0.24, 0.46], gravity: 13, dir: n, spread: 0.52, pool: 'wall-chip' })
-      this.#burst('wall', pos, 8, { speed: [3, 7], size: [0.04, 0.07], life: [0.08, 0.2], gravity: 12, dir: n, spread: 0.6, streak: true })
+      const spray = n && incoming ? toVector(sparkDirection(n.asArray(), incoming)) : n
+      this.#burst('wall', pos, 7, { speed: [2.5, 6], size: [0.032, 0.062], life: [0.065, 0.17], gravity: 12, dir: spray, spread: 0.44, streak: true })
+      this.#burst('ember', pos, 3, { speed: [1, 3], size: [0.014, 0.028], life: [0.14, 0.29], gravity: 9, dir: spray, spread: 0.36, pool: 'impact-ember' })
       this.#puffs('smoke', pos, 2, { life: [0.38, 0.68], size: [0.18, 0.39], speed: [0.45, 1], dir: n, spread: 0.28, gravity: 0.65, tint: 0.52 })
       if (n) this.decal(pos, n, 0.16 + Math.random() * 0.06)
     }
@@ -279,13 +297,40 @@ export class Effects {
 
   clearDecals() {
     this.#timeline.clear()
+    for (const c of this.#cases) c.mesh.setEnabled(false)
     this.detail?.clear()
     for (const d of this.decals) d.m.setEnabled(false)
   }
 
-  /** Brass flying out to the right. */
-  casing(p, right) {
-    this.#burst('brass', toVector(p), 1, { speed: [1.6, 2.4], size: [0.012, 0.016], life: [0.5, 0.7], gravity: 14, dir: toVector(right).add(new Vector3(0, 0.8, 0)), spread: 0.15 })
+  /** Reuse a bounded set of tumbling cases. A rocket has no case. */
+  casing(p, right, code = 'smg', aim = null) {
+    const spec = discharge[code]
+    if (!spec) return
+    let c = this.#cases[this.#caseIndex]
+    if (!c) {
+      const mesh = CreateLathe('spent-case', { shape: CASE_PROFILE, tessellation: 12 }, this.scene)
+      mesh.convertToFlatShadedMesh()
+      mesh.isPickable = false
+      const mat = new StandardMaterial('case-brass', this.scene)
+      mat.backFaceCulling = false
+      mat.specularColor.set(0.95, 0.78, 0.42)
+      mesh.material = mat
+      c = { mesh, velocity: Vector3.Zero() }
+      this.#cases.push(c)
+    }
+    this.#caseIndex = (this.#caseIndex + 1) % CASES
+    const { mesh, velocity } = c
+    mesh.scaling.set(spec.diameter, spec.length, spec.diameter)
+    mesh.material.diffuseColor.set(...(code === 'scattergun' ? [0.65, 0.11, 0.05] : [0.85, 0.55, 0.18]))
+    mesh.position.copyFrom(toVector(p))
+    if (aim) mesh.position.subtractInPlace(toVector(aim).scale(spec.back * FEEL.scale))
+    mesh.position.addInPlace(toVector(right).scale(0.035))
+    velocity.copyFrom(toVector(right)).scaleInPlace(1.2 + Math.random() * 0.65)
+    velocity.y += 1.1 + Math.random() * 0.65
+    mesh.rotation.set(1.4, Math.random() * Math.PI, 0)
+    c.spin = 18 + Math.random() * 20
+    c.age = 0
+    mesh.setEnabled(true)
   }
 
   /** A short coloured burst of light (the one shared light, like the muzzle flash). */
@@ -314,12 +359,29 @@ export class Effects {
     dt *= this.timeScale
     this.#timeline.advance(dt)
     this.detail?.update(dt)
+    for (const c of this.#cases) {
+      const { mesh, velocity, spin } = c
+      if (!mesh.isEnabled()) continue
+      c.age += dt
+      if (c.age >= 0.56) {
+        mesh.setEnabled(false)
+        continue
+      }
+      velocity.scaleAndAddToRef(dt, mesh.position)
+      mesh.position.y -= 4.905 * dt * dt
+      velocity.y -= 9.81 * dt
+      mesh.rotation.x += spin * dt
+      mesh.rotation.z += spin * dt * 0.63
+    }
     for (const f of this.flashes) {
       if (f.t >= 1) continue
-      f.t += dt / f.life
+      // Preserve the first visible frame even on a slow display.
+      f.t += f.t === 0 ? Math.min(0.5, dt / f.life) : dt / f.life
+      const heat = Math.max(0, 1 - f.t)
+      f.m.material.emissiveColor.set(f.rgb[0] + heat * 0.35, f.rgb[1] * (0.6 + heat * 0.7), f.rgb[2] * (0.3 + heat))
       const span = f.size * (1 + f.t * 0.26)
       f.m.scaling.set(span * f.width, span, 1)
-      f.m.material.alpha = Math.max(0, 1 - f.t ** 3)
+      f.m.material.alpha = Math.max(0, 1 - f.t ** 2)
       if (f.t >= 1) f.m.setEnabled(false)
     }
     for (const d of this.decals) {
@@ -440,7 +502,7 @@ export class Effects {
    * An animated flipbook puff (smoke, fireball): each particle plays the sheet once over its life.
    * pool: a pool of its own, so a busy kind (smoke) doesn't cut another effect's puffs short.
    */
-  #puffs(kind, pos, count, { life = [0.6, 1], size = [0.4, 0.8], speed = [0.2, 0.6], spread = 0.6, dir = null, additive = false, gravity = 0, rot = true, tint = 1, color = null, pool = null } = {}) {
+  #puffs(kind, pos, count, { life = [0.6, 1], size = [0.4, 0.8], speed = [0.2, 0.6], spread = 0.6, dir = null, additive = false, gravity = 0, rot = true, opacity = 1, tint = 1, color = null, pool = null } = {}) {
     const ps = this.#system(pool ?? kind, (p) => {
       animatePuff(p, kind === 'dust' ? 16 : 32)
       p.blendMode = additive ? ParticleSystem.BLENDMODE_ADD : ParticleSystem.BLENDMODE_STANDARD
@@ -452,7 +514,7 @@ export class Effects {
       p.maxEmitPower = speed[1]
       p.gravity = new Vector3(0, gravity, 0)
       const [r, g, b] = color ?? (kind === 'explosion' ? [tint, tint * 0.96, tint * 0.92] : [tint, tint, tint * 1.04]) // color: a tint of its own (a blast's brown dust), in place of grey
-      p.color1 = p.color2 = new Color4(r, g, b, 1)
+      p.color1 = p.color2 = new Color4(r, g, b, opacity)
       p.colorDead = new Color4(r, g, b, 0)
       if (rot) {
         p.minInitialRotation = 0

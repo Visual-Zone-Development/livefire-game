@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { WEAPONS } from '../src/core/tuning.js'
-import { ImpactLean, ShieldWave, muzzleProfiles } from '../src/render/combat-feel.js'
+import { ImpactLean, ShieldWave, muzzleProfiles, discharge, sparkDirection } from '../src/render/combat-feel.js'
 
 test('each gun has a flash that clears before its next round', () => {
   for (const [name, weapon] of Object.entries(WEAPONS)) {
@@ -101,5 +101,28 @@ test('the chest settles after a burst and stays within the pose limits', () => {
     }
     for (let i = 0; i < fps; i++) pose.step(1 / fps)
     assert.deepEqual(pose, new ImpactLean())
+  }
+})
+
+test('each ballistic gun ejects a case and uses translucent barrel smoke', () => {
+  for (const [code, weapon] of Object.entries(WEAPONS)) {
+    const spec = discharge[code]
+    if (weapon.projectile) {
+      assert.equal(spec, undefined)
+      continue
+    }
+    assert.ok(spec.length > spec.diameter && spec.diameter > 0)
+    assert.ok(spec.back > 0 && spec.smoke > 0 && spec.opacity > 0 && spec.opacity < 0.5)
+  }
+  assert.ok(discharge.smg.opacity < discharge.scattergun.opacity)
+})
+
+test('sparks skim in the direction of travel while clearing the surface', () => {
+  const normal = [0, 1, 0]
+  assert.deepEqual(sparkDirection(normal, [0, -1, 0]), normal)
+  for (const sign of [-1, 1]) {
+    const dir = sparkDirection(normal, [sign * 0.96, -0.28, 0])
+    assert.ok(dir[0] * sign > dir[1] && dir[1] > 0)
+    assert.ok(Math.abs(Math.hypot(...dir) - 1) < 1e-8)
   }
 })

@@ -40,7 +40,7 @@ for tile in range(8):
         d.line((16, 20, 240, 20), (156, 0, 0), 9)
         d.line((16, 233, 240, 233), (0, 0, 120), 10)
     elif tile == 1:
-        # Split stencil 07, the suit series. Leave the left third for the raised ribs.
+        # Split stencil 07, the suit series. Centre it on the broad cap.
         stencil = Image.new("RGB", face.size)
         d = ImageDraw.Draw(stencil)
         d.polygon([(106, 64), (138, 64), (148, 80), (148, 166), (138, 182),
@@ -50,7 +50,8 @@ for tile in range(8):
         d.polygon([(157, 64), (206, 64), (206, 86), (180, 182),
                    (163, 182), (189, 87), (157, 87)], ink)
         d.rectangle((97, 195, 184, 199), metal)
-        face.paste(stencil, (10, 0), stencil.convert("L").point(lambda k: 255 if k else 0))
+        stencil = stencil.resize((172, 152), Image.Resampling.LANCZOS)
+        face.paste(stencil, (27, 52), stencil.convert("L").point(lambda k: 255 if k else 0))
     elif tile == 2:
         for y in [120, 151]:
             d.line([(94, y), (128, y+19), (162, y)], ink, 11)

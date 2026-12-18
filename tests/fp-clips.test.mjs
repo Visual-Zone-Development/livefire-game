@@ -194,3 +194,24 @@ test('Sidearm magazine follows the support hand and clears the grip vertically',
   idle.parts.bolt = { pos: [0, 0, -0.039] }
   assert.deepEqual(reloadPose(-1, 'smg').parts, {})
 })
+
+test('SMG wrist clears the foregrip and stays aligned during the magazine exchange', () => {
+  const pose = r => reloadPose(r, 'smg')
+  assert.ok(pose(0.15).handTwist < 0)
+  for (const r of [0, 0.26, 0.42, 0.575, 0.65, 1]) assert.equal(pose(r).handTwist, 0)
+  assert.ok(pose(0.77).handTwist < 0)
+  assert.ok(pose(0.42).drop < 0)
+  assert.ok(pose(0.67).drop < pose(0.63).drop)
+  assert.ok(pose(0.9).pitch > 0)
+})
+
+test('support wrists turn on approach, align at both magazine beats and recover', () => {
+  for (const code of ['sidearm', 'carbine', 'scattergun', 'longshot']) {
+    const { magOut, magIn } = Object.fromEntries(reloadBeats(code))
+    const pose = r => reloadPose(r, code)
+    assert.ok(pose(0.14).handTwist < 0)
+    for (const r of [0, magOut, magIn, 1]) assert.equal(pose(r).handTwist, 0)
+    assert.ok(pose(magIn + 0.025).drop < pose(magIn - 0.02).drop)
+    assert.ok(pose(magIn + 0.09).handTwist < 0)
+  }
+})

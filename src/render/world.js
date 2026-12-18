@@ -303,8 +303,8 @@ export class World {
   launch(pos, dir, rear = null) {
     this.effects.launch(pos, dir, { rear, own: !rear })
   }
-  impact(pos, kind, normal) {
-    this.effects.impact(pos, kind, normal)
+  impact(pos, kind, normal, incoming) {
+    this.effects.impact(pos, kind, normal, incoming)
   }
   shieldPop(pos) {
     this.effects.shieldPop(pos)
@@ -316,8 +316,8 @@ export class World {
   setEffectsTime(k) {
     this.effects.setTimeScale(k)
   }
-  casing(pos, right) {
-    this.effects.casing(pos, right)
+  casing(pos, right, code, aim) {
+    this.effects.casing(pos, right, code, aim)
   }
   muzzleLight(pos, strength) {
     this.effects.muzzleLight(pos, strength)

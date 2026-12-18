@@ -19,6 +19,7 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { addRim } from './rim.js'
+import { surfaces, surfacePixels } from './gun-surfaces.js'
 import { addGunFinish } from './gun-finish.js'
 import { addVisor } from './visor.js'
 import { BreacherFinish } from './breacher.js'
@@ -31,6 +32,7 @@ import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { hexRgb } from './skyline.js'
 import { SoldierRig } from './soldier-rig.js'
 import { buildBlockGun } from './block-art.js'
+import { fitFingerPads } from './glove-pads.js'
 import { posesOf, blendPoses, fitGlove } from './finger-poses.js'
 import { Materials } from './palette.js'
 
@@ -42,21 +44,11 @@ const BLUE_URL = url('soldier_blue.webp')
 const WEAPON_URLS = {
   smg: url('gun_smg.glb'),
   sidearm: url('gun_sidearm.glb'),
-  carbine: url('weapon_carbine.glb'),
-  scattergun: url('weapon_scattergun.glb'),
-  longshot: url('weapon_longshot.glb'),
+  carbine: url('gun_carbine.glb'),
+  scattergun: url('gun_scattergun.glb'),
+  longshot: url('gun_longshot.glb'),
   hammer: url('gun_hammer.glb')
 }
-// Guns built from parts (tools/blender/gun_build.py): their own materials, the stripe a material of its own, no paint or mask.
-const BUILT = new Set(['hammer', 'smg', 'sidearm'])
-const MASK_URLS = {
-  carbine: url('weapon_carbine_mask.webp'),
-  scattergun: url('weapon_scattergun_mask.webp'),
-  longshot: url('weapon_longshot_mask.webp')
-}
-// Each gun's paint (tools/blender/gun_paint.py): its colour, and roughness and metal, used in place of the model's own maps.
-const GUN_CODES = ['carbine', 'scattergun', 'longshot']
-const PAINT_URLS = Object.fromEntries(GUN_CODES.map((c) => [c, { colour: url(`weapon_${c}_paint.webp`), orm: url(`weapon_${c}_orm.webp`) }]))
 const ARM_URLS = { right: url('fp_arm_right.glb'), left: url('fp_arm_left.glb') }
 
 /** Real lengths (metres) the Blender step scaled each gun to. */
@@ -97,6 +89,7 @@ function finishArms(scene, arms) {
   weave.uScale = weave.vScale = 4
   weave.update()
   for (const arm of arms) {
+    fitFingerPads(arm.meshes.find(mesh => mesh.name === 'hand'))
     matte(arm, { flat: SOLDIER_FINISH.flatArms })
     // The donor sleeve flares asymmetrically. Fit it inside the octagonal
     // cuff once before instancing, easing back to full size at the elbow.
@@ -145,6 +138,7 @@ export async function loadModels(scene) {
 }
 
 export class ModelLibrary {
+  #surfaces = new Map()
   #guns = {} // code → loaded container
   #loading = {} // code → promise
   #allowed = false
@@ -289,32 +283,47 @@ export class ModelLibrary {
     return node
   }
 
+  // Shared across every instance, including pickups and other players.
+  #surfaceMaps(finish) {
+    if (this.#surfaces.has(finish)) return this.#surfaces.get(finish)
+    const size = finish === 'brushed' ? 512 : 256
+    const maps = {}
+    for (const [key, pixels] of Object.entries(surfacePixels(finish, size))) {
+      const texture = new DynamicTexture(finish + '-' + key, size, this.scene, true)
+      texture.gammaSpace = key === 'colour'
+      const ctx = texture.getContext()
+      const image = ctx.createImageData(size, size)
+      image.data.set(pixels)
+      ctx.putImageData(image, 0, 0)
+      texture.update()
+      maps[key] = texture
+    }
+    this.#surfaces.set(finish, maps)
+    return maps
+  }
+
   /** A gun's look (gun-looks.js): its paint, the shared finish, and its own accent on the painted stripe. */
   #finish(code, container) {
     const look = gunLook(code)
-    if (BUILT.has(code)) {
-      for (const m of container.materials) {
-        if (!('metallic' in m)) continue
-        m.environmentIntensity = GUN_FINISH.environment
-        const finish = addGunFinish(m, { mask: m.name === 'stripe' ? 1 : 0, accent: hexRgb(look.accent), glow: look.glow, tint: GUN_FINISH.tint, rim: GUN_FINISH.rim })
-        finish.rimOn = this.#rimOn
-        this.#finishes.push(finish)
-      }
-      return
-    }
-    const mask = new Texture(MASK_URLS[code], this.scene, false, false)
-    const paint = PAINT_URLS[code]
     for (const m of container.materials) {
       if (!('metallic' in m)) continue
-      if (paint) {
-        m.albedoTexture = new Texture(paint.colour, this.scene, false, false)
-        m.metallicTexture = new Texture(paint.orm, this.scene, false, false)
+      const surface = surfaces[m.name]
+      if (surface) {
+        const maps = this.#surfaceMaps(surface.finish)
+        m.albedoTexture = maps.colour
+        m.albedoColor.scaleInPlace(1.24)
+        m.metallicTexture = maps.roughness
+        m.useRoughnessFromMetallicTextureAlpha = false
+        m.useRoughnessFromMetallicTextureGreen = true
+        m.roughness = surface.roughness
       }
-      m.metallic = GUN_FINISH.metallic
-      m.roughness = GUN_FINISH.roughness
+      if (['smg', 'carbine', 'longshot'].includes(code) && m.name === 'glass') {
+        m.alpha = 0.32
+        m.transparencyMode = 2 // PBR alpha blend for sight lenses
+      }
+      if (m.name === 'stripe') m.emissiveColor.set(0, 0, 0)
       m.environmentIntensity = GUN_FINISH.environment
-      if (m.bumpTexture) m.bumpTexture.level = GUN_FINISH.bump
-      const finish = addGunFinish(m, { mask, accent: hexRgb(look.accent), glow: look.glow, tint: GUN_FINISH.tint, rim: GUN_FINISH.rim })
+      const finish = addGunFinish(m, { mask: m.name === 'stripe' ? 1 : 0, accent: hexRgb(look.accent), glow: look.glow, tint: GUN_FINISH.tint, rim: GUN_FINISH.rim })
       finish.rimOn = this.#rimOn
       this.#finishes.push(finish)
     }
