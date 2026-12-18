@@ -33,7 +33,7 @@ import { hexRgb } from './skyline.js'
 import { SoldierRig } from './soldier-rig.js'
 import { buildBlockGun } from './block-art.js'
 import { fitFingerPads } from './glove-pads.js'
-import { posesOf, blendPoses, fitGlove } from './finger-poses.js'
+import { posesOf, fingerChanges, fitGlove } from './finger-poses.js'
 import { Materials } from './palette.js'
 
 const url = (file) => new URL(`../../assets/models/${file}`, import.meta.url).href
@@ -256,9 +256,11 @@ export class ModelLibrary {
     const poses = this.fingerPoses[side]
     const named = new Set(Object.values(poses).flatMap((p) => Object.keys(p)))
     const bones = node.getDescendants(false).filter((n) => named.has(n.name))
+    const changes = fingerChanges(poses)
     const fingers = {
       set(weights) {
-        const turns = blendPoses(poses, weights)
+        const turns = changes(weights)
+        if (!turns) return
         for (const b of bones) {
           const q = turns[b.name]
           if (!q) continue

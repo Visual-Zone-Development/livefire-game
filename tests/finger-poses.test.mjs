@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { posesOf, blendPoses, handWeights, fitGlove } from '../src/render/finger-poses.js'
+import { posesOf, blendPoses, handWeights, fitGlove, fingerChanges } from '../src/render/finger-poses.js'
 
 const close = (a, b, eps = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < eps)
 const curl = (deg) => [Math.sin((deg * Math.PI) / 360), 0, 0, Math.cos((deg * Math.PI) / 360)] // a turn about x
@@ -98,4 +98,16 @@ test('trigger travel moves the index independently of the fitted grip', () => {
   assert.deepEqual(trigger[index], poses.trigger[index])
   assert.deepEqual(grip[middle], trigger[middle])
   assert.ok(grip[middle][0] > poses.grab[middle][0] && grip[middle][0] < poses.grip[middle][0])
+})
+
+test('steady grips skip bone writes and still update on squeeze and release', () => {
+  const poses = { grip: { finger: curl(35) }, trigger: { finger: curl(70) } }
+  const changes = fingerChanges(poses)
+  const grip = changes({ grip: 1 })
+  assert.ok(grip)
+  assert.equal(changes(handWeights.right()), null)
+  const squeezed = handWeights.right({ squeeze: 0.6 })
+  assert.deepEqual(changes(squeezed), blendPoses(poses, squeezed))
+  assert.equal(changes(squeezed), null)
+  assert.deepEqual(changes(handWeights.right()), grip)
 })

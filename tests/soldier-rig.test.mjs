@@ -521,3 +521,27 @@ test('firing keeps both upper arms near collar height and the support hand on th
     actionClips.dispose()
   }
 })
+
+test('changing combat detail switches the body at midrange and restores full detail', async () => {
+  const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  const rig = new SoldierRig(lib, 'red')
+  const camera = new FreeCamera('lod-test', new Vector3(0, 1, -15), scene)
+  const bodyAt = (meters) => {
+    camera.position.z = -meters
+    camera.getViewMatrix(true)
+    return rig.lod0.getLOD(camera)
+  }
+  try {
+    assert.equal(bodyAt(15), rig.lod0)
+    rig.setLodDistance(10)
+    assert.equal(bodyAt(6), rig.lod0)
+    assert.equal(bodyAt(15), rig.lod1)
+    rig.setLodDistance(22)
+    assert.equal(bodyAt(15), rig.lod0)
+    assert.equal(bodyAt(26), rig.lod1)
+  } finally {
+    camera.dispose()
+    rig.dispose()
+  }
+})

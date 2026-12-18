@@ -34,7 +34,7 @@ import { Controls } from './controls.js'
 import { createWorld } from './render/world.js'
 import { createSound } from './sound/sound.js'
 import { AudioKeepAlive } from './sound/keep-alive.js'
-import { W, H, MIN_W, MIN_H, setSpace } from './hud/canvas.js'
+import { W, H, MIN_W, MIN_H, setSpace, setHudGlow } from './hud/canvas.js'
 import { UI, shade } from './hud/ui.js'
 import { TUNING } from './core/tuning.js'
 import { PAD_DEFAULTS } from './core/aim.js'
@@ -166,6 +166,7 @@ function pause() {
   if (state.screen !== 'playing' && state.screen !== 'lobby') return
   if (state.mode === 'online' || state.screen === 'lobby') net.setInput?.({})
   game.pauseStats = state.screen === 'playing' ? game.frames?.summary() : ''
+  game.pauseDetails = game.pauseStats ? game.frames.breakdown(worldCanvas.width, worldCanvas.height) : ''
   state.resumeTo = state.screen
   menus.pause.select('resume')
   state.screen = 'paused'
@@ -429,16 +430,23 @@ function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000)
   const dt = Math.min(1 / 20, elapsed)
   const playing = state.screen === 'playing' && !document.hidden && !game.gate.blocking
-  if (playing && elapsed > 0 && elapsed <= 0.5) game.frames?.add(elapsed)
-  else if (game.frames && !playing) game.frames.count = 0
+  const measure = game.frames && playing && elapsed > 0 && elapsed <= 0.5
+  if (game.frames && !playing) game.frames.count = 0
+  const start = measure ? performance.now() : 0
   last = now
   fps += (1 / Math.max(elapsed, 1e-3) - fps) * 0.05
   input.update(dt)
   update(dt)
   sound.tick()
   keepAudio.tick(now / 1000)
+  const updated = measure ? performance.now() : 0
   drawWorld(dt, playing ? elapsed : 0)
+  const rendered = measure ? performance.now() : 0
+  if (phone) setHudGlow(world.tier() === 'high')
   draw()
+  if (measure && state.screen === 'playing') {
+    game.frames.add(elapsed, updated - start, rendered - updated, performance.now() - rendered)
+  }
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

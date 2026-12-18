@@ -47,3 +47,32 @@ test('pause stats report recent gameplay only, including slower frames', () => {
   for (let i = 0; i < 18; i++) history.add(1 / 30)
   assert.equal(history.summary(), '55 FPS   ·   P95 33 MS')
 })
+
+test('Pixel pacing with one missed refresh every five or six frames triggers a single reduction', () => {
+  for (const period of [5, 6, 10]) {
+    const budget = new PhoneBudget()
+    let changes = 0
+    for (let i = 1; i <= 600; i++) {
+      if (budget.frame(i % period ? 1 / 60 : 1 / 30)) changes++
+    }
+    assert.equal(changes, 1)
+    assert.ok(budget.reduced && !budget.light)
+  }
+})
+
+test('high refresh rates and occasional isolated misses keep full resolution', () => {
+  for (const hz of [60, 90, 120]) {
+    const budget = new PhoneBudget()
+    for (let i = 1; i <= hz * 12; i++) {
+      assert.equal(budget.frame(i % 40 ? 1 / hz : 1 / 30), false)
+    }
+  }
+})
+
+test('main thread stats keep each stage independent and discard old frames', () => {
+  const history = new FrameHistory()
+  assert.equal(history.breakdown(867, 390), '')
+  for (let i = 0; i < 30; i++) history.add(0.2, 50, 50, 50)
+  for (let i = 0; i < 180; i++) history.add(1 / 60, 2, i % 10 ? 5 : 8, 1.5)
+  assert.equal(history.breakdown(867, 390), '867 × 390   ·   Main thread P95 (ms)   ·   Update 2.0   ·   3D 8.0   ·   HUD 1.5')
+})

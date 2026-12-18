@@ -49,7 +49,17 @@ export function diamond(ctx, x, y, s, fill, stroke = fill, lw = 2) {
   if (fill) (ctx.fillStyle = fill), ctx.fill()
   if (stroke) (ctx.strokeStyle = stroke), (ctx.lineWidth = lw), ctx.stroke()
 }
-export const glowOn = (ctx, c = 'rgba(0,0,0,0.45)', b = 6) => ((ctx.shadowColor = c), (ctx.shadowBlur = b))
+// Separate from the 3D glow layer. Each tick and shield cell otherwise
+// triggers a separate canvas blur even when the world is on Performance.
+let hudGlow = true
+export function setHudGlow(on) {
+  hudGlow = on
+}
+export function glowOn(ctx, c = 'rgba(0,0,0,0.45)', b = 6) {
+  if (!hudGlow) return
+  ctx.shadowColor = c
+  ctx.shadowBlur = b
+}
 /** A parallelogram leaning right by skew over its height (the menus' angled edge). */
 export function slant(ctx, x, y, w, h, skew = 6) {
   ctx.beginPath()
@@ -76,5 +86,5 @@ export function plate(ctx, x, y, w, h, { cut = 'tr', c = 16, fill = HUD.glass, s
   ctx.stroke()
   ctx.restore()
 }
-export const glowOff = (ctx) => (ctx.shadowBlur = 0)
+export const glowOff = (ctx) => { if (hudGlow) ctx.shadowBlur = 0 }
 export const fmt = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`

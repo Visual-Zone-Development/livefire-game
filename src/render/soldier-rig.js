@@ -90,6 +90,7 @@ export class SoldierRig {
       m.isPickable = false
       if (team === 'blue') m.material = lib.blueMaterial
     }
+    this.lodDistance = LOD_DISTANCE
     if (lod1 && this.lod0 !== lod1) this.lod0.addLODLevel(LOD_DISTANCE, lod1)
     this.skeleton = inst.skeletons[0]
     this.byName = new Map(root.getDescendants(false).map((n) => [n.name, n]))
@@ -367,6 +368,14 @@ export class SoldierRig {
     // the ragdoll has the legs now: nothing of the foot plant is put back over it
     for (const b of this.planted) b.has = false
     this.hipsAt.has = false
+  }
+
+  // Keep the posed gloves and the body's single detail transition together.
+  setLodDistance(distance) {
+    if (this.lodDistance === distance) return
+    this.lodDistance = distance
+    const level = this.lod0.getLODLevels().find((l) => l.mesh === this.lod1)
+    if (level) level.distanceOrScreenCoverage = distance
   }
 
   dispose() {
@@ -738,7 +747,7 @@ export class SoldierRig {
     const busy = act && BUSY.includes(act.name) ? envelope(act.t, act.a) : 0
     const w = 1 - Math.min(1, busy * 2)
     const cam = this.scene.activeCamera
-    const close = !cam || Vector3.DistanceSquared(cam.globalPosition, this.root.position) < LOD_DISTANCE * LOD_DISTANCE
+    const close = !cam || Vector3.DistanceSquared(cam.globalPosition, this.root.position) < this.lodDistance * this.lodDistance
     this.#setGloves(w > 0.5 && this.gloves.length === 2 && close)
     if (w <= 0.01) return
     refreshChain(armR[0])

@@ -190,8 +190,6 @@ export class Viewmodel {
       this.squeeze = Math.max(0, this.squeeze - dt / FEEL.fingers.squeeze)
     }
     this.armL.metadata?.fingers?.set(handWeights.left({ toMag: rl.toMag, holding: th.holding && th.toHand > 0, flat: rl.handFlat }))
-    seat(this.armR, g.handR)
-    seat(this.armL, g.handL)
     this.#bend(this.limbs.right, FEEL.elbows.right, 'right')
     const e = FEEL.elbows.left, b = FEEL.throwElbow
     this.#bend(this.limbs.left, e.map((v, i) => v + (b[i] - v) * th.elbow), 'left')
@@ -279,6 +277,18 @@ export class Viewmodel {
     const rockets = rocketsShown(ammo ?? 99)
     for (const [name, p] of Object.entries(this.parts)) {
       const k = rl.parts[name]
+      // Visibility is independent of motion (loaded rockets, for example).
+      if (name in rockets) p.node.setEnabled(k?.show ?? rockets[name])
+      const moved = k?.pos?.some(Boolean) || k?.rot?.some(Boolean)
+      if (!moved) {
+        if (p.moved) {
+          p.node.position.copyFrom(p.pos)
+          p.node.rotationQuaternion.copyFrom(p.rot)
+          p.moved = false
+        }
+        continue
+      }
+      p.moved = true
       const off = k?.pos ?? [0, 0, 0], rot = k?.rot ?? [0, 0, 0]
       Vector3.TransformNormalFromFloatsToRef(off[0], off[1], off[2], p.toLocal, tmpV)
       p.node.position.copyFrom(p.pos).addInPlace(tmpV)
@@ -288,7 +298,6 @@ export class Viewmodel {
       mRel.multiplyToRef(p.toLocal, tmpM)
       tmpM.decompose(vS, qArc, vT)
       qArc.multiplyToRef(p.rot, p.node.rotationQuaternion) // after the node's own turn, about its origin
-      if (name in rockets) p.node.setEnabled(k?.show ?? rockets[name])
     }
   }
 
@@ -376,6 +385,8 @@ export class Viewmodel {
     armR.parent = points.grip
     leftHold.parent = points.fore
     armL.parent = leftHold
+    seat(armR, g.handR)
+    seat(armL, g.handL)
   }
 
   /** Two-bone IK in rig space: from the hand's wrist back to a shoulder point, elbow down and out. */

@@ -49,10 +49,33 @@ export function phoneBuffer(w, h, tier, reduced = false) {
   return [Math.round(w * scale), Math.round(h * scale)]
 }
 
+// Catch uneven pacing too. One missed 60 Hz refresh every six frames reads
+// as 51 FPS, yet the moving average rarely stays below 50 for two seconds.
+// Two consecutive poor seconds avoid reacting to a single load or GC stall.
+export function phoneWatch() {
+  let warmup = 2, time = 0, count = 0, late = 0, bad = 0
+  return {
+    frame(dt) {
+      if (!(dt > 0) || dt > 0.5) return false
+      if (warmup > 0) {
+        warmup -= dt
+        return false
+      }
+      time += dt
+      count++
+      if (dt > 0.025) late++
+      if (time < 1) return false
+      bad = count / time < 56 || late / count >= 0.08 ? bad + 1 : 0
+      time = count = late = 0
+      return bad >= 2
+    }
+  }
+}
+
 export class PhoneBudget {
   reduced = false
   light = false
-  watch = createSlowWatch({ slow: 1 / 50, settle: 2, holdFor: 2 })
+  watch = phoneWatch()
 
   frame(seconds) {
     if (this.light || !this.watch.frame(seconds)) return false

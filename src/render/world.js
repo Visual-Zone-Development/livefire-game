@@ -99,7 +99,8 @@ export class World {
     this.footIk = 'auto' // debug: 'on' or 'off' forces the foot IK whatever the tier and distance
     this.#buildScene()
     this.materials = new Materials(this.scene)
-    this.effects = new Effects(this.scene, new BlastDetail(this.scene, () => this.#groundMap(), () => this.mode === 'match' && this.look.tier === 'high'))
+    const detail = new BlastDetail(this.scene, () => this.#groundMap(), () => this.mode === 'match' && this.look.tier === 'high')
+    this.effects = new Effects(this.scene, detail, () => this.compactCombat)
     this.backdrop = new Backdrop(this.scene, this.look)
     this.map = new MapView(this)
     this.soldiers = new SoldierRoster(this)
@@ -111,6 +112,10 @@ export class World {
     this.title = new TitleShot(this, this.hero)
     this.#loadInBackground()
     this.setMap('bastion')
+  }
+
+  get compactCombat() {
+    return this.phone && this.look.tier !== 'high'
   }
 
   #buildScene() {

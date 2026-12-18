@@ -110,8 +110,10 @@ export class SoldierView {
     if (this.model && this.wave.mode === 2) this.#shellReady()
     this.sh = p.sh
     this.al = p.al
-    if (this.model) this.#animate(p)
-    else this.#poseBlock(p)
+    if (this.model) {
+      this.model.setLodDistance(this.world.compactCombat ? 10 : LOD_DISTANCE)
+      this.#animate(p)
+    } else this.#poseBlock(p)
   }
 
   /** Each drawn frame: the clips, a hit flash fading, the shield's look and its shell. */
@@ -371,7 +373,7 @@ export class SoldierView {
     const grounded = p.al && clip !== 'slide' && clip !== 'jump'
     this.model.setFooting(grounded && this.#feetPlanted() ? this.world.floorAt : null, p.y)
     // standing, the feet stay planted and step round as the body turns (pivot.js): within the full model's range
-    const close = grounded && this.#cameraDistance() < LOD_DISTANCE
+    const close = grounded && this.#cameraDistance() < this.model.lodDistance
     const planted = close && !this.legs.moving && !this.legs.braking
     this.model.setPivot?.(planted)
     this.model.setCarry?.({
@@ -398,7 +400,7 @@ export class SoldierView {
   #feetPlanted() {
     const { world } = this
     if (world.footIk !== 'auto') return world.footIk === 'on' // debug: force it on or off
-    return plantsFeet({ tier: world.look.tier, distance: this.#cameraDistance(), lod: LOD_DISTANCE })
+    return plantsFeet({ tier: world.look.tier, distance: this.#cameraDistance(), lod: this.model.lodDistance })
   }
 
   #cameraDistance() {
@@ -450,10 +452,16 @@ export class SoldierView {
         level = Math.max(level, 1.05 * (1 - swell ** 3))
         colour = Color3.Lerp(ARC, SHIELD_GLOW, swell)
       }
-      this.shieldShell.set(level, { colour, swell, wave: this.wave, near: this.#cameraDistance() < LOD_DISTANCE })
+      this.shieldShell.set(level, { colour, swell, wave: this.wave, near: this.#cameraDistance() < this.model.lodDistance })
       this.#glow(level * S.aura * (swell > 0 ? 0.58 * (1 - swell) : 0.28), colour)
       if (this.shimmer) this.#clearOverlay()
       return
+    }
+    // A tier change mid-hit must hide the previous shell before switching to overlays.
+    if (this.shieldShell?.level > 0.01) {
+      this.shieldShell.set(0, {})
+      this.shellK = this.popT = 0
+      this.#glow(0)
     }
     if (this.flashing) return
     if (flicker > 0) {
@@ -477,6 +485,7 @@ export class SoldierView {
 
   /** The body in the glow pass's shield colour at strength k (look.js reads it), or back to its own. */
   #glow(k, colour) {
+    if (this.world.look?.glow?.isEnabled === false) k = 0
     if (k <= 0.01 && !this.glowing) return
     this.glowing = k > 0.01
     // a fresh object each time: a cloned soldier's meshes can share their metadata with every other soldier's

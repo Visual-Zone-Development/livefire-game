@@ -117,6 +117,16 @@ export function drawScreen(game, inMatch) {
         size: 84
       })
       drawMenu(ctx, menus.pause)
+      if (game.pauseDetails) {
+        ctx.save()
+        ctx.font = font(600, 22)
+        ctx.textAlign = 'right'
+        ctx.fillStyle = UI.ink
+        ctx.shadowColor = UI.dark
+        ctx.shadowBlur = 4
+        ctx.fillText(game.pauseDetails, W - LEFT, H - game.fit.safe.bottom - 104, W - 2 * LEFT)
+        ctx.restore()
+      }
       prompts([
         ['a', 'Choose'],
         ['b', 'Resume']

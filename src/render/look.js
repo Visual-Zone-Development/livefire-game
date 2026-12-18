@@ -24,7 +24,7 @@ import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPi
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { isSoftwareRenderer, createSlowWatch, EASE, PhoneBudget, phoneBuffer } from './quality.js'
+import { isSoftwareRenderer, createSlowWatch, EASE, PhoneBudget, phoneBuffer, phoneWatch } from './quality.js'
 import { radialTexture } from './textures.js'
 import { themeOf } from './themes.js'
 import { bastionDetails } from './bastion-detail.js'
@@ -133,7 +133,7 @@ export class Look {
       // A new choice starts over: High gets a fresh chance to keep up.
       if (this.phone) this.budget = new PhoneBudget()
       this.eased = false
-      this.easeWatch = createSlowWatch(EASE)
+      this.easeWatch = this.phone ? phoneWatch() : createSlowWatch(EASE)
     }
     this.quality = next
     this.#apply()
@@ -272,6 +272,14 @@ export class Look {
     this.resize(this.width, this.height)
   }
 
+  // Keep the baked shading and colour textures on phones. Low skips the
+  // per-pixel reflection and normal sampling across the arena.
+  #shadeSurface(m) {
+    const simple = this.tier === 'light' || (this.phone && this.tier === 'low')
+    m.reflectionTexture = simple ? null : m.metadata.reflection
+    m.bumpTexture = simple ? null : m.metadata.bump
+  }
+
   #apply() {
     const next = this.forcedLight || this.budget?.light ? 'light' : this.eased ? 'low' : this.quality
     if (next === this.tier) {
@@ -293,11 +301,7 @@ export class Look {
     glow.blurKernelSize = high ? 40 : 24
     if (this.phone) this.#resizePhone()
     else this.engine.setHardwareScalingLevel(light ? 2 : 1)
-    for (const m of this.mapMaterials) {
-      // reflections and bump cost a lot without a GPU; the lightmap carries the look
-      m.reflectionTexture = light ? null : m.metadata.reflection
-      m.bumpTexture = light ? null : m.metadata.bump
-    }
+    for (const m of this.mapMaterials) this.#shadeSurface(m)
   }
 
   #texture(name) {
@@ -323,17 +327,15 @@ export class Look {
       return m
     }
     // with no lights, the emissive tint is the diffuse term
-    const light = this.tier === 'light'
     m.emissiveColor = Color3.FromHexString(theme.surfaces[surface] ?? theme.surfaces.white)
     const panel = PANEL_SETS[theme.panels]?.[s.panel] ?? s.panel
     m.diffuseTexture = this.#texture(`panel_${panel}_albedo`)
     m.metadata = { bump: this.#texture(`panel_${panel}_normal`) }
     m.metadata.bump.level = 0.7
-    m.bumpTexture = light ? null : m.metadata.bump
     m.lightmapTexture = lightmap
     m.useLightmapAsShadowmap = true
     m.metadata.reflection = this.mapEnv
-    m.reflectionTexture = light ? null : this.mapEnv
+    this.#shadeSurface(m)
     this.mapMaterials.add(m)
     m.roughness = surface === 'floor' ? (theme.panels === 'fortress' ? 1.6 : 2.5) : 4
     // Faint face-on, stronger at glancing angles (a glossy floor shines toward the horizon).

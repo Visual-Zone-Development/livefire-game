@@ -75,7 +75,7 @@ function randomCell(tex) {
 
 export class Effects {
   #pools = {} // kind → { list, i }
-  #systems = [] // every particle system, so a time scale reaches them all
+  #active = new Set()
   #sheets = {}
   #timeline = new BurstTimeline()
   #cases = []
@@ -83,7 +83,8 @@ export class Effects {
   #flashI = 0
   #decalI = 0
 
-  constructor(scene, detail) {
+  constructor(scene, detail, compact = () => false) {
+    this.compact = compact
     this.detail = detail
     this.scene = scene
     this.timeScale = 1
@@ -154,10 +155,10 @@ export class Effects {
     else if (kind === 'head') this.#burst('head', pos, 18, { speed: [3, 8], size: [0.05, 0.08], life: [0.12, 0.26], gravity: 6, spread: 1, streak: true })
     else {
       // Hot streaks bounce out first, heavier chips drop through the lingering dust.
-      this.#burst('dust', pos, 5, { speed: [1.3, 3.2], size: [0.025, 0.058], life: [0.24, 0.46], gravity: 13, dir: n, spread: 0.52, pool: 'wall-chip' })
+      if (!this.compact()) this.#burst('dust', pos, 5, { speed: [1.3, 3.2], size: [0.025, 0.058], life: [0.24, 0.46], gravity: 13, dir: n, spread: 0.52, pool: 'wall-chip' })
       const spray = n && incoming ? toVector(sparkDirection(n.asArray(), incoming)) : n
       this.#burst('wall', pos, 7, { speed: [2.5, 6], size: [0.032, 0.062], life: [0.065, 0.17], gravity: 12, dir: spray, spread: 0.44, streak: true })
-      this.#burst('ember', pos, 3, { speed: [1, 3], size: [0.014, 0.028], life: [0.14, 0.29], gravity: 9, dir: spray, spread: 0.36, pool: 'impact-ember' })
+      if (!this.compact()) this.#burst('ember', pos, 3, { speed: [1, 3], size: [0.014, 0.028], life: [0.14, 0.29], gravity: 9, dir: spray, spread: 0.36, pool: 'impact-ember' })
       this.#puffs('smoke', pos, 2, { life: [0.38, 0.68], size: [0.18, 0.39], speed: [0.45, 1], dir: n, spread: 0.28, gravity: 0.65, tint: 0.52 })
       if (n) this.decal(pos, n, 0.16 + Math.random() * 0.06)
     }
@@ -173,7 +174,7 @@ export class Effects {
     const cam = this.scene.activeCamera?.globalPosition
     const far = cam ? Math.min(2.5, Math.max(1, Vector3.Distance(cam, pos) / POP_SIZE_FROM)) : 1
     // Split the discharge across the torso, with slower fragments cascading down.
-    this.#burst('shard', pos.add(new Vector3(0, 0.38, 0)), 38, { speed: [1.6, 4.8], size: [0.035 * far, 0.085 * far], life: [0.28, 0.54], gravity: 8, dir: new Vector3(0, -0.42, 0), spread: 0.94, colors: [new Color4(0.85, 1, 1, 1), new Color4(0.18, 0.66, 1, 1)], pool: 'pop-fall' })
+    if (!this.compact()) this.#burst('shard', pos.add(new Vector3(0, 0.38, 0)), 38, { speed: [1.6, 4.8], size: [0.035 * far, 0.085 * far], life: [0.28, 0.54], gravity: 8, dir: new Vector3(0, -0.42, 0), spread: 0.94, colors: [new Color4(0.85, 1, 1, 1), new Color4(0.18, 0.66, 1, 1)], pool: 'pop-fall' })
     const shards = this.#burst('shard', pos, 34, { speed: [2, 6], size: [0.04, 0.11], life: [0.3, 0.65], gravity: 6, dir: new Vector3(0, 0.2, 0), spread: 1, colors: [new Color4(0.9, 1, 1, 1), new Color4(0.35, 0.8, 1, 1)], pool: 'pop-shard' })
     shards.minSize = 0.04 * far
     shards.maxSize = 0.11 * far
@@ -207,8 +208,9 @@ export class Effects {
     this.#timeline.after(0.16, () => this.#puffs('smoke', up(0.7), n(6), { life: [1.3, 2.1], size: sized([1.2, 2.4]), speed: sized([0.5, 1.3]), spread: 0.9, gravity: 0.5, tint: 0.42, pool: 'blast-smoke' }))
     // Spokes of hot fragments cut through the fireball. Vary the azimuth per blast.
     const angle = Math.random() * Math.PI * 2
-    for (let i = 0; i < 4; i++) {
-      const a = angle + i * Math.PI / 2
+    const spokes = this.compact() ? 2 : 4
+    for (let i = 0; i < spokes; i++) {
+      const a = angle + i * Math.PI * 2 / spokes
       const dir = new Vector3(Math.cos(a), 0.38 + Math.random() * 0.65, Math.sin(a))
       const origin = pos.add(dir.scale(z * (0.24 + 0.08 * i)))
       this.#timeline.after(0.045 + i * 0.032, () => {
@@ -352,11 +354,18 @@ export class Effects {
   /** Slow every effect (hit-stop on a kill; 1 = normal). */
   setTimeScale(k) {
     this.timeScale = k
-    for (const ps of this.#systems) ps.updateSpeed = ps.baseSpeed * k
+    for (const ps of this.#active) ps.updateSpeed = ps.baseSpeed * k
   }
 
   update(dt) {
     dt *= this.timeScale
+    // A burst can be queued before Babylon has emitted its first particles.
+    for (const ps of this.#active) {
+      if (ps.manualEmitCount === 0 && ps.getActiveCount() === 0) {
+        ps.stop()
+        this.#active.delete(ps)
+      }
+    }
     this.#timeline.advance(dt)
     this.detail?.update(dt)
     for (const c of this.#cases) {
@@ -409,11 +418,12 @@ export class Effects {
     const later = (ms, f) => this.#timeline.after(ms / 1000, f)
     // the dust: out of the fire once it has flared (before that it hid the flames), up and out, where it hangs
     later(90, () => this.#puffs('dust', up(0.5), n(14), { life: [1.6, 2.6], size: sized([1.4, 2.8]), speed: sized([1.6, 4]), spread: 1, gravity: 0.5, color: BLAST_DUST, pool: 'blast-cloud' }))
-    // and rolling out along the floor in a ring (six directions: a pool holds six systems), about as far as the blast reaches
+    // and rolling out along the floor in a ring, about as far as the blast reaches
     const floor = new Vector3(pos.x, Math.max(0.1, pos.y - 0.15), pos.z)
     later(60, () => {
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2 + Math.random() * 0.5
+      const directions = this.compact() ? 3 : 6
+      for (let i = 0; i < directions; i++) {
+        const a = (i / directions) * Math.PI * 2 + Math.random() * 0.5
         this.#puffs('dust', floor, 3, { life: [0.9, 1.5], size: sized([1, 1.9]), speed: [radius * 0.6, radius * 0.9], spread: 0.12, dir: new Vector3(Math.cos(a), 0.06, Math.sin(a)), color: BLAST_DUST.map((c) => c * 1.06), pool: 'blast-ring' })
       }
     })
@@ -447,20 +457,22 @@ export class Effects {
    */
   #system(kind, make, { texture = this.glowTex, size = 120 } = {}) {
     const pool = (this.#pools[kind] ??= { list: [], i: 0 })
-    let ps
-    if (pool.list.length >= POOL) {
+    let ps = pool.list.find((p) => !this.#active.has(p))
+    if (!ps && pool.list.length >= POOL) {
       pool.i = (pool.i + 1) % pool.list.length
       ps = pool.list[pool.i]
-    } else {
+    } else if (!ps) {
       ps = new ParticleSystem(`fx-${kind}-${pool.list.length}`, size, this.scene)
       ps.particleTexture = texture
       ps.emitter = new Vector3()
       ps.emitRate = 0
       ps.blendMode = ParticleSystem.BLENDMODE_ADD
       ps.minEmitBox = ps.maxEmitBox = Vector3.Zero()
-      ps.start()
       pool.list.push(ps)
-      this.#systems.push(ps)
+    }
+    if (!this.#active.has(ps)) {
+      ps.start()
+      this.#active.add(ps)
     }
     make(ps)
     ps.baseSpeed = ps.updateSpeed
@@ -494,7 +506,7 @@ export class Effects {
     const d = dir ?? new Vector3(0, 1, 0)
     ps.direction1 = new Vector3(d.x - spread, d.y - spread, d.z - spread)
     ps.direction2 = new Vector3(d.x + spread, d.y + spread, d.z + spread)
-    ps.manualEmitCount = count
+    ps.manualEmitCount = this.compact() ? Math.ceil(count / 2) : count
     return ps
   }
 
@@ -529,7 +541,7 @@ export class Effects {
     const d = dir ?? new Vector3(0, 1, 0)
     ps.direction1 = new Vector3(d.x - spread, d.y - spread * 0.3, d.z - spread)
     ps.direction2 = new Vector3(d.x + spread, d.y + spread, d.z + spread)
-    ps.manualEmitCount = count
+    ps.manualEmitCount = this.compact() ? Math.ceil(count / 2) : count
   }
 
   // ---- pooled meshes, built once -----------------------------------------------------------------

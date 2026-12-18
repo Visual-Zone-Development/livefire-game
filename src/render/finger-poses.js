@@ -68,3 +68,21 @@ export const handWeights = {
     return { fore: (1 - t) ** 3 * (1 - f), open: 3 * t * (1 - t) * (1 - f) + f, grab: t ** 3 * (1 - f) }
   }
 }
+
+// Each glove owns its bones. When the grip holds steady, leave the last
+// rotations in place instead of blending and dirtying every bone again.
+export function fingerChanges(poses) {
+  const names = Object.keys(poses)
+  const last = new Float64Array(names.length).fill(NaN)
+  return (weights) => {
+    let changed = false
+    for (let i = 0; i < names.length; i++) {
+      const weight = weights[names[i]] ?? 0
+      if (weight !== last[i]) {
+        last[i] = weight
+        changed = true
+      }
+    }
+    return changed ? blendPoses(poses, weights) : null
+  }
+}
