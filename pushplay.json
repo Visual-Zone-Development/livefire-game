@@ -24,8 +24,7 @@
     "0.41.0": "Controller settings: look speed across, up and down and while zoomed, and look acceleration. Aim assist reaches less far, and the reticle turns red only where it reaches, as in Halo: the Sidearm's stops at 30 m. The Hammer's rockets hit harder: a kill within about 3 m of the blast",
     "0.40.0": "Bots and other players move more naturally: a calm ready stance that breathes, feet that step round on a turn instead of spinning, and a lean into runs and turns",
     "0.39.1": "Fixed: other soldiers no longer flash up in the middle of the map, on the Hammer's pad, when they change guns or respawn",
-    "0.39.0": "The Hammer, a rocket launcher, now waits in the very middle of Atrium in place of the Scattergun, and on the Range to try it",
-    "0.38.0": "Atrium moves to the dark sim chamber, and its middle is smooth: round deck and walls, curved ramps without steps, and glowing strips along the edges"
+    "0.39.0": "The Hammer, a rocket launcher, now waits in the very middle of Atrium in place of the Scattergun, and on the Range to try it"
   },
   "entry": {
     "web": "index.html"
