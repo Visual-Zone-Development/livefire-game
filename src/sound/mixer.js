@@ -27,6 +27,10 @@ export class Mixer {
 
   listen(ear, map) {
     this.ear = ear
+    if (this.phone) {
+      this.map = map
+      return
+    }
     const last = this.#probe
     if (last && map === this.map && (this.ctx.currentTime - last.t < 0.1 ||
         Math.hypot(ear[0] - last.ear[0], ear[1] - last.ear[1], ear[2] - last.ear[2]) < 0.45)) return
@@ -36,6 +40,7 @@ export class Mixer {
   }
 
   #send(bus) {
+    if (this.phone) return // avoid building and running two stereo convolvers during combat
     if (!this.#room) {
       this.#room = reflections(this.ctx, this.#world)
       this.#room.set(this.#probe?.amount ?? 0)
@@ -53,11 +58,19 @@ export class Mixer {
     return this.#blastBus
   }
 
-  constructor(audio, sampleIds) {
+  constructor(audio, sampleIds, phone = false) {
+    this.phone = phone
     this.audio = audio
     this.ctx = audio.ctx
     this.#world = this.ctx.createGain()
-    this.#world.connect(audio.buses.sfx)
+    // Set up the path once. A shield hit must never disconnect the world mix.
+    if (phone) this.#world.connect(audio.buses.sfx)
+    else {
+      this.#duckFilter = this.ctx.createBiquadFilter()
+      this.#duckFilter.type = 'lowpass'
+      this.#duckFilter.frequency.value = Math.min(20000, this.ctx.sampleRate / 2)
+      this.#world.connect(this.#duckFilter).connect(audio.buses.sfx)
+    }
     this.samples = {}
     this.lastStep = -1 // the footstep take played last, so the next is another (events.js)
     this.farAt = -Infinity // when the last distant gunshot started (events.js farTail)
@@ -105,7 +118,7 @@ export class Mixer {
     if (voice < 0) return null
     const p = this.ctx.createPanner()
     p.voice = voice
-    p.panningModel = dist < SOUND_LIMITS.hrtfWithin ? 'HRTF' : 'equalpower'
+    p.panningModel = !this.phone && dist < SOUND_LIMITS.hrtfWithin ? 'HRTF' : 'equalpower'
     p.distanceModel = 'inverse'
     p.refDistance = 3
     p.maxDistance = max
@@ -129,24 +142,16 @@ export class Mixer {
     return p
   }
 
-  /**
-   * The duck: a low-pass on the world mix before the effects volume control, opened all the way except for a
-   * moment after your own shield breaks (the world goes muffled, then comes back). Made on first use.
-   */
+  /** Briefly soften the world on a shield break. Keep the phone mix audible throughout. */
   duck(sec = 0.3, freq = 700) {
-    const { ctx, audio } = this
-    if (!this.#duckFilter) {
-      this.#duckFilter = ctx.createBiquadFilter()
-      this.#duckFilter.type = 'lowpass'
-      this.#duckFilter.frequency.value = 20000
-      this.#world.disconnect()
-      this.#world.connect(this.#duckFilter).connect(audio.buses.sfx)
-    }
-    const f = this.#duckFilter.frequency, t = ctx.currentTime
-    f.cancelScheduledValues(t)
-    f.setValueAtTime(freq, t)
-    f.setValueAtTime(freq, t + sec * 0.4)
-    f.exponentialRampToValueAtTime(20000, t + sec)
+    const t = this.ctx.currentTime
+    const param = this.phone ? this.#world.gain : this.#duckFilter.frequency
+    const low = this.phone ? 0.72 : freq
+    const open = this.phone ? 1 : Math.min(20000, this.ctx.sampleRate / 2)
+    param.cancelScheduledValues(t)
+    param.setValueAtTime(low, t)
+    param.setValueAtTime(low, t + sec * 0.4)
+    param.exponentialRampToValueAtTime(open, t + sec)
   }
 
   /** Filtered noise with a quick attack and a decay over dur. */

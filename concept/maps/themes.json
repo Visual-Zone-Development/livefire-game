@@ -40,8 +40,9 @@
   "atrium": {
     "title": "Lights down",
     "sky": {"zenith": "#111826", "horizon": "#2c3548"},
-    "fog": {"color": "#1c2433", "density": 0.007},
+    "fog": {"color": "#334d6a", "density": 0.007},
     "grid": "#3c5270",
+    "finish": {"white": "#e1e7ef", "floor": "#909ba7", "grey": "#b6c3d0", "outer": "#cad6e0", "deck": "#b2bcc6", "steel": "#687988"},
     "surfaces": {"white": "#eef0f0", "grey": "#d7dbdc", "steel": "#9aa0a3", "dark": "#50565a", "floor": "#a6abad", "trench": "#7c8285", "outer": "#e2e6e7", "deck": "#c2c7c9"},
     "grade": {"exposure": 1.15, "contrast": 1.12, "level": 1.88, "vignette": "#05070b", "bloom": {"threshold": 0.8, "weight": 0.3}},
     "panels": "large",

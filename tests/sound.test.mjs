@@ -155,3 +155,13 @@ test('the Longshot cycles after firing and the Scattergun stays pump-free', () =
     else assert.ok(action.some(([, id, opts]) => id === 'chamber' && opts.delay >= 0.2))
   }
 })
+
+test('phone grenades keep the blast audible with at most three layers, even during loading', () => {
+  for (const loaded of [true, false]) {
+    const m = recordingMixer(loaded)
+    m.phone = true
+    EVENTS.boom(m, { pos: [0, 0, 1], near: 1 })
+    assert.ok(m.calls.length <= 3)
+    assert.ok(m.calls.some(([kind, id]) => loaded ? id === 'boom' : kind === 'burst'))
+  }
+})

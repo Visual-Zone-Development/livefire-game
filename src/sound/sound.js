@@ -12,6 +12,7 @@
 //   const h = sound.loop('rocket', pos)     a looping sound that follows something: h.move(pos), h.stop()
 
 import { Announcer } from '../core/announcer.js'
+import { AudioClock } from './keep-alive.js'
 import { Mixer } from './mixer.js'
 import { EVENTS, LOOPS } from './events.js'
 
@@ -29,14 +30,15 @@ const SAMPLES = [
 // The lines the game says (the Core's lines wait for a Core mode).
 const ANNOUNCER = ['round-1', 'final-round', 'match-point', 'last-one-standing', 'one-enemy-remaining', 'round-won', 'round-lost', 'victory']
 
-export function createSound(audio) {
-  return audio.ctx ? new Sound(audio) : new Silence()
+export function createSound(audio, phone = false) {
+  return audio.ctx ? new Sound(audio, phone) : new Silence()
 }
 
 export class Sound {
-  constructor(audio) {
+  constructor(audio, phone = false) {
+    this.clock = phone ? new AudioClock() : null
     this.ctx = audio.ctx
-    this.mixer = new Mixer(audio, SAMPLES)
+    this.mixer = new Mixer(audio, SAMPLES, phone)
     this.voices = {}
     // Announcer takes load in the background; a line that isn't ready yet is skipped and takes no time.
     for (const id of ANNOUNCER) audio.load(`audio/announcer/${id}.ogg`).then((b) => (this.voices[id] = b)).catch(() => {})
@@ -81,7 +83,12 @@ export class Sound {
     }
   }
 
+  get blocked() {
+    return this.clock && (this.clock.stalled || this.ctx.state !== 'running')
+  }
+
   play(name, args = {}) {
+    if (this.blocked) return
     try {
       EVENTS[name]?.(this.mixer, args)
     } catch {
@@ -95,7 +102,9 @@ export class Sound {
   }
 
   /** Each frame: start the next queued line once the last is done. */
-  tick() {
+  tick(now = performance.now() / 1000, active = true) {
+    this.clock?.tick(this.mixer.audio, now, active)
+    if (this.blocked) return
     try {
       this.announcer.update(this.ctx.currentTime)
     } catch {
@@ -105,6 +114,7 @@ export class Sound {
 
   /** A looping sound that follows something (a rocket's motor): see Mixer.loop. */
   loop(name, pos) {
+    if (this.blocked) return NO_LOOP
     try {
       return LOOPS[name]?.(this.mixer, pos) ?? NO_LOOP
     } catch {

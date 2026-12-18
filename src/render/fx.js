@@ -92,6 +92,8 @@ export class Effects {
     this.glowTex = radialTexture(scene, 'fx-dot', 64, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']])
     this.flashes = this.#buildFlashes()
     this.decals = this.#buildDecals()
+    // Start texture loading before a phone's first grenade.
+    if (compact()) for (const name of ['explosion', 'dust', 'spark', 'smoke']) this.#sheet(name)
     // one shared point light: muzzle flashes, shield pops and blasts
     const light = (this.light = new PointLight('fx-muzzle', new Vector3(), scene))
     light.diffuse = new Color3(1, 0.85, 0.55)
@@ -208,7 +210,7 @@ export class Effects {
     this.#timeline.after(0.16, () => this.#puffs('smoke', up(0.7), n(6), { life: [1.3, 2.1], size: sized([1.2, 2.4]), speed: sized([0.5, 1.3]), spread: 0.9, gravity: 0.5, tint: 0.42, pool: 'blast-smoke' }))
     // Spokes of hot fragments cut through the fireball. Vary the azimuth per blast.
     const angle = Math.random() * Math.PI * 2
-    const spokes = this.compact() ? 2 : 4
+    const spokes = this.compact() ? 0 : 4
     for (let i = 0; i < spokes; i++) {
       const a = angle + i * Math.PI * 2 / spokes
       const dir = new Vector3(Math.cos(a), 0.38 + Math.random() * 0.65, Math.sin(a))
@@ -416,12 +418,18 @@ export class Effects {
   #aftermath(pos, { radius, sized, n }) {
     const up = (y) => pos.add(new Vector3(0, y, 0))
     const later = (ms, f) => this.#timeline.after(ms / 1000, f)
+    if (this.compact()) {
+      // One expanding cloud instead of overlapping rings, secondary fireballs
+      // and several seconds of translucent layers in front of the camera.
+      later(90, () => this.#puffs('dust', up(0.5), n(8), { life: [0.85, 1.6], size: sized([1.4, 2.8]), speed: sized([1.6, 4]), spread: 1, gravity: 0.5, color: BLAST_DUST, pool: 'blast-cloud' }))
+      return
+    }
     // the dust: out of the fire once it has flared (before that it hid the flames), up and out, where it hangs
     later(90, () => this.#puffs('dust', up(0.5), n(14), { life: [1.6, 2.6], size: sized([1.4, 2.8]), speed: sized([1.6, 4]), spread: 1, gravity: 0.5, color: BLAST_DUST, pool: 'blast-cloud' }))
     // and rolling out along the floor in a ring, about as far as the blast reaches
     const floor = new Vector3(pos.x, Math.max(0.1, pos.y - 0.15), pos.z)
     later(60, () => {
-      const directions = this.compact() ? 3 : 6
+      const directions = 6
       for (let i = 0; i < directions; i++) {
         const a = (i / directions) * Math.PI * 2 + Math.random() * 0.5
         this.#puffs('dust', floor, 3, { life: [0.9, 1.5], size: sized([1, 1.9]), speed: [radius * 0.6, radius * 0.9], spread: 0.12, dir: new Vector3(Math.cos(a), 0.06, Math.sin(a)), color: BLAST_DUST.map((c) => c * 1.06), pool: 'blast-ring' })

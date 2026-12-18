@@ -80,3 +80,42 @@ export class AudioKeepAlive {
     if (always || shouldResume({ state: ctx.state, hidden: false, now: performance.now() / 1000, lastTry: this.lastTry })) this.audio.unlock()
   }
 }
+
+// A phone can report "running" while the output clock has stopped. Ignore
+// startup, backgrounding and single long frames. Stop scheduling stale hits
+// first, then try one suspend/resume per freeze if it persists.
+export class AudioClock {
+  stalled = false
+  lastTime = null
+  lastRestart = -Infinity
+
+  tick(audio, now, active) {
+    const ctx = audio.ctx
+    const time = ctx.currentTime
+    if (!active || ctx.state !== 'running' || time !== this.lastTime) {
+      this.lastTime = active && ctx.state === 'running' ? time : null
+      this.since = now
+      this.stalled = false
+      this.checked = false
+      return
+    }
+    const age = now - this.since
+    this.stalled = age >= 0.25
+    if (age < 1 || this.checked || this.pending || now - this.lastRestart < 10 || !ctx.suspend) return
+    this.checked = true
+    this.lastRestart = now
+    this.pending = true
+    this.restart(audio)
+  }
+
+  async restart(audio) {
+    try {
+      await audio.ctx.suspend()
+      if (!document.hidden) await audio.unlock()
+    } catch {
+      // A browser interruption can race this attempt. The normal resume path remains active.
+    } finally {
+      this.pending = false
+    }
+  }
+}

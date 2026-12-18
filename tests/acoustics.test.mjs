@@ -54,3 +54,23 @@ test('room probes are rate limited and the shield break bypasses only the world 
   assert.equal(world.to.type, 'lowpass')
   assert.equal(world.to.to, sfx)
 })
+
+test('phone blasts keep stereo direction and repeated shield breaks restore the connected mix', () => {
+  const levels = []
+  const gain = { cancelScheduledValues() {}, setValueAtTime(v) { levels.push(v) }, exponentialRampToValueAtTime(v) { levels.push(v) } }
+  const node = () => ({ gain, connect(to) { this.to = to; return to }, setPosition() {} })
+  const ctx = { currentTime: 0, createGain: node, createPanner: node }
+  const sfx = node()
+  const mixer = new Mixer({ ctx, buses: { sfx } }, [], true)
+  const world = mixer.out(null)
+  for (let i = 0; i < 3; i++) {
+    ctx.currentTime += 0.1
+    const blast = mixer.out([1, 1, 0], { bus: 'blast', spatial: true })
+    assert.equal(blast.panningModel, 'equalpower')
+    assert.equal(blast.to.to, world)
+    mixer.duck()
+    assert.equal(world.to, sfx)
+    assert.equal(levels.at(-1), 1)
+  }
+  assert.ok(levels.every(v => v >= 0.7))
+})

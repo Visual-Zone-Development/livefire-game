@@ -27,6 +27,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { isSoftwareRenderer, createSlowWatch, EASE, PhoneBudget, phoneBuffer, phoneWatch } from './quality.js'
 import { radialTexture } from './textures.js'
 import { themeOf } from './themes.js'
+import { atriumDetails } from './atrium-detail.js'
 import { bastionDetails } from './bastion-detail.js'
 import { PALETTE } from './palette.js'
 import { ReflectionProbe } from '@babylonjs/core/Probes/reflectionProbe'
@@ -204,6 +205,14 @@ export class Look {
       mesh.freezeWorldMatrix()
     }
     for (const m of container.materials) if (!Object.values(mats).includes(m)) m.dispose()
+    const textures = [lightmap, ...Object.values(this.textures)]
+    if (name === 'atrium') {
+      const paint = atriumDetails(this.scene, parent)
+      meshes.push(paint)
+      this.unlit.add(paint)
+      textures.push(paint.material.diffuseTexture)
+      owned.push(paint.material.diffuseTexture, paint.material)
+    }
     if (name === 'bastion') {
       const [paint, lamps, spill] = bastionDetails(this.scene, parent)
       meshes.push(paint, lamps, spill)
@@ -211,7 +220,7 @@ export class Look {
       this.unlit.add(spill)
       owned.push(paint.material.diffuseTexture, paint.material, lamps.material, spill.material.diffuseTexture, spill.material)
     }
-    const probe = this.#probe(name, theme, meshes, Object.values(mats), [lightmap, ...Object.values(this.textures)])
+    const probe = this.#probe(name, theme, meshes, Object.values(mats), textures)
     if (probe) owned.push(probe)
     const dispose = () => {
       for (const mesh of meshes) {
@@ -327,7 +336,7 @@ export class Look {
       return m
     }
     // with no lights, the emissive tint is the diffuse term
-    m.emissiveColor = Color3.FromHexString(theme.surfaces[surface] ?? theme.surfaces.white)
+    m.emissiveColor = Color3.FromHexString(theme.finish?.[surface] ?? theme.surfaces[surface] ?? theme.surfaces.white)
     const panel = PANEL_SETS[theme.panels]?.[s.panel] ?? s.panel
     m.diffuseTexture = this.#texture(`panel_${panel}_albedo`)
     m.metadata = { bump: this.#texture(`panel_${panel}_normal`) }

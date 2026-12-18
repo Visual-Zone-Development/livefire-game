@@ -80,7 +80,7 @@ if (!['auto', 'on', 'off'].includes(settings.data.faceButtons)) settings.data.fa
 input.setFaceButtons(settings.data.faceButtons)
 moveGraphicsToQuality(settings.data)
 const audio = createAudio({ settings })
-const sound = createSound(audio)
+const sound = createSound(audio, phone)
 const keepAudio = new AudioKeepAlive(audio, input) // a late window pause or a stopped context never leaves the game silent
 world.rocketSound((pos) => sound.loop('rocket', pos)) // each rocket in flight roars until it bursts
 
@@ -437,7 +437,7 @@ function frame(now) {
   fps += (1 / Math.max(elapsed, 1e-3) - fps) * 0.05
   input.update(dt)
   update(dt)
-  sound.tick()
+  sound.tick(now / 1000, !document.hidden && !input.paused)
   keepAudio.tick(now / 1000)
   const updated = measure ? performance.now() : 0
   drawWorld(dt, playing ? elapsed : 0)

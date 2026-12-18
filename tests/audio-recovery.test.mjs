@@ -43,3 +43,43 @@ test('a voice frees its slot when its last layer ends, without any callback', ()
   assert.ok(v.take(1, 30) > 0)
   assert.equal(v.live(2), 0, 'every voice ends on its own')
 })
+
+test('a frozen phone audio clock drops stale cues, retries once and recovers on progress', async () => {
+  const { Sound } = await import('../src/sound/sound.js')
+  const previous = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    let restarts = 0, wakes = 0
+    const ctx = {
+      state: 'running', currentTime: 1,
+      createGain: () => ({ connect() {} }),
+      async suspend() { restarts++ }
+    }
+    const sound = new Sound({ ctx, buses: {}, load: async () => null, unlock() { wakes++ } }, true)
+    sound.tick(0)
+    sound.tick(0.1)
+    assert.equal(sound.blocked, false)
+    sound.tick(0.3)
+    assert.equal(sound.blocked, true)
+    assert.equal(restarts, 0)
+    sound.tick(1.1)
+    await Promise.resolve()
+    await Promise.resolve()
+    sound.tick(14)
+    assert.equal(restarts, 1)
+    assert.equal(wakes, 1)
+    ctx.currentTime += 0.1
+    sound.tick(15)
+    assert.equal(sound.blocked, false)
+    sound.tick(17, false)
+    sound.tick(23, true)
+    assert.equal(restarts, 1)
+    ctx.state = 'suspended'
+    sound.tick(26)
+    assert.equal(sound.blocked, true)
+    assert.equal(restarts, 1)
+  } finally {
+    if (previous === undefined) delete globalThis.document
+    else globalThis.document = previous
+  }
+})

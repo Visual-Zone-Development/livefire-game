@@ -34,7 +34,8 @@ test('no two maps share a look: each has its own skyline and its own horizon', (
 
 test('the world stays readable: walls lighter than floors, nothing in it as vivid as a team colour, haze no thicker than the rules were tuned in', () => {
   for (const name of ALL_MAPS) {
-    const { surfaces, fog } = THEMES[name]
+    const { surfaces: baked, finish, fog } = THEMES[name]
+    const surfaces = { ...baked, ...finish }
     // A high-key map's floor is pale (concept/fp-view.png), but a wall still stands off it, and the
     // kit's frame is darker than anything you walk on.
     assert.ok(luma(surfaces.white) - luma(surfaces.floor) > 0.25, `${name}: walls stand off the floor by value`)

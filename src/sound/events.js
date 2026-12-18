@@ -336,6 +336,16 @@ export const EVENTS = {
   boom(m, { pos, near = 0, kind = 'frag', direct = false }) {
     const rocket = kind === 'rocket'
     const o = m.out(pos, { bus: 'blast', max: rocket ? 80 : 60, spatial: true, lift: 0.16 })
+    if (!o) return
+    if (m.phone) {
+      // Keep the direction and recorded impact. Avoid stacking long noise,
+      // bass and debris tails when several grenades go off together.
+      if (m.has('boom')) m.sample('boom', o, { gain: 1, rate: jitter(rocket ? 0.86 : 1, 0.05) })
+      else m.burst(o, { dur: 0.55, gain: 0.8, freq: 1800, freqEnd: 60 })
+      m.burst(o, { dur: 0.19, gain: direct ? 0.95 : 0.75, type: 'bandpass', freq: 260, freqEnd: 65, attack: 0.006, q: 0.7 })
+      if (near > 0.5) m.sample(SHRAPNEL[nextTake(SHRAPNEL.length)], o, { gain: 0.65, rate: jitter(1, 0.06) })
+      return
+    }
     // A short pressure wave, then two pieces of falling metal in the blast's direction.
     m.burst(o, { dur: 0.19, gain: 0.85, type: 'bandpass', freq: 260, freqEnd: 65, attack: 0.006, q: 0.7 })
     m.sample('bounce', o, { gain: 0.29, delay: 0.19, rate: jitter(0.79, 0.09) })
