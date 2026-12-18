@@ -16,7 +16,6 @@ import { drawScoreboard } from './scoreboard.js'
 import { drawSpectating, drawSplash } from './splash.js'
 import { drawDamage, drawVisorFx } from './visor.js'
 import { drawVitals } from './vitals.js'
-import { drawShieldDown } from './shield-down.js'
 
 export function drawHud(ctx, d) {
   const ts = d.ts ?? 1
@@ -57,7 +56,6 @@ export function drawHud(ctx, d) {
 
   // Full-screen moments (not swayed).
   if (d.me?.al) drawVisorFx(ctx, d)
-  if (d.me?.al) drawShieldDown(ctx, d)
   if (d.splash) drawSplash(ctx, d)
   if (d.spectating) drawSpectating(ctx, d)
 }

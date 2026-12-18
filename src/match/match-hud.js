@@ -48,6 +48,7 @@ export function drawMatchHud(game) {
   feedback.sprintK += ((live && player.body.sprinting ? 1 : 0) - feedback.sprintK) * step
   feedback.lungeK += ((live && player.canLunge ? 1 : 0) - feedback.lungeK) * step
   drawHud(ctx, {
+    compact: game.world.compactCombat,
     t: game.time,
     ts: settings.data.textScale ?? 1,
     reduced: !!settings.data.reducedShake,

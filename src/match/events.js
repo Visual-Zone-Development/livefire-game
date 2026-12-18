@@ -178,14 +178,16 @@ export class MatchEvents {
     const { sound, feedback, controls, player, match } = this.game
     player.wasHit()
     feedback.hitFlash = 0.08
-    sound.play(data.hp > 0 ? 'hitHealth' : 'hitShield')
-    controls.rumble(data.broke ? 0.9 : data.hp > 0 ? 0.6 : 0.3, data.broke ? 0.7 : 0.4, data.broke ? 220 : 90)
+    if (feedback.incomingCue(data.hp > 0, data.broke)) {
+      sound.play(data.hp > 0 ? 'hitHealth' : 'hitShield')
+      controls.rumble(data.broke ? 0.9 : data.hp > 0 ? 0.6 : 0.3, data.broke ? 0.7 : 0.4, data.broke ? 220 : 90)
+    }
     // The arc points where the damage came from: the blast for a frag or a rocket (your own too), else whoever shot.
     const by = match.view.p?.[data.by]
     const src = data.at ? { x: data.at[0], z: data.at[2] } : by && data.by !== this.#myId ? by : null
     const fromSomeone = !!src && Math.hypot(src.x - player.body.x, src.z - player.body.z) > 0.3
     const angle = fromSomeone ? Math.atan2(src.x - player.body.x, src.z - player.body.z) - player.body.yaw : 0
-    if (fromSomeone) feedback.damage.push({ angle, kind: data.hp > 0 ? 'health' : 'shield', t: 1 })
+    if (fromSomeone) feedback.incomingArc(data.at ? null : data.by, angle, data.hp > 0 ? 'health' : 'shield')
     if (data.hp > 0) feedback.fb.health = 1
     else feedback.fb.shield = { t: 1, angle, seed: 1 + Math.floor(Math.random() * 97) }
     if (data.broke) {

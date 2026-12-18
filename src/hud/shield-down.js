@@ -20,7 +20,7 @@ export const shieldDown = (d) => !!d.live && !!d.me && d.me.sh <= 0 && d.regen !
 /** 1 on each heartbeat of the alarm, falling to 0 before the next. */
 export const beat = (t) => (1 - (t % ALARM.goneEvery) / ALARM.goneEvery) ** 2
 
-export function drawShieldDown(ctx, d) {
+export function drawDownEdge(ctx, d) {
   if (!shieldDown(d)) return
   const L = DOWN_LOOK
   ctx.save()
@@ -30,6 +30,38 @@ export function drawShieldDown(ctx, d) {
   g.addColorStop(1, `rgba(${L.edge.colour},${a})`)
   ctx.fillStyle = g
   ctx.fillRect(0, 0, W, H)
+  ctx.restore()
+}
+
+// The longest fork is 340 + 170 + 85 units. Keep four corner tiles
+// instead of a full-screen transparent image. Rebuild only on resize.
+let glass
+function cornerGlass() {
+  if (glass?.w === W && glass.h === H) return glass.tiles
+  const tiles = []
+  for (const [x, y, seed] of [[0, 0, 3], [W, 0, 5], [0, H, 7], [W, H, 9]]) {
+    const image = document.createElement('canvas')
+    image.width = image.height = 450
+    const ctx = image.getContext('2d')
+    const left = x ? W - 600 : 0, top = y ? H - 600 : 0
+    ctx.scale(0.75, 0.75)
+    ctx.translate(-left, -top)
+    cracks(ctx, x, y, seed)
+    tiles.push({ image, left, top })
+  }
+  glass = { w: W, h: H, tiles }
+  return tiles
+}
+
+export function drawShieldDown(ctx, d) {
+  if (d.compact) {
+    const tiles = cornerGlass() // warm before the first hit
+    if (shieldDown(d)) for (const t of tiles) ctx.drawImage(t.image, t.left, t.top, 600, 600)
+    return
+  }
+  if (!shieldDown(d)) return
+  drawDownEdge(ctx, d)
+  ctx.save()
   cracks(ctx, 0, 0, 3), cracks(ctx, W, 0, 5), cracks(ctx, 0, H, 7), cracks(ctx, W, H, 9)
   ctx.restore()
 }

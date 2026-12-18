@@ -3,8 +3,9 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "whatsNew": {
+    "0.54.0": "On lower phone graphics settings, repeated hits from each attacker now refresh one direction marker. Shield effects take less work to draw, and overlapping impact sounds and controller vibrations are grouped.",
     "0.53.0": "Phones now adjust resolution sooner when frames slow down. Lower graphics settings simplify distant soldiers and reduce particles during crowded fights. The pause screen also shows main-thread timing.",
     "0.52.0": "Redesigned menus and controller prompts, updated all six weapons and raised soldiers’ shoulders when aiming. Phones now start on lighter graphics, adjust resolution during play and show frame timing when paused.",
     "0.51.0": "Updated all six weapons with new models and finishes. Soldiers wear slimmer armour and articulated gloves, shift their weight while strafing and crouching, and keep their weapons steady between shots.",
@@ -23,8 +24,7 @@
     "0.42.0": "Soldiers stand in a real ready stance that shifts its weight, plant their feet and step round when they turn, and brake to a stop from a run",
     "0.41.0": "Controller settings: look speed across, up and down and while zoomed, and look acceleration. Aim assist reaches less far, and the reticle turns red only where it reaches, as in Halo: the Sidearm's stops at 30 m. The Hammer's rockets hit harder: a kill within about 3 m of the blast",
     "0.40.0": "Bots and other players move more naturally: a calm ready stance that breathes, feet that step round on a turn instead of spinning, and a lean into runs and turns",
-    "0.39.1": "Fixed: other soldiers no longer flash up in the middle of the map, on the Hammer's pad, when they change guns or respawn",
-    "0.39.0": "The Hammer, a rocket launcher, now waits in the very middle of Atrium in place of the Scattergun, and on the Range to try it"
+    "0.39.1": "Fixed: other soldiers no longer flash up in the middle of the map, on the Hammer's pad, when they change guns or respawn"
   },
   "entry": {
     "web": "index.html"

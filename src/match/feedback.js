@@ -22,6 +22,8 @@ export class Feedback {
     this.hit = null // your latest hit marker: { kind, head, t, age, code, n, size }
     this.predict = new HitPredictor() // your hits as you fire them, awaiting the host's word (hit-predict.js)
     this.hitFlash = 0 // seconds of the HUD jolt when you're hit
+    this.impactT = 0
+    this.impactRank = 0
     this.damage = [] // arcs toward who hit you: { angle, kind, t }
     this.feed = [] // kill feed lines: { by, to, byTeam, toTeam, head, code, mine, t }
     this.splash = null // a full-screen moment: { kind, t, ... }
@@ -43,7 +45,33 @@ export class Feedback {
     this.world.setEffectsTime(0.12)
   }
 
+  // Group coincident local sounds and controller pulses. A more urgent cue
+  // always cuts through, including a break in the middle of a burst.
+  incomingCue(health, broke) {
+    if (!this.world.compactCombat) return true
+    const rank = broke ? 3 : health ? 2 : 1
+    if (this.impactT > 0 && rank <= this.impactRank) return false
+    this.impactT = 0.055
+    this.impactRank = rank
+    return true
+  }
+
+  incomingArc(by, angle, kind) {
+    // Blasts can land in different directions even from the same launcher.
+    if (this.world.compactCombat && by != null) {
+      const arc = this.damage.find((a) => a.by === by)
+      if (arc) {
+        arc.angle = angle
+        arc.kind = kind
+        arc.t = 1
+        return
+      }
+    }
+    this.damage.push({ by, angle, kind, t: 1 })
+  }
+
   tick(dt) {
+    this.impactT = Math.max(0, this.impactT - dt)
     if (this.hit) {
       this.hit.t -= dt
       this.hit.age = (this.hit.age ?? 0) + dt

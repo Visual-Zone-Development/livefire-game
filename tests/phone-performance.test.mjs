@@ -76,3 +76,43 @@ test('main thread stats keep each stage independent and discard old frames', () 
   for (let i = 0; i < 180; i++) history.add(1 / 60, 2, i % 10 ? 5 : 8, 1.5)
   assert.equal(history.breakdown(867, 390), '867 × 390   ·   Main thread P95 (ms)   ·   Update 2.0   ·   3D 8.0   ·   HUD 1.5')
 })
+
+test('crossfire keeps each attacker visible while grouping coincident impact sounds and pulses', async () => {
+  const { Feedback } = await import('../src/match/feedback.js')
+  const { MatchEvents } = await import('../src/match/events.js')
+  const world = { compactCombat: true, chestOf: () => null }
+  const feedback = new Feedback(world)
+  const sounds = [], pulses = []
+  let hits = 0
+  const events = new MatchEvents({
+    world, feedback,
+    match: { session: true, myId: 'me', view: { p: { a: { x: 2, z: 0 }, b: { x: -2, z: 0 }, c: { x: 0, z: 2 } } } },
+    player: { body: { x: 0, z: 0, yaw: 0 }, wasHit: () => hits++ },
+    sound: { play: (name) => sounds.push(name) },
+    controls: { rumble: (...args) => pulses.push(args) }
+  })
+  const hit = (by, hp = 0, broke = false, at) => events.handle({ name: 'hit', data: { to: 'me', by, hp, broke, at } })
+  for (const by of 'abcabc') hit(by)
+  assert.equal(hits, 6)
+  assert.deepEqual(feedback.damage.map((a) => a.angle), [Math.PI / 2, -Math.PI / 2, 0])
+  assert.deepEqual(sounds, ['hitShield'])
+  hit('a', 0, true)
+  hit('b', 5)
+  assert.equal(feedback.fb.broke, 1)
+  assert.equal(feedback.fb.health, 1)
+  assert.equal(feedback.damage[1].kind, 'health')
+  assert.deepEqual(pulses, [[0.3, 0.4, 90], [0.9, 0.7, 220]])
+  assert.equal(sounds.at(-1), 'shieldBreak')
+  feedback.tick(0.06)
+  hit('b', 5)
+  assert.equal(sounds.at(-1), 'hitHealth')
+  hit('a', 5, false, [0, 0, -3])
+  assert.equal(feedback.damage.length, 4)
+  feedback.tick(1)
+  assert.equal(feedback.damage.length, 0)
+  world.compactCombat = false
+  hit('a')
+  hit('a')
+  assert.equal(feedback.damage.length, 2)
+  assert.deepEqual(sounds.slice(-2), ['hitShield', 'hitShield'])
+})
