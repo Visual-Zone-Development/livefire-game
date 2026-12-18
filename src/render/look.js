@@ -24,7 +24,7 @@ import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPi
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { isSoftwareRenderer, createSlowWatch, EASE } from './quality.js'
+import { isSoftwareRenderer, createSlowWatch, EASE, PhoneBudget, phoneBuffer } from './quality.js'
 import { radialTexture } from './textures.js'
 import { themeOf } from './themes.js'
 import { bastionDetails } from './bastion-detail.js'
@@ -81,7 +81,10 @@ const BLOOM = { threshold: 0.95, weight: 0.15 }
 const PROBE = { size: 256, height: 2 }
 
 export class Look {
-  constructor(scene, cameras, glow) {
+  constructor(scene, cameras, glow, phone = false) {
+    this.phone = phone
+    this.width = scene.getEngine().getRenderWidth()
+    this.height = scene.getEngine().getRenderHeight()
     Object.assign(this, { scene, cameras, glow })
     this.engine = scene.getEngine()
     this.unlit = new Set() // map meshes drawn black in the glow pass
@@ -120,7 +123,7 @@ export class Look {
     this.eased = false
     this.easeWatch = createSlowWatch(EASE)
     this.blobMaterial = this.#buildBlobMaterial()
-    this.setQuality('high')
+    this.setQuality(phone ? 'low' : 'high')
   }
 
   /** 'high' or 'low' (Settings → Graphics). */
@@ -128,6 +131,7 @@ export class Look {
     const next = q === 'low' ? 'low' : 'high'
     if (next !== this.quality) {
       // A new choice starts over: High gets a fresh chance to keep up.
+      if (this.phone) this.budget = new PhoneBudget()
       this.eased = false
       this.easeWatch = createSlowWatch(EASE)
     }
@@ -140,7 +144,15 @@ export class Look {
    * frames that stay very slow go light, both for the rest of the session.
    */
   frame(dt) {
-    if (this.forcedLight) return
+    if (this.forcedLight || !(dt > 0)) return
+    if (this.phone) {
+      if (this.tier === 'high') {
+        if (!this.easeWatch.frame(dt)) return
+        this.eased = true
+      } else if (!this.budget.frame(dt)) return
+      this.#apply()
+      return
+    }
     if (this.watch.frame(dt)) this.forcedLight = true
     else if (this.quality === 'high' && !this.eased && this.easeWatch.frame(dt)) this.eased = true
     else return
@@ -248,21 +260,39 @@ export class Look {
     return pp
   }
 
+  resize(w, h) {
+    this.width = w
+    this.height = h
+    if (this.phone) this.engine.setSize(...phoneBuffer(w, h, this.tier, this.budget.reduced))
+    else this.engine.setSize(w, h)
+  }
+
+  #resizePhone() {
+    this.lastReduced = this.budget.reduced
+    this.resize(this.width, this.height)
+  }
+
   #apply() {
-    const next = this.forcedLight ? 'light' : this.eased ? 'low' : this.quality
-    if (next === this.tier) return
+    const next = this.forcedLight || this.budget?.light ? 'light' : this.eased ? 'low' : this.quality
+    if (next === this.tier) {
+      if (this.phone && this.lastReduced !== this.budget.reduced) this.#resizePhone()
+      return
+    }
+    const wasLight = this.tier === 'light'
     this.tier = next
     const { scene, cameras, pipeline: pp, glow } = this
     const light = next === 'light'
     const high = next === 'high'
-    if (light) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('look', cameras)
-    else scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('look', cameras)
     pp.bloomEnabled = high
     pp.chromaticAberrationEnabled = high
     pp.grainEnabled = high
-    glow.isEnabled = !light
+    // DefaultRenderingPipeline attaches its own cameras. Only reattach after leaving Light.
+    if (light) scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('look', cameras)
+    else if (wasLight && !pp.cameras.length) scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline('look', cameras)
+    glow.isEnabled = !light && (!this.phone || high)
     glow.blurKernelSize = high ? 40 : 24
-    this.engine.setHardwareScalingLevel(light ? 2 : 1)
+    if (this.phone) this.#resizePhone()
+    else this.engine.setHardwareScalingLevel(light ? 2 : 1)
     for (const m of this.mapMaterials) {
       // reflections and bump cost a lot without a GPU; the lightmap carries the look
       m.reflectionTexture = light ? null : m.metadata.reflection
@@ -320,7 +350,7 @@ export class Look {
    * again once the map's textures have loaded. None in the light tier, which has no reflections.
    */
   #probe(name, theme, meshes, materials, textures) {
-    if (!theme.reflect || this.forcedLight) return null
+    if (!theme.reflect || this.forcedLight || this.phone) return null
     const probe = new ReflectionProbe(`probe-${name}`, PROBE.size, this.scene, true, true)
     probe.position.set(0, PROBE.height, 0)
     for (const m of meshes) probe.renderList.push(m)

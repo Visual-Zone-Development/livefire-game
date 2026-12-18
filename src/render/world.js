@@ -1,7 +1,7 @@
 // The 3D world, drawn with Babylon.js on its own canvas under the kit's 2D UI canvas.
 //
 // Three modes on one scene:
-//   title     the cover-art shot: two soldiers in Bastion (title-shot.js)
+//   title     the cover-art shot: a soldier in Bastion (title-shot.js)
 //   backdrop  the map from the floor plan, the camera orbiting it (lobby, settings)
 //   match     a first-person camera, soldiers, pads, drops, grenades, tracers and the gun in your hands
 //
@@ -58,25 +58,26 @@ const ORBIT = { tilt: 1.08, dist: 46 }
 const ORBIT_SPEED = 0.06 // radians a second the backdrop camera circles the map
 const FOOT_PROBE = 0.02 // metres: half the width of the patch of floor read under a foot
 
-export function createWorld(canvas, { w = 1280, h = 800 } = {}) {
+export function createWorld(canvas, { w = 1280, h = 800, phone = false } = {}) {
   let engine
   try {
     // adaptToDeviceRatio false: the world renders at the game's space (1280×800 or the window's shape, pixel ratio ≤ 1) and fitCanvas
     // scales the canvas; the 2D HUD on top stays crisp at the screen's DPR.
-    engine = new Engine(canvas, true, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false)
+    engine = new Engine(canvas, !phone, { stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }, false)
   } catch (e) {
     console.warn('No 3D: WebGL is not available.', e)
     canvas.style.display = 'none'
     return new NoWorld()
   }
   engine.setSize(w, h)
-  return new World(canvas, engine, { w, h })
+  return new World(canvas, engine, { w, h, phone })
 }
 
 export class World {
-  constructor(canvas, engine, { w, h }) {
+  constructor(canvas, engine, { w, h, phone }) {
     this.canvas = canvas
     this.engine = engine
+    this.phone = phone
     this.w = w
     this.h = h
     this.ready = true
@@ -152,9 +153,9 @@ export class World {
     key.diffuse = Color3.FromHexString('#daeaff')
     key.intensity = 4.2
     this.visorKey = key
-    const glow = new GlowLayer('glow', scene, { mainTextureFixedSize: 512, blurKernelSize: 40 })
+    const glow = new GlowLayer('glow', scene, { mainTextureFixedSize: this.phone ? 256 : 512, blurKernelSize: 40 })
     glow.intensity = 0.7
-    this.look = new Look(scene, [eye, orbit, hero], glow)
+    this.look = new Look(scene, [eye, orbit, hero], glow, this.phone)
   }
 
   /** Real models and Havok load in the background; until then the block stand-ins and death clips do. */
@@ -347,7 +348,7 @@ export class World {
 
   // ---- debug --------------------------------------------------------------------------------------
 
-  /** The title screen's two soldiers (pose sheets of their clips and actions). */
+  /** The title screen's soldier (pose sheets of their clips and actions). */
   titleSquad() {
     return this.title.squad
   }
@@ -366,7 +367,7 @@ export class World {
     if (w === this.w && h === this.h) return
     this.w = w
     this.h = h
-    this.engine.setSize(w, h)
+    this.look.resize(w, h)
     this.#viewport = null
   }
 
@@ -385,7 +386,7 @@ export class World {
   #viewport = null
 
   /** Draw one frame (or nothing, while the world is hidden behind an opaque screen). */
-  render(dt, visible = true) {
+  render(dt, visible = true, frameSeconds = dt) {
     this.canvas.style.visibility = visible ? 'visible' : 'hidden'
     if (!visible) return
     this.t += dt
@@ -395,7 +396,7 @@ export class World {
     this.soldiers.update(dt)
     this.effects.update(dt)
     this.physics?.update(dt)
-    this.look.frame(dt)
+    this.look.frame(frameSeconds)
     this.models?.rim(this.look.tier !== 'light') // the rim light costs a little per pixel: off without a GPU
     this.backdrop.setMotes(this.look.tier !== 'light')
     this.backdrop.follow(this.scene.activeCamera)

@@ -20,6 +20,7 @@ export function createSlowWatch({ slow = 1 / 14, holdFor = 3, settle = 4 } = {})
   let t = 0
   return {
     frame(dt) {
+      if (!(dt > 0) || dt > 0.5) return false // suspended tab or a long loading stall
       t += dt
       if (t < settle) return false
       avg += (Math.min(dt, 0.5) - avg) * 0.1
@@ -38,4 +39,28 @@ export const EASE = { slow: 1 / 45, holdFor: 3, settle: 4 }
  */
 export function plantsFeet({ tier = '', distance = Infinity, lod = 0 } = {}) {
   return tier === 'high' && distance < lod
+}
+
+// Keep the phone's GPU budget independent of orientation, HUD density and CSS zoom.
+// Only lower the budget during play. A manual graphics change retries the initial size.
+export function phoneBuffer(w, h, tier, reduced = false) {
+  const short = tier === 'light' ? 320 : tier === 'high' ? 600 : reduced ? 390 : 480
+  const scale = Math.min(1, short / Math.min(w, h), 1344 / Math.max(w, h))
+  return [Math.round(w * scale), Math.round(h * scale)]
+}
+
+export class PhoneBudget {
+  reduced = false
+  light = false
+  watch = createSlowWatch({ slow: 1 / 50, settle: 2, holdFor: 2 })
+
+  frame(seconds) {
+    if (this.light || !this.watch.frame(seconds)) return false
+    if (this.reduced) this.light = true
+    else {
+      this.reduced = true
+      this.watch = createSlowWatch({ slow: 1 / 35, settle: 1, holdFor: 2 })
+    }
+    return true
+  }
 }

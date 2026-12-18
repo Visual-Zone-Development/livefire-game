@@ -1,12 +1,5 @@
-// The menus' look (HUD.md → Menus; the Arena direction in the dark, owner's pick 2026-12-06): dark
-// glass over the 3D scene, the cover's orange-red as the accent, square plates each with a straight edge bar, uppercase headings. Every screen outside the
-// match draws with these, over the kit's menus (menu.js only handles input and layout here).
-//
-//   shade(ctx, W, H)                          the dark wash on the left that keeps text readable
-//   header(ctx, x, y, { eyebrow, title, sub }) a left-aligned heading block; returns its bottom y
-//   drawMenu(ctx, menu, { font, desc })        a kit menu, drawn in this style
-//   panel(ctx, x, y, w, h)                     a frosted-glass panel with an angled corner
-
+// Livefire's menu canvas. The kit owns input and the row rectangles.
+import { sliderRect } from '../screens/menu-layout.js'
 import { font, slant } from './canvas.js'
 
 export { slant }
@@ -21,23 +14,22 @@ export const UI = {
   glass: 'rgba(10,15,24,0.62)',
   line: 'rgba(255,255,255,0.16)'
 }
-const EDGE = 8 // px: the straight bar on the left of every menu plate
-
-
-/** The wash on the left (where the menus sit) over the bright arena, fading out by mid-screen. */
-export function shade(ctx, W, H, { width = 0.62, strength = 0.86 } = {}) {
-  const g = ctx.createLinearGradient(0, 0, W * width, 0)
-  g.addColorStop(0, `rgba(7,11,19,${strength})`)
-  g.addColorStop(0.55, `rgba(7,11,19,${strength * 0.55})`)
-  g.addColorStop(1, 'rgba(7,11,19,0)')
-  ctx.fillStyle = g
+export function shade(ctx, W, H, title) {
+  const wash = ctx.createLinearGradient(0, 0, W, 0)
+  wash.addColorStop(0, '#050c16fb')
+  wash.addColorStop(0.22, '#060e1bea')
+  wash.addColorStop(0.43, title ? '#091324ac' : '#081224df')
+  wash.addColorStop(0.74, title ? '#08102000' : '#081222aa')
+  wash.addColorStop(1, title ? '#050d1722' : '#081221a6')
+  ctx.fillStyle = wash
   ctx.fillRect(0, 0, W, H)
-  // and a soft floor of shade under the prompt bar
-  const b = ctx.createLinearGradient(0, H - 140, 0, H)
-  b.addColorStop(0, 'rgba(7,11,19,0)')
-  b.addColorStop(1, 'rgba(7,11,19,0.7)')
-  ctx.fillStyle = b
-  ctx.fillRect(0, H - 140, W, 140)
+  const floor = ctx.createLinearGradient(0, 0, 0, H)
+  floor.addColorStop(0, '#02081455')
+  floor.addColorStop(0.31, '#02081400')
+  floor.addColorStop(0.68, '#02081400')
+  floor.addColorStop(1, '#050b16f2')
+  ctx.fillStyle = floor
+  ctx.fillRect(0, 0, W, H)
 }
 
 /** A frosted-glass panel with its top-right corner cut. */
@@ -58,94 +50,172 @@ export function panel(ctx, x, y, w, h, { fill = UI.glass, cut = 22 } = {}) {
   ctx.restore()
 }
 
-/** Eyebrow (small accent caps), title (big caps) and an optional line under it. Returns the bottom y. */
-export function header(ctx, x, y, { eyebrow = '', title = '', sub = '', size = 96 }) {
+// Unit paths, shared by the title, pause, results and room menus.
+const paths = {
+  play: 'M2 12h20 M12 2C5 8 5 16 12 22C19 16 19 8 12 2 M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0',
+  practice: 'M4 7h16v13H4z M12 7V3 M10 3h4 M8 12v2 M16 12v2 M1 11v5 M23 11v5',
+  range: 'M12 1v6 M12 17v6 M1 12h6 M17 12h6 M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M12 11v2',
+  howto: 'M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q12 3 12 6V21',
+  settings: 'M3 6h4m4 0h10 M3 12h11m4 0h3M3 18h3m4 0h11M7 4h4v4H7z M14 10h4v4h-4z M6 16h4v4H6z',
+  arrow: 'M4 12h16 M13 5l7 7-7 7',
+  back: 'M20 12H4 M11 5l-7 7 7 7',
+  start: 'M6 3l14 9-14 9z',
+  title: 'M2 11L12 3l10 8 M5 9v12h14V9 M10 21v-7h4v7',
+  host: 'M3 3h18v18H3z M7 12h10 M12 7v10',
+  join: 'M13 4h8v16h-8 M2 12h14 M10 6l6 6-6 6',
+  rematch: 'M5 7a9 9 0 1 1-1 9M4 2v6h6'
+}
+const aliases = {
+  controls: 'settings',
+  rules: 'settings',
+  setup: 'settings',
+  resume: 'start',
+  quick: 'play',
+  leave: 'back',
+  'quit-to-library': 'back',
+  retry: 'rematch'
+}
+const icons = new Map()
+function glyph(ctx, name, x, y) {
+  if (!icons.has(name)) icons.set(name, new Path2D(paths[name]))
+  ctx.save()
+  ctx.translate(x, y - 12)
+  ctx.lineWidth = 1.8
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.strokeStyle = ctx.fillStyle
+  ctx.stroke(icons.get(name))
+  ctx.restore()
+}
+
+export function brand(ctx, x, y, label, home = false) {
+  ctx.save()
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = UI.accent
+  for (const [dx, w, h] of [
+    [0, 15, 29],
+    [20, 11, 24],
+    [36, 8, 20]
+  ]) {
+    slant(ctx, x + dx, y - 14, w, h, 9)
+    ctx.fill()
+  }
+  if (!home) {
+    ctx.fillStyle = UI.ink
+    ctx.font = 'italic 900 23px Arial, sans-serif'
+    ctx.fillText('LIVEFIRE', x + 61, y + 1)
+    ctx.fillStyle = UI.line
+    ctx.fillRect(x + 190, y - 11, 2, 22)
+  }
+  ctx.fillStyle = '#d1deed'
+  ctx.font = font(700, 17)
+  ctx.letterSpacing = '2.5px'
+  ctx.fillText(label.toUpperCase(), x + (home ? 62 : 214), y + 1)
+  ctx.restore()
+}
+
+export function header(ctx, x, y, { eyebrow = '', title = '', sub = '', size = 66 }) {
   ctx.save()
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  if (eyebrow) {
-    ctx.fillStyle = UI.accent
-    slant(ctx, x, y - 18, 30, 6, 4)
-    ctx.fill()
-    ctx.font = font(700, 22)
-    ctx.letterSpacing = '4px'
-    ctx.fillText(eyebrow.toUpperCase(), x + 44, y - 8)
-  }
+  if (eyebrow) brand(ctx, x, Math.max(32, y - 49), eyebrow)
   ctx.font = font(700, size)
-  ctx.letterSpacing = `${Math.round(size * 0.04)}px`
+  ctx.letterSpacing = '1px'
   ctx.fillStyle = UI.ink
-  ctx.shadowColor = 'rgba(0,0,0,0.45)'
-  ctx.shadowBlur = 18
   const ty = y + size * 0.86
-  ctx.fillText(title.toUpperCase(), x - 4, ty)
-  ctx.shadowBlur = 0
-  let bottom = ty + 10
+  ctx.fillText(title.toUpperCase(), x - 2, ty)
   if (sub) {
-    ctx.font = font(600, 24)
-    ctx.letterSpacing = '1px'
+    ctx.font = font(600, 23)
+    ctx.letterSpacing = '0px'
     ctx.fillStyle = UI.quiet
-    ctx.fillText(sub, x, ty + 40)
-    bottom = ty + 52
+    ctx.fillText(sub, x, ty + 37)
   }
   ctx.restore()
-  return bottom
 }
 
-/**
- * A kit menu (menu.js) drawn in this style: each item a square plate of dark glass with a grey bar
- * on its left edge; the selected one is solid white with dark text and an orange bar. desc: { [id]: text } shows a line about the selected item.
- */
-export function drawMenu(ctx, menu, { font: f = font(700, 28), desc = null, small = font(600, 22) } = {}) {
+export function section(ctx, x, y, width, title) {
+  ctx.save()
+  ctx.font = font(700, 17)
+  ctx.letterSpacing = '2px'
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = '#ff7957'
+  ctx.fillText(title.toUpperCase(), x, y)
+  const offset = ctx.measureText(title.toUpperCase()).width + 16
+  ctx.fillStyle = UI.line
+  ctx.fillRect(x + offset, y, width - offset, 1)
+  ctx.restore()
+}
+
+const focus = new WeakMap()
+export function drawMenu(ctx, menu, { font: f = font(700, 27), desc, small = font(600, 21), groups = {}, sliders = false } = {}) {
   const sel = menu.selected
+  const now = performance.now()
+  if (focus.get(menu)?.item !== sel) focus.set(menu, { item: sel, start: now })
+  const pulse = Math.max(0, 1 - (now - (focus.get(menu)?.start ?? 0)) / 150) ** 2
   ctx.save()
   ctx.textBaseline = 'middle'
+  const alpha = ctx.globalAlpha
   menu.items.forEach((it, i) => {
     const r = menu.rect(i)
     const on = it === sel
-    ctx.globalAlpha = it.disabled ? 0.4 : 1
-    ctx.fillStyle = on ? 'rgba(244,246,250,0.96)' : 'rgba(10,15,24,0.58)'
-    ctx.fillRect(r.x, r.y, r.w, r.h)
+    const value = ['range', 'toggle', 'choice'].includes(it.type)
+    const slider = sliders && it.type === 'range'
+    const icon = aliases[it.id] ?? it.id
+    const hasIcon = !value && Object.hasOwn(paths, icon)
+    const y = r.y + r.h / 2 + 1
+    ctx.globalAlpha = alpha
+    if (groups[it.id]) section(ctx, r.x, r.y - 19, r.w, groups[it.id])
+    if (it.disabled) ctx.globalAlpha *= 0.4
     if (on) {
-      // a soft orange glow off the selected plate's edge
-      const g = ctx.createLinearGradient(r.x - 26, 0, r.x, 0)
-      g.addColorStop(0, 'rgba(255,90,60,0)')
-      g.addColorStop(1, 'rgba(255,90,60,0.4)')
-      ctx.fillStyle = g
-      ctx.fillRect(r.x - 26, r.y, 26, r.h)
+      ctx.fillStyle = UI.ink
+      ctx.beginPath()
+      ctx.moveTo(r.x, r.y)
+      ctx.lineTo(r.x + r.w, r.y)
+      ctx.lineTo(r.x + r.w, r.y + r.h - 12)
+      ctx.lineTo(r.x + r.w - 12, r.y + r.h)
+      ctx.lineTo(r.x, r.y + r.h)
+      ctx.fill()
+      ctx.fillStyle = UI.accent
+      ctx.fillRect(r.x, r.y, 6 + 6 * pulse, r.h)
     } else {
       ctx.fillStyle = UI.line
-      ctx.fillRect(r.x, r.y + r.h - 1.5, r.w, 1.5)
+      ctx.fillRect(r.x, r.y + r.h - 1, r.w, 1)
     }
-    // every plate's straight edge bar: grey, or the accent on the selected one
-    ctx.fillStyle = on ? UI.accent : 'rgba(185,196,210,0.55)'
-    ctx.fillRect(r.x, r.y, EDGE, r.h)
-    const cy = r.y + r.h / 2 + 1
-    ctx.font = f
-    ctx.letterSpacing = '2px'
+    const x = r.x + 21 + (on ? 7 * pulse : 0)
     ctx.fillStyle = on ? UI.dark : UI.ink
+    if (hasIcon) glyph(ctx, icon, x, y)
+    ctx.font = f
     ctx.textAlign = 'left'
-    ctx.fillText(it.label.toUpperCase(), r.x + 34, cy)
-    if (menu.display && ['toggle', 'range', 'choice'].includes(it.type)) {
-      const value = menu.display(it)
+    ctx.letterSpacing = value ? '0px' : '1.3px'
+    const label = it.id === 'start' ? 'Start match' : it.label
+    const start = x + (hasIcon ? 44 : 0)
+    const bar = slider && sliderRect(r)
+    const limit = slider ? bar.x - 12 : r.x + r.w - (value ? 210 : 60)
+    ctx.fillText(value ? label : label.toUpperCase(), start, y, limit - start)
+    if (value) {
+      if (slider) {
+        const amount = (it.value - it.min) / (it.max - it.min)
+        ctx.fillStyle = '#96abca66'
+        ctx.fillRect(bar.x, y - 3, bar.w, 6)
+        ctx.fillStyle = on ? '#e64c2a' : '#c8d9ee'
+        ctx.fillRect(bar.x, y - 3, amount * bar.w, 6)
+        if (on) ctx.fillRect(bar.x + bar.w * amount - 3, y - 8, 6, 16)
+      }
+      const text = menu.display(it)
+      ctx.fillStyle = on ? UI.dark : UI.ink
       ctx.textAlign = 'right'
-      ctx.letterSpacing = '1px'
-      ctx.fillStyle = on ? UI.dark : UI.quiet
-      ctx.fillText(on ? `‹  ${value}  ›` : value, r.x + r.w - 22, cy)
-    } else if (on) {
-      ctx.textAlign = 'right'
-      ctx.fillStyle = UI.accent
-      ctx.fillText('›', r.x + r.w - 18, cy)
-    }
+      ctx.fillText(on && !slider ? '‹   ' + text + '   ›' : text, r.x + r.w - 20, y, slider ? 68 : r.w * 0.55)
+    } else if (on && it.id !== 'back') glyph(ctx, 'arrow', r.x + r.w - 47, y)
   })
-  ctx.globalAlpha = 1
-  const text = desc && sel && desc[sel.id]
-  if (text) {
+  ctx.globalAlpha = alpha
+  if (desc?.[sel?.id]) {
     const last = menu.rect(menu.items.length - 1)
     ctx.font = small
     ctx.letterSpacing = '0px'
     ctx.textAlign = 'left'
-    ctx.fillStyle = UI.quiet
-    ctx.fillText(text, last.x + 4, last.y + last.h + 34)
+    ctx.fillStyle = '#cfdbeb'
+    ctx.fillText(desc[sel.id], last.x, last.y + last.h + 33)
   }
   ctx.restore()
 }

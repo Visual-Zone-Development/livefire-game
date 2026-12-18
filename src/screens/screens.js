@@ -4,17 +4,38 @@
 //   drawScreen(game, inMatch)
 import { drawPrompts } from '../prompts.js'
 import { font, W, H } from '../hud/canvas.js'
-import { UI, header, drawMenu, panel } from '../hud/ui.js'
+import { UI, header, drawMenu, panel, brand } from '../hud/ui.js'
 import { LEFT, SETUP_TOP, TITLE_DESC } from './menus.js'
+import { optionDetails } from './option-details.js'
 import { drawSetupPanel } from './setup-panel.js'
 import { howToRows, cardDevice, rowLabel } from './how-to.js'
 
 const SETUP_PANEL_MAX = 900 // px: match setup's map panel stops growing here on a wide screen
-const SETUP_PANEL = { x: 592, right: 56, bottom: 72 } // px: its box, from the edges (above the button hints); its top is the menu's
+const SETUP_PANEL = { x: 580, right: 80, bottom: 104 } // px: its box, from the edges (above the button hints); its top is the menu's
+
+export function footer({ ctx, input, fit, state: { screen } }, pairs, note = '') {
+  const y = H - fit.safe.bottom - 38
+  ctx.save()
+  ctx.fillStyle = UI.line
+  ctx.fillRect(LEFT, y - 36, W - 2 * LEFT, 1)
+  const pad = input.mode === 'gamepad'
+  const keys = {
+    mode: input.mode,
+    label: (b) => (b === 'nav' ? (pad ? 'D-pad ↕' : '↑ ↓') : b === 'left' ? (pad ? 'D-pad ↔' : '← →') : input.label(b))
+  }
+  const hints = input.mode === 'touch' || screen === 'howto' ? pairs : [['nav', 'Navigate'], ...pairs]
+  drawPrompts(ctx, keys, hints, { x: LEFT, y, size: 21, align: 'left', font: font(600, 20), color: UI.ink, gap: 27 })
+  ctx.textAlign = 'right'
+  ctx.font = font(700, 17)
+  ctx.letterSpacing = '2px'
+  ctx.fillStyle = UI.quiet
+  ctx.fillText(note, W - LEFT, y)
+  ctx.restore()
+}
 
 export function drawScreen(game, inMatch) {
-  const { ctx, input, fit, menus, state } = game
-  const prompts = (pairs) => drawPrompts(ctx, input, pairs, { x: LEFT, y: H - fit.safe.bottom - 44, size: 24, align: 'left', font: font(600, 22), color: UI.ink })
+  const { ctx, menus, state } = game
+  const prompts = (pairs, note) => footer(game, pairs, note)
   const dimMatch = () => {
     if (!inMatch) return
     ctx.fillStyle = 'rgba(7,11,19,0.82)'
@@ -22,47 +43,57 @@ export function drawScreen(game, inMatch) {
   }
   switch (state.screen) {
     case 'title':
-      header(ctx, LEFT, 138, { eyebrow: '4 v 4 arena shooter', title: 'Livefire', sub: 'Break shields. Breakout and Team Deathmatch.', size: 128 })
-      drawMenu(ctx, menus.title, { desc: TITLE_DESC })
-      prompts([['a', 'Choose']])
+      brand(ctx, LEFT, 60, '4 v 4   Arena shooter', true)
       ctx.save()
-      ctx.textAlign = 'right'
-      ctx.font = font(600, 20)
-      ctx.fillStyle = UI.quiet
-      ctx.fillText('Matches need a controller, or a keyboard and mouse', W - 56, H - fit.safe.bottom - 44)
+      ctx.font = 'italic 900 98px Arial, sans-serif'
+      ctx.fillStyle = UI.ink
+      ctx.letterSpacing = '-3px'
+      ctx.textAlign = 'left'
+      ctx.fillText('LIVEFIRE', LEFT - 4, 172, 480)
       ctx.restore()
+      drawMenu(ctx, menus.title, { desc: TITLE_DESC })
+      prompts([['a', 'Choose']], game.version ? 'V ' + game.version : '')
       break
     case 'setup': {
-      // online, this is the host's Change setup after a match: Start is the rematch for the whole room
       const online = state.mode === 'online' && game.match.session
-      header(ctx, LEFT, 104, { eyebrow: online ? `${menus.setup.modeName()} · online rematch · Room ${game.net.room}` : `${menus.setup.modeName()} · vs bots · you play Red`, title: 'Match setup', size: 72 })
-      drawMenu(ctx, menus.setup.menu, { font: font(700, 22) })
-      {
-        const P = SETUP_PANEL
-        const w = Math.min(SETUP_PANEL_MAX, W - P.right - P.x)
-        drawSetupPanel(ctx, { mapName: menus.setup.choice().map, x: W - P.right - w, y: SETUP_TOP, w, h: H - fit.safe.bottom - P.bottom - SETUP_TOP })
-      }
-      prompts([['left', 'Change'], ['a', 'Choose'], ['b', 'Back']])
+      header(ctx, LEFT, 108, { eyebrow: online ? 'Rematch · Room ' + game.net.room : 'Play vs bots', title: 'Match setup' })
+      drawMenu(ctx, menus.setup.menu, { font: font(700, 23), groups: { mode: 'Match', scoreLimit: 'Rules' } })
+      const P = SETUP_PANEL
+      const w = Math.min(SETUP_PANEL_MAX, W - P.right - P.x)
+      drawSetupPanel(ctx, {
+        mapName: menus.setup.choice().map,
+        x: W - P.right - w,
+        y: SETUP_TOP,
+        w,
+        h: H - game.fit.safe.bottom - P.bottom - SETUP_TOP
+      })
+      prompts(
+        [
+          ['left', 'Adjust'],
+          ['a', 'Choose'],
+          ['b', 'Back']
+        ],
+        online ? '' : 'RED TEAM'
+      )
       break
     }
     case 'settings':
-      dimMatch()
-      header(ctx, LEFT, 56, { eyebrow: inMatch ? 'Paused' : 'Options', title: 'Settings', size: 60 })
-      drawMenu(ctx, menus.settingsScreen.menu, { font: font(700, 24) })
-      prompts([['left', 'Change'], ['a', 'Choose'], ['b', 'Back']])
-      break
     case 'controls':
+    case 'controller': {
       dimMatch()
-      header(ctx, LEFT, 56, { eyebrow: 'Settings', title: 'Controls', size: 60 })
-      drawMenu(ctx, menus.controls, { font: font(700, 24) })
-      prompts([['left', 'Change'], ['a', 'Choose'], ['b', 'Back']])
+      const settings = state.screen === 'settings'
+      const menu = settings ? menus.settingsScreen.menu : menus[state.screen]
+      const eyebrow = settings ? (inMatch ? 'Paused' : 'Options') : state.screen === 'controls' ? 'Settings' : 'Controls'
+      header(ctx, LEFT, settings ? 108 : 72, { eyebrow, title: state.screen, size: settings ? 66 : 60 })
+      drawMenu(ctx, menu, { font: font(700, 23), sliders: true, groups: settings ? { master: 'Audio', reducedShake: 'Display & comfort' } : {} })
+      optionDetails(ctx, menu.selected)
+      prompts([
+        ['left', 'Adjust'],
+        ['a', 'Choose'],
+        ['b', 'Back']
+      ])
       break
-    case 'controller':
-      dimMatch()
-      header(ctx, LEFT, 56, { eyebrow: 'Controls', title: 'Controller', size: 60 })
-      drawMenu(ctx, menus.controller, { font: font(700, 24) })
-      prompts([['left', 'Change'], ['b', 'Back']])
-      break
+    }
     case 'lobby':
       game.online.draw(ctx, W, H, { left: LEFT, prompts })
       break
@@ -70,13 +101,26 @@ export function drawScreen(game, inMatch) {
       drawHowTo(game, inMatch)
       break
     case 'paused': {
-      ctx.fillStyle = 'rgba(7,11,19,0.45)'
+      ctx.fillStyle = 'rgba(7,11,19,0.35)'
       ctx.fillRect(0, 0, W, H)
-      panel(ctx, 0, 0, LEFT + 520, H, { fill: 'rgba(8,12,20,0.78)', cut: 0 })
+      const shadow = ctx.createLinearGradient(0, 0, 850, 0)
+      shadow.addColorStop(0, '#060e1afb')
+      shadow.addColorStop(0.63, '#060e1adb')
+      shadow.addColorStop(1, '#060e1a00')
+      ctx.fillStyle = shadow
+      ctx.fillRect(0, 0, W, H)
       const online = state.mode === 'online' && state.resumeTo === 'playing'
-      header(ctx, LEFT, 170, { eyebrow: online ? 'Online match' : 'Practice', title: 'Paused', sub: online ? 'The match goes on until you resume' : '', size: 84 })
+      header(ctx, LEFT, 170, {
+        eyebrow: online ? 'Online match' : 'Practice',
+        title: 'Paused',
+        sub: online ? 'The match goes on until you resume' : '',
+        size: 84
+      })
       drawMenu(ctx, menus.pause)
-      prompts([['a', 'Choose'], ['b', 'Resume']])
+      prompts([
+        ['a', 'Choose'],
+        ['b', 'Resume']
+      ], game.pauseStats)
       break
     }
   }
@@ -108,9 +152,16 @@ function drawHowTo(game, inMatch) {
   rows.forEach((row, i) => {
     const col = Math.floor(i / perColumn)
     const line = i % perColumn
-    drawPrompts(ctx, names, [[row.button, row.action]], { x: x + 48 + col * colW, y: y + 164 + line * rowH, size: 22, align: 'left', font: font(600, 22), color: UI.ink })
+    drawPrompts(ctx, names, [[row.button, row.action]], {
+      x: x + 48 + col * colW,
+      y: y + 164 + line * rowH,
+      size: 22,
+      align: 'left',
+      font: font(600, 22),
+      color: UI.ink
+    })
   })
-  drawPrompts(ctx, input, [['a', 'Back']], { x: LEFT, y: H - fit.safe.bottom - 44, size: 24, align: 'left', font: font(600, 22), color: UI.ink })
+  footer(game, [['a', 'Back']])
 }
 
 /**
@@ -126,7 +177,11 @@ export function drawGate(game) {
   const title = turn ? 'Turn your phone sideways' : 'Connect a controller'
   const lines = turn
     ? ['Livefire plays with the phone held sideways']
-    : [`Pair a Bluetooth controller with this ${device},`, 'then press any button on it', ...(lists('keyboard') ? ['A keyboard and mouse work too'] : [])]
+    : [
+        `Pair a Bluetooth controller with this ${device},`,
+        'then press any button on it',
+        ...(lists('keyboard') ? ['A keyboard and mouse work too'] : [])
+      ]
   ctx.save()
   ctx.fillStyle = 'rgba(7,11,19,0.9)'
   ctx.fillRect(0, 0, W, H)
@@ -164,7 +219,7 @@ function drawTurnMark(ctx, x, y, time) {
   const t = (Math.sin(time * 2.2) + 1) / 2
   ctx.save()
   ctx.translate(x, y)
-  ctx.rotate(-t * Math.PI / 2)
+  ctx.rotate((-t * Math.PI) / 2)
   ctx.beginPath()
   ctx.roundRect(-24, -40, 48, 80, 9)
   ctx.stroke()
@@ -212,7 +267,12 @@ function drawPadMark(ctx, x, y, time) {
   ctx.lineTo(-48, 12)
   ctx.stroke()
   const lit = Math.floor(time * 3) % 4
-  ;[[48, -12], [60, 0], [48, 12], [36, 0]].forEach(([bx, by], i) => {
+  ;[
+    [48, -12],
+    [60, 0],
+    [48, 12],
+    [36, 0]
+  ].forEach(([bx, by], i) => {
     ctx.beginPath()
     ctx.arc(bx, by, 5.5, 0, Math.PI * 2)
     ctx.fillStyle = i === lit ? UI.accent : UI.ink

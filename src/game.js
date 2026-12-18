@@ -24,8 +24,11 @@ import { LobbyScreen } from './screens/lobby-screen.js'
 import { createMenus, resultsMenu, setupColumn } from './screens/menus.js'
 import { moveGraphicsToQuality } from './screens/saved-settings.js'
 import { MatchSetup } from './screens/match-setup.js'
-import { drawScreen, drawGate } from './screens/screens.js'
-import { DeviceGate } from './screens/device-gate.js'
+import { updateOptions } from './screens/menu-layout.js'
+import { MenuFeedback } from './screens/menu-feedback.js'
+import { drawScreen, drawGate, footer } from './screens/screens.js'
+import { FrameHistory } from './screens/frame-history.js'
+import { DeviceGate, probeDevice } from './screens/device-gate.js'
 import { drawResults } from './screens/results.js'
 import { Controls } from './controls.js'
 import { createWorld } from './render/world.js'
@@ -40,7 +43,7 @@ import { MODES } from './core/rules.js'
 import { Tally } from './core/medals.js'
 import { PingTracker } from './core/pings.js'
 import { MatchSession } from './match/session.js'
-import { inputs } from '../pushplay.json'
+import { inputs, version } from '../pushplay.json'
 import { LocalPlayer } from './match/local-player.js'
 import { MatchEvents } from './match/events.js'
 import { OtherSoldiers } from './match/others.js'
@@ -54,18 +57,19 @@ const BACKDROP = '#0d141d' // the letterbox, the same dark as the sim chamber
 // ---- canvases, settings, sound ------------------------------------------------------------------
 // The 2D canvas (#game) holds the HUD and menus, crisp at the screen's DPR; the 3D world (#world)
 // renders at the same size in game units with pixel ratio 1 underneath it.
+const phone = probeDevice().phone
 const canvas = document.getElementById('game')
 // Both fill the window (owner, 2026-12-06: no bars): the space is at least 1280 × 800 and grows to
 // the window's shape, and setSpace tells the HUD (hud/canvas.js: W and H are live).
-const fit = fitCanvas(canvas, { w: MIN_W, h: MIN_H, fill: true, letterbox: BACKDROP })
+const fit = fitCanvas(canvas, { w: MIN_W, h: MIN_H, fill: true, maxDpr: phone ? 1.5 : 2, letterbox: BACKDROP })
 const ctx = fit.ctx
 setSpace(fit.w, fit.h)
 input.attach(canvas, MIN_W, MIN_H)
 const worldCanvas = document.getElementById('world')
-const world = createWorld(worldCanvas, { w: W, h: H })
+const world = createWorld(worldCanvas, { w: W, h: H, phone })
 fitCanvas(worldCanvas, { w: MIN_W, h: MIN_H, fill: true, maxDpr: 1, letterbox: BACKDROP })
 
-const settings = createSettings(ID)
+const settings = createSettings(ID, phone ? { quality: 'low' } : {})
 // Relay became the default map in 0.9.0: move a saved choice over once, then leave it to the player.
 if (settings.data.mapSet !== 2) Object.assign(settings.data, { map: DEFAULT_MAP, mapSet: 2 })
 settings.data.map = matchMap(settings.data.map) // a saved map that's hidden now (Relay, Grid) becomes Bastion
@@ -84,7 +88,11 @@ world.rocketSound((pos) => sound.loop('rocket', pos)) // each rocket in flight r
 const state = { screen: 'title', from: 'title', resumeTo: 'playing', mode: 'practice', howToFrom: 'title' }
 const net = createNet({ minPlayers: 2, maxPlayers: 8 })
 const debug = new URLSearchParams(location.search).has('debug')
+const menuFeedback = new MenuFeedback()
+const portrait = new Image()
 const game = {
+  version,
+  frames: phone ? new FrameHistory() : null,
   ctx, fit, input, settings, audio, sound, world, net, state, debug,
   time: 0, // seconds since the page opened (drawn frames)
   resultsAt: -1, // game.time when the results screen opened (for its entrance)
@@ -157,6 +165,7 @@ input.onPause(() => {
 function pause() {
   if (state.screen !== 'playing' && state.screen !== 'lobby') return
   if (state.mode === 'online' || state.screen === 'lobby') net.setInput?.({})
+  game.pauseStats = state.screen === 'playing' ? game.frames?.summary() : ''
   state.resumeTo = state.screen
   menus.pause.select('resume')
   state.screen = 'paused'
@@ -248,6 +257,7 @@ function update(dt) {
   const held = gated
   gated = game.gate.blocking
   if (!gated && !held) updateScreen(dt)
+  menuFeedback.update(game)
   match.update(dt)
   net.update()
   if (match.session) for (const ping of game.pings.sync(match.pings, dt)) sound.play('ping', { enemy: ping.enemy })
@@ -285,7 +295,7 @@ function updateScreen(dt) {
       break
     }
     case 'settings': {
-      const choice = menus.settingsScreen.update(input, dt)
+      const choice = updateOptions(menus.settingsScreen.menu, input, dt)
       if (choice === 'back') {
         settings.save?.()
         state.screen = state.from
@@ -293,7 +303,7 @@ function updateScreen(dt) {
       break
     }
     case 'controls': {
-      const choice = menus.controls.update(input, dt)
+      const choice = updateOptions(menus.controls, input, dt)
       if (choice === 'back') {
         settings.save?.()
         state.screen = 'settings'
@@ -302,7 +312,7 @@ function updateScreen(dt) {
       break
     }
     case 'controller':
-      if (menus.controller.update(input, dt) === 'back') {
+      if (updateOptions(menus.controller, input, dt) === 'back') {
         settings.save?.()
         state.screen = 'controls'
         menus.controls.select('controller')
@@ -348,12 +358,13 @@ function inMatch() {
   return s === 'playing' || s === 'results' || overMatch || (['settings', 'controls', 'controller'].includes(s) && state.from === 'paused')
 }
 
-function drawWorld(dt) {
+function drawWorld(dt, elapsed) {
   game.time += dt
   world.setQuality(settings.data.quality)
   if (inMatch()) game.camera.frame(dt)
   else if (world.ready) world.setMode(state.screen === 'title' ? 'title' : 'backdrop')
-  world.render(dt, true)
+  // Ignore menus, background tabs and orientation changes when tuning gameplay.
+  world.render(dt, true, elapsed)
 }
 
 function draw() {
@@ -362,13 +373,28 @@ function draw() {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const showingMatch = inMatch()
+  const title = state.screen === 'title'
+  const filter = !phone && !showingMatch && !title ? 'blur(5px)' : 'none'
+  if (worldCanvas.style.filter !== filter) worldCanvas.style.filter = filter
+  if (title && world.tier() === 'light') {
+    if (!portrait.src) portrait.src = new URL('../assets/textures/menu-portrait.jpg', import.meta.url).href
+    if (portrait.naturalWidth) {
+      const scale = Math.max(W / portrait.width, H / portrait.height) * 1.24
+      const w = portrait.width * scale, h = portrait.height * scale
+      ctx.drawImage(portrait, (W - w) * 0.96, (H - h) * 0.39, w, h)
+    }
+  }
   if (state.screen === 'results') {
     if (game.resultsAt < 0) game.resultsAt = game.time
     drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '' })
+    footer(game, [['a', 'Choose']])
   } else {
     if (showingMatch && state.screen !== 'paused' && state.screen !== 'howto') drawMatchHud(game) // the pause panel and the card cover the match: no ghost HUD under their text
-    else shade(ctx, W, H) // the menus' side of the 3D scene
+    else if (!showingMatch) shade(ctx, W, H, title)
+    ctx.save()
+    menuFeedback.enter(game)
     drawScreen(game, showingMatch)
+    ctx.restore()
   }
   if (game.gate.blocking) drawGate(game)
   ctx.restore()
@@ -400,14 +426,18 @@ function drawDebug() {
 let last = performance.now()
 let fps = 60
 function frame(now) {
-  const dt = Math.min(1 / 20, (now - last) / 1000)
+  const elapsed = Math.max(0, (now - last) / 1000)
+  const dt = Math.min(1 / 20, elapsed)
+  const playing = state.screen === 'playing' && !document.hidden && !game.gate.blocking
+  if (playing && elapsed > 0 && elapsed <= 0.5) game.frames?.add(elapsed)
+  else if (game.frames && !playing) game.frames.count = 0
   last = now
-  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05
+  fps += (1 / Math.max(elapsed, 1e-3) - fps) * 0.05
   input.update(dt)
   update(dt)
   sound.tick()
   keepAudio.tick(now / 1000)
-  drawWorld(dt)
+  drawWorld(dt, playing ? elapsed : 0)
   draw()
   requestAnimationFrame(frame)
 }

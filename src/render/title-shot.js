@@ -1,16 +1,10 @@
-// The title screen, staged like the concept's first-person view (concept/fp-view.png): on Bastion's
-// south bridge, a Red soldier in the right foreground facing a Blue soldier on the Core deck ahead. The
-// left of the frame stays clear for the menu. Built once the models load; shown only in 'title' mode.
-// Positions are Bastion's (concept/maps/bastion.json): the bridge and deck are at 3 m.
+// A close portrait on the Bastion bridge. Leave the left side clear for navigation.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 
 export const TITLE_SHOT = {
-  cam: [-0.9, 4.3, -9.7], target: [0.6, 4.7, 2], fov: 0.75,
-  people: [
-    { team: 'red', code: 'smg', at: [0.85, 3, -7.2], yaw: 0.5 },
-    { team: 'blue', code: 'carbine', at: [1.6, 3, -1.6], yaw: 3.4 }
-  ]
+  cam: [-0.68, 4.47, -9.36], target: [0.42, 4.42, -6], fov: 0.534,
+  people: [{ team: 'red', code: 'smg', at: [0.43, 3, -7.8], yaw: 4.16 }]
 }
 
 export class TitleShot {
@@ -20,7 +14,7 @@ export class TitleShot {
     this.squad = null // { root, people }, once the models have loaded
   }
 
-  /** The two soldiers, built the first time the models are there. */
+  /** The portrait, built the first time the models are there. */
   build() {
     const { models, scene, look } = this.world
     if (this.squad || !models) return this.squad
@@ -45,13 +39,13 @@ export class TitleShot {
     this.build()?.root.setEnabled(on)
   }
 
-  /** A slow drift of the camera, so the shot breathes; both soldiers hold their combat stance. */
+  /** A slow drift of the camera, so the shot breathes; the soldier holds a combat stance. */
   update(dt, t) {
     const [cx, cy, cz] = TITLE_SHOT.cam
     const cam = this.camera
-    cam.position.set(cx + Math.sin(t * 0.17) * 0.35, cy + Math.sin(t * 0.11) * 0.05, cz + Math.cos(t * 0.13) * 0.2)
+    cam.position.set(cx + Math.sin(t * 0.23) * 0.035, cy + Math.sin(t * 0.19) * 0.012, cz + Math.cos(t * 0.18) * 0.035)
     cam.setTarget(new Vector3(...TITLE_SHOT.target))
-    cam.fov = TITLE_SHOT.fov
+    cam.fov = TITLE_SHOT.fov * Math.max(1, 1.72 / this.world.engine.getAspectRatio(cam))
     // the stance is re-triggered, so it never fades out
     if (this.build()) for (const m of this.squad.people) {
       m.action('fire', m.code)

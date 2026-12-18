@@ -57,6 +57,7 @@ export class MatchSetup {
       ].filter(Boolean),
       this.layout
     )
+    if (this.layout.look) this.menu.place({ look: this.layout.look })
     if (keep) this.menu.select(keep)
   }
 

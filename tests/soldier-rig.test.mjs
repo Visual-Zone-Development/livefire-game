@@ -490,3 +490,34 @@ test('strafe shifts weight between feet and crouch sinks back without sliding th
   rig.legs.forEach((leg,i) => assert.ok(leg[2].absolutePosition.subtract(soles[i]).length() < 0.01))
   rig.dispose()
 })
+
+test('firing keeps both upper arms near collar height and the support hand on the SMG', async () => {
+  const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  if (!scene.activeCamera) new FreeCamera('cam', new Vector3(0, 1.6, -4), scene)
+  scene.useConstantAnimationDeltaTime = true
+  const actionClips = await glb('soldier_actions.glb')
+  const rig = new SoldierRig({ ...lib, actionClips }, 'red')
+  try {
+    rig.setGun('smg')
+    for (const clip of ['idle', 'run', 'crouch_walk']) {
+      rig.play(clip)
+      for (let i = 0; i < 36; i++) {
+        rig.action('fire', 'smg')
+        rig.update(1 / 60)
+        scene.render()
+        if (i < 20) continue
+        for (const side of ['Left', 'Right']) {
+          const collar = rig.byName.get(side + 'Shoulder').absolutePosition
+          const arm = rig.byName.get(side + 'Arm').absolutePosition
+          const rise = arm.y - collar.y
+          assert.ok(rise > -0.035 && rise < 0.065, `${clip} ${side} shoulder rise ${rise}`)
+        }
+        assert.ok(rig.ikInfo.leftMiss < 0.01, `${clip} wrist miss ${rig.ikInfo.leftMiss}`)
+      }
+    }
+  } finally {
+    rig.dispose()
+    actionClips.dispose()
+  }
+})

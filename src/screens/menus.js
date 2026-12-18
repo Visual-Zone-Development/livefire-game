@@ -6,18 +6,19 @@ import { createSettingsScreen } from '../settings.js'
 import { TUNING } from '../core/tuning.js'
 import { PAD_DEFAULTS } from '../core/aim.js'
 import { MatchSetup } from './match-setup.js'
+import { setupLook, settingsLook } from './menu-layout.js'
 import { W } from '../hud/canvas.js'
 
 /** Menus sit in a column on the left, over the title shot's open side. */
-export const LEFT = 96
+export const LEFT = 80
 export const column = (width) => ({ x: LEFT + width / 2, width, height: 58, gap: 10 })
 
 /** Where match setup's menu and its map panel start (px from the top). */
-export const SETUP_TOP = 236
+export const SETUP_TOP = 196
 
 /** One line about the selected title item, under the menu. */
 export const TITLE_DESC = {
-  play: 'Four against four with friends, on any device',
+  play: 'Team up with friends for a 4v4 online match.',
   practice: 'Pick the mode, map, team size and rules, then play',
   range: 'Try every gun on target dummies, with no clock',
   howto: 'The controls for the device in your hands',
@@ -25,10 +26,10 @@ export const TITLE_DESC = {
   'quit-to-library': 'Back to your games'
 }
 
-/** A page of up to nine value rows: a little tighter than the main menus, so Back clears the hints. */
-export const tallColumn = (width) => ({ ...column(width), height: 50, gap: 8, y: 158 })
+/** A page of up to ten value rows: a little tighter than the main menus, so Back clears the hints. */
+export const tallColumn = (width) => ({ ...column(width), height: 50, gap: 5, y: 158 })
 /** Match setup's rows: up to nine of them beside the map panel. */
-export const setupColumn = () => ({ ...column(440), height: 46, gap: 6, y: SETUP_TOP })
+export const setupColumn = () => ({ ...column(440), look: setupLook, y: SETUP_TOP })
 
 /**
  * The results screen's buttons, bottom right as on the design canvas. Their place follows the
@@ -42,12 +43,12 @@ export function resultsMenu() {
       { id: 'setup', label: 'Change setup' }, // Practice only: game.js greys it out online
       { id: 'title', label: 'Quit to title' }
     ],
-    { ...column(360), x: W - 96 - 180, y: 566 }
+    { ...column(360), x: W - 96 - 180, y: 562, height: 50, gap: 3 }
   )
 }
 
 export function createMenus({ settings, audio }) {
-  const options = column(440)
+  const options = { ...column(480), height: 62, gap: 2 }
   const title = createMenu(
     [
       // PushPlay's check needs an online game's first item to open the lobby.
@@ -57,7 +58,7 @@ export function createMenus({ settings, audio }) {
       { id: 'howto', label: 'How to play' },
       { id: 'settings', label: 'Settings' }
     ],
-    { ...options, y: 350 }
+    { ...options, y: 268 }
   )
   // Play vs bots: the mode, map, teams, bots and the mode's rules (match-setup.js). Narrow enough to
   // leave the right side for the map panel (setup-panel.js), and tight enough for nine rows.
@@ -69,20 +70,21 @@ export function createMenus({ settings, audio }) {
       { id: 'settings', label: 'Settings' },
       { id: 'title', label: 'Quit to title' }
     ],
-    { ...options, y: 330 }
+    { ...options, y: 316 }
   )
   const results = resultsMenu()
   const settingsScreen = createSettingsScreen({
     settings,
     audio,
     x: LEFT + 340,
-    y: 158,
+    y: 214,
     width: 680,
     extra: [
-      { id: 'quality', label: 'Graphics', type: 'choice', value: settings.data.quality, options: [{ value: 'high', label: 'High' }, { value: 'low', label: 'Low (Steam Deck)' }] },
+      { id: 'quality', label: 'Graphics', type: 'choice', value: settings.data.quality, options: [{ value: 'high', label: 'High' }, { value: 'low', label: 'Low (Performance)' }] },
       { id: 'controls', label: 'Controls' } // opens the Controls page (all of it doesn't fit on one screen)
     ]
   })
+  settingsScreen.menu.place({ look: settingsLook })
   // The Controls and Controller pages: values land in settings.data and are saved on Back, like the kit's settings.
   const item = (it) => ({
     ...it,

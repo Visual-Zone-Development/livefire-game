@@ -124,6 +124,7 @@ export class SoldierRig {
     this.armR = ['RightArm', 'RightForeArm', 'RightHand'].map(bone)
     this.armL = ['LeftArm', 'LeftForeArm', 'LeftHand'].map(bone)
     this.handR = this.armR[2]
+    this.shoulderR = bone('RightShoulder')
     this.shoulderL = bone('LeftShoulder') // the support arm's collarbone: it rolls forward on a long reach
     this.chest = bone('Spine')
     this.head = bone('Head')
@@ -131,7 +132,7 @@ export class SoldierRig {
     // paused or still clip doesn't rewrite a bone, so the pose would turn it again on top of last
     // frame's turn: when a bone still holds what the pose left, it's put back first.
     const aimed = this.aims.flatMap((layer) => layer.bones.map((b) => b.node))
-    this.posed = [...new Set([...this.spine, ...this.armR, this.shoulderL, ...this.armL, this.head, ...aimed].filter(Boolean))]
+    this.posed = [...new Set([...this.spine, this.shoulderR, ...this.armR, this.shoulderL, ...this.armL, this.head, ...aimed].filter(Boolean))]
       .map((node) => ({ node, clip: new Quaternion(), left: new Quaternion(), has: false }))
     this.headRest = this.#measureHeadRest()
     // the feet on the floor (foot-plant.js)
@@ -743,8 +744,13 @@ export class SoldierRig {
     refreshChain(armR[0])
     refreshChain(armL[0])
     const g = GRIPS[this.gunCode] ?? GRIPS.smg
+    this.#supportShoulder(this.shoulderR, armR[0], w)
+    if (!g.butt) this.#supportShoulder(this.shoulderL, armL[0], w)
     const gunWant = this.#gunPlacement(g)
-    if (g.butt) this.#shoulderForward(g, gunWant, w)
+    if (g.butt) {
+      this.#shoulderForward(g, gunWant, w)
+      this.#supportShoulder(this.shoulderL, armL[0], w)
+    }
     const fore = this.#foreGripWithinReach(g, gunWant)
     if (this.gloves[1]) this.gloves[1].position.z = fore[2] + (g.handL?.off?.[2] ?? 0)
     gunWant.setTranslation(gunWant.getTranslation().addInPlace(this.#pullIntoReach(g, fore, gunWant)))
@@ -762,6 +768,19 @@ export class SoldierRig {
     const left = this.#reach(armL, T, w, 'left')
     // slid: how far back from its fore-grip the left hand had to go to be within reach (gun units)
     this.ikInfo = { right, left, leftMiss: armL[2].absolutePosition.subtract(T).length(), slid: g.fore[2] - fore[2] }
+  }
+
+  // The fire clip drops the leading arm far below the collar. Lift the clavicle
+  // toward a slight upward slope, keeping its length and forward reach direction.
+  // Leave some of the clip's lean and ease off when aiming steeply or reloading.
+  #supportShoulder(collar, arm, weight) {
+    if (!collar?.rotationQuaternion || arm.parent !== collar) return
+    const from = arm.absolutePosition.subtract(collar.absolutePosition)
+    const rise = Math.hypot(from.x, from.z) * 0.16
+    if (from.y >= rise) return
+    const to = new Vector3(from.x, rise, from.z)
+    turnInWorld(collar, from, to, 0.82 * weight * Math.cos(this.aimPitch))
+    refreshChain(arm, collar.parent)
   }
 
   /**

@@ -27,7 +27,7 @@ const MENU_DESC = {
 const REFRESH_EVERY = 2000 // ms between refreshes of the open games
 const ROOMS_SHOWN = 6
 
-const at = (width, y, extra = {}) => ({ ...column(width), y, ...extra })
+const at = (width, y, extra = {}) => ({ ...column(width), height: 54, gap: 4, y, ...extra })
 
 /** A line of quiet text under a menu. */
 function note(ctx, text, x, y, color = UI.quiet) {
@@ -77,6 +77,17 @@ export class LobbyScreen {
     if (net.status === 'connecting') return 'connecting'
     if (net.status === 'error') return 'error'
     return this.page
+  }
+
+  get activeMenu() {
+    switch (this.screen) {
+      case 'room': return this.roomMenu
+      case 'rules': return this.setup.menu
+      case 'browse': return this.browseMenu
+      case 'error': return this.errorMenu
+      case 'connecting': return this.waitMenu
+      default: return this.mainMenu
+    }
   }
 
   open() {
@@ -287,7 +298,7 @@ export class LobbyScreen {
       if (!it.count) return
       const r = menu.rect(i)
       ctx.fillStyle = it === menu.selected ? UI.dark : UI.quiet
-      ctx.fillText(it.count, r.x + r.w - 46, r.y + r.h / 2 + 1)
+      ctx.fillText(it.count, r.x + r.w - 65, r.y + r.h / 2 + 1)
     })
     ctx.restore()
     if (!net.rooms.length) {

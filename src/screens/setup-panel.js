@@ -12,7 +12,7 @@ import { ICONS, icon } from '../hud/icons.js'
 import { UI } from '../hud/ui.js'
 
 /** The panel's bands (px): the name over the plan, the starting guns under it, a pickup's label. */
-export const PANEL = { name: 64, foot: 52, label: 30, frame: 'rgba(168,236,255,0.4)' }
+export const PANEL = { name: 64, foot: 52, label: 30, frame: 'rgba(193,212,243,0.2)' }
 const PLAN = {
   floor: 'rgba(168,236,255,0.08)', deck: 'rgba(168,236,255,0.16)', ramp: 'rgba(168,236,255,0.26)',
   wall: 'rgba(244,246,250,0.78)', cover: 'rgba(244,246,250,0.42)'
@@ -121,11 +121,16 @@ export function drawSetupPanel(ctx, { mapName, x, y, w, h }) {
   // what everyone starts with
   ctx.fillStyle = 'rgba(6,10,18,0.82)'
   ctx.fillRect(x, y + h - P.foot, w, P.foot)
-  const guns = LOADOUT.map((c) => `the ${WEAPONS[c].name}`).join(', ')
+  const guns = LOADOUT.map((c) => WEAPONS[c].name).join('  ·  ')
   ctx.font = font(600, 21)
   ctx.letterSpacing = '0px'
   ctx.textAlign = 'left'
+  const mid = y + h - P.foot / 2 + 1
+  ctx.fillStyle = '#ff7957'
+  ctx.fillText('LOADOUT', x + 20, mid)
+  ctx.fillStyle = UI.line
+  ctx.fillRect(x + 122, mid - 11, 1, 22)
   ctx.fillStyle = UI.ink
-  ctx.fillText(`Everyone starts with ${guns} and ${TUNING.grenade.perRound} frags.`, x + 20, y + h - P.foot / 2 + 1)
+  ctx.fillText(`${guns}  ·  ${TUNING.grenade.perRound} frags`, x + 147, mid, w - 167)
   ctx.restore()
 }
