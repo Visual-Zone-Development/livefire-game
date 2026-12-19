@@ -2,7 +2,8 @@
 import { FEED_TIME } from '../match/feedback.js'
 import { TEAM_TEXT } from '../core/teams.js'
 import { easeOut as ease } from '../core/math.js'
-import { HUD, W, font, slant, text } from './canvas.js'
+import { HUD, CX, CY, W, font, slant, text } from './canvas.js'
+import { warningLabelRadius } from './nade-warn.js'
 import { ICONS, icon } from './icons.js'
 
 const FEED_LINE = 'rgba(255,255,255,0.22)' // a plate's outline
@@ -10,6 +11,35 @@ const FEED_LINE = 'rgba(255,255,255,0.22)' // a plate's outline
 /** Kill feed: an outlined plate a line with the killer, the weapon's silhouette and the victim; each line slides in from the right. */
 export function drawFeed(ctx, d) {
   const ts = d.ts ?? 1
+  const notice = d.elimination
+  if (notice && d.live) {
+    const { chain, head, t } = notice
+    const title = chain >= 4 ? chain + '× MULTI KILL' : chain === 3 ? 'TRIPLE KILL' :
+      chain === 2 ? 'DOUBLE KILL' : head ? 'HEADSHOT' : 'ELIMINATION'
+    // Reserve space for the grenade's distance label even as it turns past the notice.
+    const clearance = warningLabelRadius(ts) + 44 * ts
+    const x = CX - clearance - (d.reduced ? 0 : Math.max(0, t - 1.2) * 100)
+    const y = CY + 56
+    const marks = Math.min(chain, 4)
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, t / 0.26)
+    ctx.font = font(700, 28, ts)
+    const width = Math.min(x - 32, Math.ceil(ctx.measureText(title).width) + 32 + marks * 10)
+    const h = 40 * ts
+    slant(ctx, x - width, y - h / 2, width, h)
+    ctx.fillStyle = 'rgba(6,14,23,0.8)'
+    ctx.fill()
+    ctx.fillStyle = chain > 1 ? HUD.accent : HUD.energy
+    for (let i = 0; i < marks; i++) {
+      slant(ctx, x - 13 - i * 10, y - h * 0.29, 5, h * 0.58, 4)
+      ctx.fill()
+    }
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = HUD.ink
+    ctx.fillText(title, x - 12 - marks * 10, y, width - 24 - marks * 10)
+    ctx.restore()
+  }
   ;(d.feed ?? []).slice(-4).forEach((f, i) => {
     const y = 112 + i * 42
     const age = FEED_TIME - f.t // feed entries count down from FEED_TIME

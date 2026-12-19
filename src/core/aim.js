@@ -13,7 +13,7 @@ import { hitboxes, assistRange } from './weapons.js'
 /** The stick, shaped: radial dead zone, response curve, and acceleration at full turn. */
 export function stickLook(state, sx, sy, dt, A = AIM) {
   const mag = Math.hypot(sx, sy)
-  if (mag < A.deadzone) {
+  if (mag <= A.deadzone) {
     state.full = 0
     return { x: 0, y: 0 }
   }
@@ -21,9 +21,16 @@ export function stickLook(state, sx, sy, dt, A = AIM) {
   const shaped = n ** A.curve
   const x = (sx / mag) * shaped
   const y = (sy / mag) * shaped
-  if (n > 0.95 && Math.abs(sx) > 0.8) state.full = (state.full ?? 0) + dt
-  else state.full = 0
-  const ramp = clamp01(((state.full ?? 0) - A.accelDelay) / A.accelTime)
+  // A small release margin keeps stick noise from repeatedly restarting a turn.
+  // Reversing or letting go immediately hands control back to the base curve.
+  const dir = Math.sign(sx)
+  const held = state.full > 0 && state.dir === dir
+  const turning = held ? n > 0.90 && Math.abs(sx) > 0.74 : n > 0.95 && Math.abs(sx) > 0.8
+  state.full = turning ? (held ? state.full : 0) + dt : 0
+  state.dir = dir
+  const u = clamp01((state.full - A.accelDelay) / A.accelTime)
+  const release = Math.min(clamp01((n - 0.90) / 0.05), clamp01((Math.abs(sx) - 0.74) / 0.06))
+  const ramp = u * u * (3 - 2 * u) * release
   return { x: x * (1 + A.accelBoost * ramp), y }
 }
 

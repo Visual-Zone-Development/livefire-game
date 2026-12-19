@@ -13,6 +13,14 @@ import { MARKER_RANK, FEED_TIME, POP_STOP } from './feedback.js'
 const KILL_KNOCK = { head: 5, body: 3.5 } // how hard a killing hit throws the body (m/s, for its ragdoll)
 const BLAST_GROUP = 0.12 // seconds: Scattergun pellets landing this close together make one marker
 
+// Keep at most one outer effect. A new break or kill replaces it immediately.
+function showMarker(feedback, marker) {
+  const previous = feedback.hit
+  if (marker.kind === 'pop' || marker.kind === 'kill') feedback.hitTail = null
+  else if (previous?.kind === 'pop' || previous?.kind === 'kill') feedback.hitTail = previous
+  feedback.hit = marker
+}
+
 export class MatchEvents {
   constructor(game) {
     this.game = game
@@ -107,12 +115,16 @@ export class MatchEvents {
     const guess = feedback.predict.claim(data.to, data.code, this.game.time)
     if (guess) {
       const hit = feedback.hit
-      if (!hit || MARKER_RANK[kind] > MARKER_RANK[hit.kind]) {
-        feedback.hit = { ...(hit ?? { age: 0, code: data.code, n: 1, size: 1 }), kind, head: !!(hit?.head || data.head), t: MARKER.life[kind] }
+      if (MARKER_RANK[kind] > MARKER_RANK[guess.marker]) {
+        const blast = data.code === 'scattergun' && hit?.code === data.code ? hit : null
+        showMarker(feedback, { kind, age: 0, t: MARKER.life[kind], code: data.code, head: !!(blast?.head || data.head),
+          n: blast?.n ?? 1, size: blast?.size ?? 1 })
         sound.play('marker', { kind, head: data.head })
       }
-      if (data.broke && guess.marker !== 'pop') this.#pop(data.to, chest, data.kill)
+      if (data.broke && MARKER_RANK[guess.marker] < MARKER_RANK.pop) this.#pop(data.to, chest, data.kill)
       else if (!data.broke && kind === 'health' && guess.marker === 'shield') this.game.world.flashSoldier(data.to, 'health')
+      // Pellets share one prediction. Only upgrade that shot once per tier.
+      if (MARKER_RANK[kind] > MARKER_RANK[guess.marker]) guess.marker = kind
     } else {
       // Not one your copy saw land (a rocket's or frag's blast, a melee blow): all of it shows now.
       this.#marker(kind, { head: data.head, code: data.code, n: 1 })
@@ -141,10 +153,10 @@ export class MatchEvents {
     if (blast) {
       const up = MARKER_RANK[kind] > MARKER_RANK[hit.kind]
       const total = hit.n + n
-      feedback.hit = { ...hit, kind: up ? kind : hit.kind, head: hit.head || head, n: total, size: sizeOf(total), t: up ? life : hit.t }
+      showMarker(feedback, { ...hit, kind: up ? kind : hit.kind, head: hit.head || head, n: total, size: sizeOf(total), t: up ? life : hit.t })
       if (up) sound.play('marker', { kind, head }) // only a stronger kind gets its own sound
     } else {
-      feedback.hit = { kind, head, t: life, age: 0, code, n, size: code === 'scattergun' ? sizeOf(n) : 1 }
+      showMarker(feedback, { kind, head, t: life, age: 0, code, n, size: code === 'scattergun' ? sizeOf(n) : 1 })
       sound.play('marker', { kind, head })
       if (code === 'scattergun') sound.play('blastHit', {})
     }
@@ -186,10 +198,17 @@ export class MatchEvents {
     const by = match.view.p?.[data.by]
     const src = data.at ? { x: data.at[0], z: data.at[2] } : by && data.by !== this.#myId ? by : null
     const fromSomeone = !!src && Math.hypot(src.x - player.body.x, src.z - player.body.z) > 0.3
-    const angle = fromSomeone ? Math.atan2(src.x - player.body.x, src.z - player.body.z) - player.body.yaw : 0
-    if (fromSomeone) feedback.incomingArc(data.at ? null : data.by, angle, data.hp > 0 ? 'health' : 'shield')
+    const bearing = fromSomeone ? Math.atan2(src.x - player.body.x, src.z - player.body.z) : 0
+    const angle = fromSomeone ? bearing - player.body.yaw : 0
+    if (fromSomeone) feedback.incomingArc(data.at ? null : data.by, bearing, data.hp > 0 ? 'health' : 'shield')
     if (data.hp > 0) feedback.fb.health = 1
-    else feedback.fb.shield = { t: 1, angle, seed: 1 + Math.floor(Math.random() * 97) }
+    else {
+      // Refresh the visor direction on every hit. Let a wave already crossing
+      // the hands finish its rise instead of restarting with each round.
+      const prev = feedback.fb.shield
+      const rise = prev?.t > 0.5 ? prev.rise : 0
+      feedback.fb.shield = { t: 1, rise, angle, seed: 1 + Math.floor(Math.random() * 97) }
+    }
     if (data.broke) {
       feedback.fb.broke = 1
       feedback.fb.shards = 1
@@ -201,9 +220,10 @@ export class MatchEvents {
   #kill(data) {
     const { tally, feedback, sound, match } = this.game
     const me = this.#myId
-    tally.kill({ by: data.by, to: data.to, head: data.head, code: data.code, t: this.game.time })
+    const chain = tally.kill({ by: data.by, to: data.to, head: data.head, code: data.code, t: this.game.time })
     const by = match.view.p?.[data.by]
     const to = match.view.p?.[data.to]
+    if (data.by === me && chain) feedback.elimination = { chain, head: data.head, t: 1.35 }
     feedback.feed.push({ by: data.by === me ? 'You' : by?.n ?? '', to: data.to === me ? 'You' : to?.n ?? '', byTeam: by?.t, toTeam: to?.t, head: data.head, code: data.code, mine: data.by === me || data.to === me, t: FEED_TIME })
     if (to) sound.play('death', { pos: [to.x, to.y + 1, to.z] })
     if (data.to === me && by && data.by !== me) feedback.killer = { id: data.by, name: by.n, t: 3 }

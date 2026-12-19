@@ -545,3 +545,52 @@ test('changing combat detail switches the body at midrange and restores full det
     rig.dispose()
   }
 })
+
+test('first-person shield energy lights the glove then cuff without tinting weapon hardware', async () => {
+  const { fitArmour } = await import('../src/render/weapon-hardware.js')
+  const node = new TransformNode('test-hand', scene)
+  const fore = new TransformNode('test-forearm', scene)
+  const { PBRMaterial } = await import('@babylonjs/core/Materials/PBR/pbrMaterial')
+  const { Mesh } = await import('@babylonjs/core/Meshes/mesh')
+  const shared = new PBRMaterial('shared', scene)
+  const fabric = new Mesh('hand', scene)
+  fabric.parent = node
+  fabric.material = shared
+  const sleeve = new Mesh('forearm', scene)
+  sleeve.parent = fore
+  sleeve.material = shared
+  const armour = fitArmour(scene, { right: { node, fore } }, 'blue')
+  const power = material => {
+    let value
+    material.pluginManager.getPlugin('ArmShield').bindForSubMesh({
+      updateFloat(key, v) { assert.equal(key, 'armPower'); value = v }
+    })
+    return value
+  }
+  const glove = node.getChildMeshes().find(m => m.name === 'glove-guard').material
+  const cuff = fore.getChildMeshes().find(m => m.name === 'wrist-seal').material
+  const before = scene.meshes.length
+  armour.pulse({ shield: { t: 0.85 } }, false)
+  assert.ok(power(glove) > 0)
+  assert.equal(power(fabric.material), power(glove))
+  assert.equal(power(cuff), 0)
+  assert.ok(!armour.metal.pluginManager?.getPlugin('ArmShield'))
+  assert.ok(!shared.pluginManager?.getPlugin('ArmShield'))
+  armour.pulse({ shield: { t: 0.38 } }, false)
+  assert.ok(power(cuff) > power(glove))
+  assert.equal(power(sleeve.material), power(cuff))
+  const full = power(cuff)
+  armour.pulse({ shield: { t: 0.38 } }, true)
+  assert.ok(power(cuff) < full)
+  armour.pulse({}, false)
+  assert.equal(power(cuff), 0)
+  assert.equal(power(glove), 0)
+  assert.equal(scene.meshes.length, before)
+  const local = fabric.material
+  node.dispose()
+  fore.dispose()
+  armour.dispose()
+  assert.ok(!scene.materials.includes(local))
+  assert.ok(scene.materials.includes(shared))
+  shared.dispose()
+})

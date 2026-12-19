@@ -69,6 +69,7 @@ export class Tally {
       k.doubles--
     }
     this.#firstBlood ??= by
+    return k.chain
   }
 
   stats(id) {

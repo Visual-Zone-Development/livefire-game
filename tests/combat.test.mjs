@@ -297,3 +297,15 @@ test('the Sidearm still kills with ten body shots', () => {
   while (v.alive) v.hurt(WEAPONS.sidearm.dmg), shots++
   assert.equal(shots, 10)
 })
+
+test('SMG starts immediately after idle and keeps evenly spaced rounds', () => {
+  for (const fps of [30, 60, 120]) {
+    const gun = new Weapon('smg')
+    for (let i = 0; i < fps; i++) gun.tick(1 / fps, {})
+    const shots = []
+    for (let i = 0; i < fps; i++) {
+      if (gun.tick(1 / fps, { trigger: true })) shots.push(i)
+    }
+    assert.deepEqual(shots, Array.from({ length: 15 }, (_, i) => i * fps / 15))
+  }
+})

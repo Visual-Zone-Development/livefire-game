@@ -1,5 +1,19 @@
 import { spring } from './spring.js'
-import { TUNING } from '../core/tuning.js'
+import { FEEL, TUNING } from '../core/tuning.js'
+
+// Come back on target quickly for a shot or zoom. Keep the slower arc
+// for ordinary stops. A burst braces the arms until the last round clears.
+export function sprintPose(x, v, dt, running, zoom, fireT) {
+  const k = FEEL.springs
+  const ready = zoom > 0 || (fireT >= 0 && fireT < 0.14)
+  return spring(x, v, running ? 1 : 0, running ? k.pose : ready ? k.ready : k.sprintExit, dt)
+}
+
+export function firingBrace(t) {
+  if (t < 0 || t >= 0.26) return 0
+  const u = Math.max(0, (t - 0.1) / 0.16)
+  return 1 - u * u * (3 - 2 * u)
+}
 
 // Cosmetic movement only. Smooth the strength of each stride independently of
 // the footfall clock, so a stop, jump or slide never chops a step in half.
@@ -97,12 +111,12 @@ export class CarryInertia {
     const run = unit(sprintRate / 4), slide = unit(slideRate / 4)
     const weight = (s.reducedShake ? 0.2 : 1) * (1 - Math.min(1, zoom))
     return {
-      side: weight * (-0.024 * pull - 0.012 * strafe + 0.016 * run),
+      side: weight * (-0.016 * pull - 0.010 * strafe + 0.016 * run),
       push: weight * (-0.028 * surge - 0.023 * slide - 0.022 * this.brace),
       lift: weight * (-0.026 * this.air - 0.019 * this.brace - 0.025 * slide - 0.014 * Math.abs(run)),
       pitch: weight * (0.055 * this.air + 0.044 * surge + 0.072 * slide),
-      yaw: weight * (-0.043 * pull + 0.055 * run),
-      roll: weight * (0.079 * strafe + 0.035 * pull + 0.082 * slide - 0.05 * run)
+      yaw: weight * (-0.029 * pull + 0.055 * run),
+      roll: weight * (0.061 * strafe + 0.024 * pull + 0.082 * slide - 0.05 * run)
     }
   }
 }
@@ -141,4 +155,18 @@ export function weaponCarry(code, phase, stride, sprint, slide, dip, reduced, br
     yaw: swing * (0.022 + 0.043 * sprint) - sprint * h.yaw - 0.06 * slide,
     roll: Math.cos(phase) * step * (0.027 + 0.036 * sprint) + sprint * h.roll + 0.28 * impact
   }
+}
+
+// Reuse the visor timers. Impacts travel from glove to wrist, recharge returns
+// in the opposite direction. No duplicate meshes or extra render passes.
+export function armEnergy(fx, wrist) {
+  if (!fx) return 0
+  const wave = (remaining, delay) => {
+    const u = (1 - remaining - delay) / 0.72
+    return u > 0 && u < 1 ? 4 * u * (1 - u) : 0
+  }
+  const delay = wrist ? 0.19 : 0
+  if (fx.broke > 0.5) return wave(fx.broke * 2 - 1, delay)
+  const hit = Math.min(fx.shield?.t ?? 0, 1 - (fx.shield?.rise ?? 0))
+  return Math.max(0.64 * wave(hit, delay), 0.48 * wave(fx.full ?? 0, wrist ? 0 : 0.19))
 }

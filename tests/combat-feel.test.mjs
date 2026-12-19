@@ -1,7 +1,9 @@
+import { MatchEvents } from '../src/match/events.js'
+import { Feedback } from '../src/match/feedback.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { WEAPONS } from '../src/core/tuning.js'
-import { ImpactLean, ShieldWave, muzzleProfiles, discharge, sparkDirection } from '../src/render/combat-feel.js'
+import { TUNING, WEAPONS } from '../src/core/tuning.js'
+import { breakProgress, ImpactLean, ShieldWave, muzzleProfiles, discharge, sparkDirection } from '../src/render/combat-feel.js'
 
 test('each gun has a flash that clears before its next round', () => {
   for (const [name, weapon] of Object.entries(WEAPONS)) {
@@ -48,7 +50,6 @@ test('one sweep per recharge, interrupted by damage and suppressed on respawn', 
 })
 
 test('predicted shots send the actual strike to the renderer and keep one marker per blast', async () => {
-  const { MatchEvents } = await import('../src/match/events.js')
   const flashes = []
   const game = {
     world: { chestOf: () => [1, 1, 1], flashSoldier: (...args) => flashes.push(args) },
@@ -125,4 +126,120 @@ test('sparks skim in the direction of travel while clearing the surface', () => 
     assert.ok(dir[0] * sign > dir[1] && dir[1] > 0)
     assert.ok(Math.abs(Math.hypot(...dir) - 1) < 1e-8)
   }
+})
+
+function firefight() {
+  const world = { chestOf: () => null, flashSoldier() {}, setEffectsTime() {} }
+  const feedback = new Feedback(world)
+  const game = {
+    world, feedback, time: 0, player: { fovPunch: 0 }, controls: { rumble() {} },
+    match: { session: true, myId: 'me', view: {} }, sound: { play() {} }
+  }
+  const events = new MatchEvents(game)
+  return {
+    feedback,
+    shoot(sh) {
+      const guess = feedback.predict.shot('target', { sh }, 10, { code: 'smg', now: game.time })
+      events.yourHitNow('target', guess, { code: 'smg' })
+    },
+    confirm(data) {
+      events.handle({ name: 'hit', data: { by: 'me', to: 'target', code: 'smg', ...data } })
+    },
+    advance(dt) {
+      game.time += dt
+      feedback.tick(dt)
+    }
+  }
+}
+
+test('automatic fire keeps break shards through health ticks without replaying the confirmed break', () => {
+  const { feedback, shoot, confirm, advance } = firefight()
+  shoot(5)
+  advance(0.08)
+  shoot(0)
+  confirm({ broke: true })
+  assert.equal(feedback.hit.kind, 'health')
+  assert.equal(feedback.hitTail.kind, 'pop')
+  assert.equal(feedback.hitTail.age, 0.08)
+  advance(0.2)
+  assert.equal(feedback.hit, null)
+  assert.ok(feedback.hitTail.t > 0)
+  advance(0.23)
+  assert.equal(feedback.hitTail, null)
+})
+
+test('a delayed kill starts a fresh ring and it survives a new hit until reset', () => {
+  const { feedback, shoot, confirm, advance } = firefight()
+  shoot(0)
+  advance(0.15)
+  confirm({ kill: true, head: true })
+  assert.equal(feedback.hit.age, 0)
+  advance(0.08)
+  shoot(0)
+  assert.equal(feedback.hitTail.kind, 'kill')
+  assert.equal(feedback.hitTail.head, true)
+  assert.equal(feedback.hit.kind, 'health')
+  feedback.reset()
+  assert.equal(feedback.hitTail, null)
+})
+
+test('a break holds a bright silhouette across frames before the shell opens and clears', () => {
+  const phase = seconds => breakProgress(seconds / TUNING.hitFeel.shell.popTime)
+  assert.ok(phase(0) > 0 && phase(0) < 0.01)
+  assert.equal(phase(2 / 30), phase(0))
+  assert.ok(phase(0.16) > 0.3 && phase(0.16) < 0.5)
+  assert.equal(phase(0.28), 1)
+  assert.equal(phase(0.4), 1)
+})
+
+test('distant shield impacts gain contrast and stay below the peak break brightness', async () => {
+  const { shieldImpact } = await import('../src/render/combat-feel.js')
+  const floor = TUNING.hitFeel.shell.hitMin
+  assert.equal(shieldImpact(1, 2, floor), floor)
+  assert.ok(shieldImpact(1, 28, floor) > floor)
+  assert.ok(shieldImpact(1, 100, floor) < shieldImpact(0.3, 28, floor))
+  assert.equal(shieldImpact(0, 100, floor), 1)
+})
+
+test('personal kill notifications follow the medal chain and time out independently of the feed', async () => {
+  const { Tally } = await import('../src/core/medals.js')
+  const feedback = new Feedback({})
+  const game = { feedback, tally: new Tally(), time: 0, match: { myId: 'me', session: true, view: {} } }
+  const events = new MatchEvents(game)
+  const kill = (by, to) => events.handle({ name: 'kill', data: { by, to, code: 'smg' } })
+  kill('a', 'b')
+  assert.equal(feedback.elimination, null)
+  for (const [i, id] of ['a', 'b', 'c', 'd'].entries()) {
+    game.time += 1
+    kill('me', id)
+    assert.equal(feedback.elimination.chain, i + 1)
+  }
+  feedback.tick(1.4)
+  assert.equal(feedback.elimination, null)
+  assert.ok(feedback.feed.length > 0)
+  kill('me', 'me')
+  assert.equal(feedback.elimination, null)
+})
+
+test('automatic hits sustain the arm wave while the visor follows the newest hit', async () => {
+  const { armEnergy } = await import('../src/render/first-person-feel.js')
+  const world = { compactCombat: true, chestOf: () => null }
+  const feedback = new Feedback(world)
+  const events = new MatchEvents({
+    world, feedback, player: { wasHit() {}, body: { x: 0, z: 0, yaw: 0 } },
+    match: { myId: 'me', session: true, view: { p: { a: { x: 5, z: 0 }, b: { x: -5, z: 0 } } } },
+    sound: { play() {} }, controls: { rumble() {} }
+  })
+  for (let i = 0; i < 12; i++) {
+    events.handle({ name: 'hit', data: { by: i % 2 ? 'b' : 'a', to: 'me', hp: 0 } })
+    assert.equal(feedback.fb.shield.angle, (i % 2 ? -1 : 1) * Math.PI / 2)
+    if (i >= 4) {
+      assert.ok(armEnergy(feedback.fb, true) > 0.5)
+      assert.ok(armEnergy(feedback.fb, false) > 0.5)
+    }
+    feedback.tick(0.05)
+  }
+  feedback.tick(0.36)
+  assert.equal(armEnergy(feedback.fb, true), 0)
+  assert.equal(armEnergy(feedback.fb, false), 0)
 })

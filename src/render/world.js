@@ -230,9 +230,8 @@ export class World {
   // ---- a match frame ------------------------------------------------------------------------------
 
   setView({ x, y, z, yaw, pitch, fov }) {
-    const kick = this.gun.viewKick // visual recoil: the view kicks, your aim doesn't
     this.eye.position.set(x, y, z)
-    this.eye.rotation.set(-(pitch + kick[0]), yaw + kick[1], 0)
+    this.eye.rotation.set(-pitch, yaw, 0)
     if (fov) this.eye.fov = fov
   }
   syncPlayers(players, meId) {
@@ -264,6 +263,13 @@ export class World {
       key.specular.copyFrom(c)
     }
     this.gun.set(code, pose)
+    // setView resets rotation each frame. Apply this frame's recoil once
+    // the gun has advanced, so the shot and camera impulse land together.
+    if (code) {
+      const kick = this.gun.viewKick
+      this.eye.rotation.x -= kick[0]
+      this.eye.rotation.y += kick[1]
+    }
   }
 
   // ---- your gun -----------------------------------------------------------------------------------

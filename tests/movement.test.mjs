@@ -138,3 +138,21 @@ test('crouch just after letting go of sprint still slides, but not once you have
   late.step({ mz: 1, crouch: true, crouchPressed: true }, DT, map)
   assert.equal(late.slideT > 0, false, 'walking again: a crouch, not a slide')
 })
+
+test('full-stick strafes brake promptly and reverse consistently across frame rates', () => {
+  const map = loadMap('bastion')
+  for (const fps of [30, 60, 120]) {
+    const b = new Body(-13.5, 0, -7, FORWARD_Z)
+    const step = mx => b.step({ mx }, 1 / fps, map)
+    for (let i = 0; i < fps / 5; i++) step(1)
+    assert.equal(b.vx, TUNING.move.walk)
+    for (let i = 0; i < fps / 10; i++) step(-1)
+    assert.ok(Math.abs(b.vx + 5.6) < 0.001, `${fps} fps reversal at 100 ms: ${b.vx}`)
+    for (let i = 0; i < fps / 30; i++) step(-1)
+    assert.equal(b.vx, -TUNING.move.walk)
+    for (let i = 0; i < Math.ceil(fps / 20); i++) step(0)
+    assert.equal(b.speed, 0)
+    for (let i = 0; i < fps / 10; i++) step(0.4)
+    assert.equal(b.vx, TUNING.move.walk * 0.4)
+  }
+})

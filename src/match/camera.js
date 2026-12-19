@@ -35,7 +35,7 @@ export class CameraDirector {
     const { cam, eyeHeight, deathCam, spectating } = this.#pickCamera(dt, v, mine, down)
 
     const zoom = !spectating && player.zoom > 1 ? player.zoom : 0
-    const ease = Math.min(1, dt * 12)
+    const ease = 1 - Math.exp(-dt * 13)
     const wantFov = this.#targetFov(zoom, deathCam)
     this.fov = this.fov ? this.fov + (wantFov - this.fov) * ease : wantFov
     // the gun's own view: never the setting, a sprint, a slide or a punch; it zooms in step with the world
@@ -129,6 +129,7 @@ export class CameraDirector {
     this.prevReload = reload
     world.setGun(spectating || !mine?.al ? '' : w.code, {
       dt,
+      shieldFx: this.game.feedback.fb,
       reducedShake: this.game.settings.data.reducedShake,
       team: mine?.t ?? 'red',
       stretch: gunStretch(this.fov, this.gunFov), // keeps the gun its size whatever the world's field of view is

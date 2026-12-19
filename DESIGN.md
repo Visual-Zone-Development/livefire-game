@@ -167,7 +167,7 @@ Fast and fluid, with Halo's weight in the air. These are starting values, kept i
 
 | Move | Spec |
 |---|---|
-| Walk | 7.0 m/s, high ground acceleration (strafing is snappy) |
+| Walk | 7.0 m/s, 105 m/s² acceleration and 150 m/s² braking (about 113 ms to reverse at full speed) |
 | Sprint | 9.1 m/s (1.3x walk, Halo 5's gap). Toggle or hold, set in Settings. Can't fire while sprinting. Holds your shield recharge |
 | Jump | about 1.4 m high, a floaty Halo arc (gravity 16 m/s², about 0.84 s in the air), with moderate air control. Grenades and ragdolls fall at 22 m/s² |
 | Crouch | 3.2 m/s, lower profile, steadier aim |

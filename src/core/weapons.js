@@ -29,7 +29,10 @@ export class Weapon {
   /** One tick of this gun in hand. Returns how many shots left the barrel. */
   tick(dt, { trigger = false, triggerPressed = false, reload = false }, ready = true) {
     const d = this.def
-    this.cd = Math.max(-dt, this.cd - dt)
+    // Carry fractional time across a cycling shot only. Banking idle time
+    // made the second round of every new burst arrive one frame early.
+    this.cd = this.cd > 0 ? this.cd - dt : 0
+    if (Math.abs(this.cd) < 1e-9) this.cd = 0
     if (this.reloadT > 0) {
       this.queued = 0
       this.reloadT -= dt

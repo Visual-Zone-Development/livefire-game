@@ -200,3 +200,80 @@ test('the shield-down look shows from the break until the recharge starts, only 
   assert.equal(shieldDown({ live: false, me: me(0), regen: 'waiting' }), false, 'not between rounds')
   assert.ok(beat(0) > 0.99 && beat(0.49) < 0.01 && beat(0.5) > 0.99, 'the edge pulses with each heartbeat of the alarm')
 })
+
+test('incoming damage and visor sway keep the sight and kill ring centered', async () => {
+  const { drawHud } = await import('../src/hud/hud.js')
+  const { CX, CY } = await import('../src/hud/canvas.js')
+  const stack = [], offsets = []
+  let x = 0, y = 0
+  const ctx = new Proxy({
+    save() { stack.push([x, y]) },
+    restore() { [x, y] = stack.pop() },
+    translate(dx, dy) { x += dx; y += dy },
+    arc(a, b, r) { if (a === CX && b === CY) offsets.push([x, y, r]) },
+    measureText() { return { width: 80 } },
+    createLinearGradient() { return { addColorStop() {} } }
+  }, { get: (target, key) => target[key] ?? (() => {}) })
+  drawHud(ctx, {
+    roster: true, me: { al: true, sh: 50, hp: 30 }, sway: [8, -5], hitFlash: 0.08,
+    code: 'longshot', hit: { kind: 'kill', t: 0.2, age: 0.2 }
+  })
+  assert.ok(offsets.some(([, , r]) => r === 24))
+  assert.ok(offsets.every(([x, y]) => x === 0 && y === 0))
+  assert.equal(stack.length, 0)
+})
+
+test('damage stays on its original bearing through a turn and clears the grenade warning', async () => {
+  const { drawDamage } = await import('../src/hud/visor.js')
+  const { WARN } = await import('../src/hud/nade-warn.js')
+  const damage = [{ angle: Math.PI / 2, kind: 'health', t: 1 }]
+  const directions = []
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, stroke() {},
+    arc(x, y, radius, from, to) {
+      assert.ok(radius + this.lineWidth / 2 < WARN.ring - 10)
+      directions.push((from + to) / 2)
+    }
+  }
+  for (const yaw of [0, Math.PI / 2, Math.PI]) drawDamage(ctx, { damage, yaw })
+  assert.equal(directions.length, 9)
+  for (const [i, a] of directions.entries()) assert.ok(Math.abs(a + Math.floor(i / 3) * Math.PI / 2) < 1e-6)
+})
+
+test('crossfire leaves a visible gap between close bearings without narrowing repeat hits', async () => {
+  const { drawDamage } = await import('../src/hud/visor.js')
+  const spans = []
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, stroke() {},
+    arc(x, y, radius, from, to) { spans.push([from, to]) }
+  }
+  const draw = (...angles) => {
+    spans.length = 0
+    drawDamage(ctx, { damage: angles.map(angle => ({ angle, t: 1, kind: 'shield' })) })
+    return spans[0][1] - spans[0][0]
+  }
+  const solo = draw(0)
+  assert.equal(draw(0, 0, Math.PI * 2), solo)
+  assert.ok(draw(0, 0.42) < solo)
+  assert.ok(spans[0][1] < spans[2][0])
+})
+
+test('multikill labels leave room for grenade distances at every text size', async () => {
+  const { drawFeed } = await import('../src/hud/feed.js')
+  const { CX } = await import('../src/hud/canvas.js')
+  const { WARN } = await import('../src/hud/nade-warn.js')
+  const distance = WARN.ring + WARN.out + WARN.chip + WARN.label
+  const labels = []
+  const ctx = {
+    save() {}, restore() {}, fill() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+    measureText() { return { width: 340 } },
+    fillText(title, right, y, width) { labels.push({ title, right, width }) }
+  }
+  for (const ts of [1, 1.25, 1.5]) {
+    drawFeed(ctx, { live: true, ts, elimination: { chain: 3, t: 1.35 } })
+    const { title, right, width } = labels.at(-1)
+    assert.equal(title, 'TRIPLE KILL')
+    assert.ok(right - width > 32)
+    assert.ok(right < CX - distance - 40 * ts)
+  }
+})

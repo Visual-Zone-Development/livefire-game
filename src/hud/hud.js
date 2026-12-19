@@ -20,19 +20,23 @@ import { drawVitals } from './vitals.js'
 export function drawHud(ctx, d) {
   const ts = d.ts ?? 1
   ctx.save()
-  // Visor sway: the HUD lags a touch behind fast turns, and jolts when you're hit (off with Reduced shake).
-  if (!d.reduced && d.sway) ctx.translate(d.sway[0], d.sway[1])
-  if (!d.reduced && d.hitFlash > 0) {
-    const k = d.hitFlash / 0.08
-    ctx.translate((Math.random() - 0.5) * 10 * k, (Math.random() - 0.5) * 8 * k)
+  // Only the visor moves. Keep sights and world-space indicators on the aim axis.
+  if (!d.reduced) {
+    const [x, y] = d.sway ?? [0, 0]
+    const impact = (d.hitFlash ?? 0) / 0.08
+    ctx.translate(x, y + 3 * impact * impact)
   }
 
   drawFrame(ctx)
   if (!d.roster) drawCompass(ctx, d)
   if (d.me?.al) {
     drawVitals(ctx, d)
-    drawCrosshair(ctx, d)
     if (!d.roster) drawAmmo(ctx, d)
+  }
+  ctx.restore()
+  ctx.save()
+  if (d.me?.al) {
+    drawCrosshair(ctx, d)
     drawDamage(ctx, d)
     drawNadeWarnings(ctx, d)
   }

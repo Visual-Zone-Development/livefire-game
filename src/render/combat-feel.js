@@ -10,6 +10,18 @@ export const muzzleProfiles = {
   hammer:     { life: 0.095, width: 1.12, rgb: [1, 0.72, 0.4] }
 }
 
+// A short intact flash before the shell peels away. Keep the first frame
+// above zero so the shader selects its break branch even on a zero-dt frame.
+export function breakProgress(elapsed) {
+  return 0.001 + 0.999 * Math.min(1, Math.max(0, (elapsed - 0.3) / 0.7))
+}
+
+// Keep distant impacts readable as the shield rim shrinks to a few pixels.
+export function shieldImpact(left, distance, floor) {
+  const far = Math.max(0, Math.min(1, (distance - 10) / 18))
+  return 1 - left * (1 - floor - 0.26 * far)
+}
+
 // Store the strike relative to the target so the wave stays on a moving soldier.
 // Recharge has no event on the wire. A rising shield starts a single upward sweep.
 export class ShieldWave {

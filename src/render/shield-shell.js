@@ -55,6 +55,8 @@ class InflatePlugin extends MaterialPluginBase {
       float energy = 0.0;
       float spark = 0.0;
       if (shellOrigin.w > 0.0) {
+        // Light the whole silhouette briefly, then expose the individual cells.
+        color.rgb += vec3(1.8, 1.95, 2.1) * (1.0 - smoothstep(0.02, 0.52, shellOrigin.w));
         // Break from the breastplate out, losing individual cells along the front.
         float arrival = abs(idHex.y / 12.0 - 1.14) * 0.52 + rnd * 0.28;
         float age = shellOrigin.w - arrival;
@@ -70,6 +72,8 @@ class InflatePlugin extends MaterialPluginBase {
         d += 0.065 * (rnd - 0.5);
         energy = 1.0 - smoothstep(0.015, 0.12, abs(d));
         spark = seam * (1.0 - smoothstep(0.02, 0.36, abs(d + 0.1)));
+        // Keep the silhouette lit briefly as the impact wave moves away.
+        if (shellWave.w > 0.0) color.rgb += vec3(0.22, 0.74, 1.0) * (1.0 - t);
       }
       color.rgb = color.rgb * 0.46 + vec3(0.24, 1.05, 1.75) * energy
                   + vec3(0.86, 1.65, 2.1) * spark;

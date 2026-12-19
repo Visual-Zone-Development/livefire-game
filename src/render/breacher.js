@@ -101,6 +101,15 @@ export class BreacherFinish extends MaterialPluginBase {
         float satin = (0.065+0.07*sky)*edge*edge+0.18*pow(key,22.0);
         float metal = 0.045+0.16*sky+0.27*pow(key,44.0)+0.11*edge*edge;
         finalEmissive += (1.0-glass)*vec3(0.68,0.81,1.0)*mix(satin*(1.0-0.75*cloth),metal,steel);
+        // At range the paint and undersuit merge into the same dark pixels.
+        // Recover the team colour on armour edges using existing lighting terms.
+        float distant = 1.0 - smoothstep(0.035, 0.12, gl_FragCoord.w);
+        #ifdef BREACHER_BLUE
+          vec3 teamFill = vec3(0.035,0.27,0.70);
+        #else
+          vec3 teamFill = vec3(0.70,0.105,0.04);
+        #endif
+        finalEmissive += teamFill*distant*(1.0-glass)*(0.035 + 0.17*paint + 0.54*edge*edge);
         float horizon = (vSuitRest.y-1.636)*12.0 + 0.13*ray.y + 9.0*vSuitRest.x*vSuitRest.x;
         float skyBand = smoothstep(-0.12,0.25,horizon);
         float glint = 0.38*(1.0-smoothstep(0.0,0.115,abs(horizon-0.19)));

@@ -7,6 +7,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { FP_LIGHT_MASK } from './models.js'
+import { armSurface } from './arm-shield.js'
+import { armEnergy } from './first-person-feel.js'
 import { GUN_LOOKS } from './gun-looks.js'
 import { INSTRUMENTS, counterState, actionTravel } from './weapon-detail.js'
 
@@ -64,9 +66,13 @@ export function fitArmour(scene, limbs, team) {
   // Give the rear-facing bevels a soft fill where the key is behind them.
   mat.emissiveColor.set(0.49, 0.54, 0.59)
   mat.metadata = { halo: 0 } // Fill light must stay out of the bloom pass.
+  const cuffs = mat.clone('fp-cuffs')
+  const gloves = mat.clone('fp-gloves')
+  const wrist = armSurface(scene, limbs, cuffs, true)
+  const hand = armSurface(scene, limbs, gloves, false)
   for (const [side, limb] of Object.entries(limbs)) {
     const sign = side === 'left' ? -1 : 1
-    assembly('wrist-seal', limb.fore, mat, plate => {
+    assembly('wrist-seal', limb.fore, cuffs, plate => {
       plate(0,0,-14,78,82,47,23,slate)
       for (const z of [-31,-23,-15,-7,1]) plate(0,0,z,82,86,5,24,steel)
       plate(0,0,-47,90,94,25,28,black)
@@ -90,7 +96,7 @@ export function fitArmour(scene, limbs, team) {
       plate(sign*49,0,-90,29,48,71,9,slate)
       for (let i=0;i<3;i++) plate(sign*64,0,-72-i*10,4,34,4,1,steel)
     })
-    assembly('glove-guard', limb.node, mat, plate => {
+    assembly('glove-guard', limb.node, gloves, plate => {
       plate(sign*12,-3,0,11,61,46,5,slate)
       for (let i=0;i<3;i++) {
         const z = 16-i*16
@@ -99,7 +105,25 @@ export function fitArmour(scene, limbs, team) {
       }
     })
   }
-  return mat
+  let lit = false
+  return {
+    metal: mat,
+    pulse(fx, reduced) {
+      const active = !!(fx?.shield || fx?.broke || fx?.full)
+      if (!active && !lit) return
+      lit = active
+      const gain = reduced ? 0.35 : 1
+      wrist.pulse.power = gain * armEnergy(fx, true)
+      hand.pulse.power = gain * armEnergy(fx, false)
+    },
+    dispose() {
+      wrist.dispose()
+      hand.dispose()
+      cuffs.dispose()
+      gloves.dispose()
+      mat.dispose()
+    }
+  }
 }
 
 export class WeaponHardware {

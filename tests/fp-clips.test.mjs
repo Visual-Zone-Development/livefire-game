@@ -215,3 +215,11 @@ test('support wrists turn on approach, align at both magazine beats and recover'
     assert.ok(pose(magIn + 0.09).handTwist < 0)
   }
 })
+
+test('the magazine seat nudges the weapon forward before the stock settles', () => {
+  for (const code of ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot']) {
+    const seat = reloadBeats(code).find(([name]) => name === 'magIn')[1]
+    const push = t => reloadPose(seat + t, code).push
+    assert.ok(push(0.022) > push(0) && push(0.067) < push(0), code)
+  }
+})

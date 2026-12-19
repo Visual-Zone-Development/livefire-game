@@ -28,7 +28,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Quaternion, Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
 import { GRIPS, FEEL, TUNING, WEAPONS } from '../core/tuning.js'
 import { clamp } from '../core/math.js'
-import { CarryInertia, breathing, stepWeight, weaponCarry, wristBrace, swapPose, EXCHANGE, reverseSwap } from './first-person-feel.js'
+import { CarryInertia, sprintPose, firingBrace, breathing, stepWeight, weaponCarry, wristBrace, swapPose, EXCHANGE, reverseSwap } from './first-person-feel.js'
 import { spring, wobble } from './spring.js'
 import { throwPose, meleePose } from './fpanim.js'
 import { reloadPose, firePose, rocketsShown, FP_CLIPS } from './fp-clips.js'
@@ -71,7 +71,7 @@ export class Viewmodel {
     this.armR = models.fpArm('right', team)
     this.armL = models.fpArm('left', team)
     this.limbs = { right: this.#limb(this.armR), left: this.#limb(this.armL) }
-    this.metal = fitArmour(scene, this.limbs, team)
+    this.armour = fitArmour(scene, this.limbs, team)
     this.leftHold = new TransformNode('fp-left-hold', scene) // the left hand's offset from the fore-grip
     // The grenade in your left hand while you throw (the real one is thrown from your eyes).
     this.heldNade = grenadeMesh(scene, { group: 1, size: 0.85, bloom: FEEL.heldNadeBloom })
@@ -169,6 +169,7 @@ export class Viewmodel {
       l.upper.setEnabled(shown)
     }
     if (!shown) return
+    this.armour.pulse(s.shieldFx, s.reducedShake)
     // During the outgoing half of a swap the ammo belongs to the incoming gun.
     if (!this.pending) this.hardware?.update(s.ammo, s.reload, this.fireT)
     const rounds = this.pending ? this.hardware?.ammo : s.ammo
@@ -207,14 +208,18 @@ export class Viewmodel {
     }
     // The view and the push settle smoothly; the gun's pitch, roll and side overshoot a touch.
     for (let i = 0; i < 3; i++) [this.kick[i], this.kickV[i]] = spring(this.kick[i], this.kickV[i], 0, i < 2 ? K.view : K.push, dt)
-    for (let i = 3; i < 6; i++) [this.kick[i], this.kickV[i]] = wobble(this.kick[i], this.kickV[i], 0, K.gun, FEEL.gunWobble, dt)
+    const gunSpring = FEEL.recoil[this.code]?.gunSpring ?? K.gun
+    for (let i = 3; i < 6; i++) [this.kick[i], this.kickV[i]] = wobble(this.kick[i], this.kickV[i], 0, gunSpring, FEEL.gunWobble, dt)
     const lv = s.lookVel ?? [0, 0]
-    ;[this.sway[0], this.swayV[0]] = spring(this.sway[0], this.swayV[0], clamp(-lv[0] * 0.6, -0.04, 0.04), K.sway, dt)
-    ;[this.sway[1], this.swayV[1]] = spring(this.sway[1], this.swayV[1], clamp(lv[1] * 0.6, -0.03, 0.03), K.sway, dt)
+    this.brace = firingBrace(this.fireT)
+    const sway = 0.01 * (1 - 0.5 * this.brace)
+    ;[this.sway[0], this.swayV[0]] = spring(this.sway[0], this.swayV[0], clamp(-lv[0] * sway, -0.04, 0.04), K.sway, dt)
+    ;[this.sway[1], this.swayV[1]] = spring(this.sway[1], this.swayV[1], clamp(lv[1] * sway, -0.03, 0.03), K.sway, dt)
     if (s.landed) this.dipV -= Math.min(1.65, s.landed * 0.14)
     ;[this.dip, this.dipV] = wobble(this.dip, this.dipV, 0, K.dip, 0.62, dt)
-    const want = [s.sprinting ? 1 : 0, s.sliding ? 1 : 0, s.zoom ?? 0]
-    for (let i = 0; i < 3; i++) [this.pose[i], this.poseV[i]] = spring(this.pose[i], this.poseV[i], want[i], i === 2 ? K.zoom : K.pose, dt)
+    ;[this.pose[0], this.poseV[0]] = sprintPose(this.pose[0], this.poseV[0], dt, s.sprinting, s.zoom, this.fireT)
+    ;[this.pose[1], this.poseV[1]] = spring(this.pose[1], this.poseV[1], s.sliding ? 1 : 0, K.pose, dt)
+    ;[this.pose[2], this.poseV[2]] = spring(this.pose[2], this.poseV[2], s.zoom ?? 0, K.zoom, dt)
     this.stride = stepWeight(this.stride, dt, s, FEEL.bob.fullAt)
     if (s.ground) this.bob += dt * (FEEL.bob.rate + (s.speed ?? 0) * FEEL.bob.perSpeed)
   }
@@ -236,7 +241,7 @@ export class Viewmodel {
     const k = ads ? Math.min(1, zoom / (scoped ? FEEL.adsHide : 1)) : 0
     const pos = [0, 1, 2].map((i) => (ads ? hip[i] + (sightAt[i] - hip[i]) * k : hip[i] + FEEL.adsDrop[i] * Math.min(1, zoom / FEEL.adsHide)))
     const { kick, sway, swap } = this
-    const carry = weaponCarry(this.code, this.bob, this.stride, sprint, tilt, this.dip, s.reducedShake, breath, this.poseV[0], zoom)
+    const carry = weaponCarry(this.code, this.bob, this.stride * (1 - 0.62 * this.brace), sprint, tilt, this.dip, s.reducedShake, breath, this.poseV[0], zoom)
     pos[0] += swap.side + carry.side + motion.side + breath.side + sway[0] + rl.side + kick[5] + ml.side
     pos[1] += breath.lift + carry.lift + motion.lift + sway[1] - swap.lower * 0.45 - rl.drop - th.drop + ml.lift
     pos[2] += carry.push + motion.push - kick[2] + ml.push + rl.push
@@ -370,7 +375,7 @@ export class Viewmodel {
         if (this.gun && g !== this.gun) return
         this.#findParts(g)
         // Build only once the model arrives, so no hardware floats during loading.
-        if (INSTRUMENTS[code]) this.hardware = new WeaponHardware(g, code, this.metal)
+        if (INSTRUMENTS[code]) this.hardware = new WeaponHardware(g, code, this.armour.metal)
       }
     }))
     gun.parent = this.gunHolder
@@ -474,7 +479,7 @@ export class Viewmodel {
     this.heldNade.dispose()
     this.hardware?.dispose()
     this.gun?.dispose()
-    this.metal.dispose()
+    this.armour.dispose()
     this.gunHolder.dispose()
     this.fp.dispose()
   }

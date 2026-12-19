@@ -188,3 +188,13 @@ test("the mouse and keys' up and down speed keeps today's feel at 5 and scales f
   assert.equal(lookYScale({ lookY: 10 }), 2)
   assert.equal(lookYScale({ lookY: 1 }), 0.2)
 })
+
+test('a full turn tolerates small stick fluctuations but reversing starts fresh', () => {
+  const state = {}
+  for (let i = 0; i < 60; i++) stickLook(state, 1, 0, 1 / 60)
+  const dip = stickLook(state, 0.95, 0, 1 / 60)
+  assert.ok(dip.x > stickLook({}, 0.95, 0, 1 / 60).x)
+  assert.ok(stickLook(state, 1, 0, 1 / 60).x > 1.1)
+  assert.equal(stickLook(state, -1, 0, 1 / 60).x, -1)
+  assert.deepEqual(stickLook(state, 0, 0, 1 / 60, { ...AIM, deadzone: 0 }), { x: 0, y: 0 })
+})

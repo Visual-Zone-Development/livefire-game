@@ -246,7 +246,15 @@ export class Body {
     if (this.ground) {
       const ax = tx - this.vx, az = tz - this.vz
       const al = Math.hypot(ax, az)
-      const step = (this.knockT > 0 ? M.knockGrip : M.accelGround) * dt // a shove slides you, then you dig in
+      // Brake harder while the requested change opposes current motion.
+      // Split at the closest point to rest so a reversal doesn't get a
+      // longer acceleration boost on a slow frame. Blast grip stays separate.
+      let step = (this.knockT > 0 ? M.knockGrip : c.bot ? M.botAccel : M.accelGround) * dt
+      const braking = -(this.vx * ax + this.vz * az)
+      if (!c.bot && this.knockT <= 0 && braking > 0) {
+        const brakeTime = Math.min(dt, braking / (al * M.brakeGround))
+        step += (M.brakeGround - M.accelGround) * brakeTime
+      }
       if (al <= step) {
         this.vx = tx
         this.vz = tz

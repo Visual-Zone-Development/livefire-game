@@ -20,7 +20,9 @@ export const TUNING = {
     walk: 7.0,
     sprint: 9.1,
     crouchSpeed: 3.2,
-    accelGround: 70,
+    accelGround: 105,
+    brakeGround: 150, // m/s² when shedding speed or reversing direction
+    botAccel: 70, // navigation and waypoint braking are tuned for the original run-up
     accelAir: 18,
     gravity: 16, // on players; grenades and ragdolls fall at objectGravity
     objectGravity: 22,
@@ -135,7 +137,7 @@ export const TUNING = {
     shell: {
       hitMin: 0.4, // how bright a hit on a full shield lights it (0..1); an empty one blazes at 1
       hitTime: 0.3, // seconds a hit's light takes to fade
-      popTime: 0.35, // seconds the shell burns white, swells and goes as the shield breaks
+      popTime: 0.28, // seconds the shell burns white, swells and goes as the shield breaks
       weakPeak: 0.45, // the brightest a weak shield's (under 30%) flicker gets between hits
       inflate: 0.035, // metres the shell stands off the body
       swell: 0.14, // metres more it swells out as it breaks
@@ -447,14 +449,14 @@ export const FEEL = {
   throwGun: { drop: 0.04, pitch: 0.1 }, // how far the gun dips (rig units) and tips (rad) while you throw: it stays up, only the left hand leaves it
   heldNadeBloom: 0.15, // the band of the grenade in your hand in the glow pass (1 in the world): right by the eye, a full glow floods the screen
   // How stiff each of the viewmodel's springs is (spring.js; higher settles faster).
-  springs: { view: 260, push: 420, gun: 380, sway: 90, dip: 195, zoom: 300, pose: 110 },
-  gunWobble: 0.5, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
+  springs: { view: 352, push: 510, gun: 470, sway: 90, dip: 195, zoom: 300, pose: 110, sprintExit: 320, ready: 2304 },
+  gunWobble: 0.57, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
   // Stride clock in radians per second. Weapon-specific amplitudes live in first-person-feel.js.
   bob: { rate: 6, perSpeed: 0.9, fullAt: 9.5 },
   recoil: {
-    smg: { kick: [0.006, 0.004, 0.036, 0.062], roll: 0.017, side: 0.0025, shake: 0.05 },
-    sidearm: { kick: [0.028, 0.006, 0.082, 0.34], roll: 0.056, side: 0.01, shake: 0.35 },
-    carbine: { kick: [0.006, 0.002, 0.026, 0.05], roll: 0.012, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
+    smg: { gunSpring: 1050, kick: [0.006, 0.004, 0.036, 0.062], roll: 0.017, side: 0.0025, shake: 0.05 },
+    sidearm: { gunSpring: 850, kick: [0.028, 0.006, 0.082, 0.34], roll: 0.056, side: 0.01, shake: 0.35 },
+    carbine: { gunSpring: 940, kick: [0.006, 0.002, 0.026, 0.05], roll: 0.012, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
     scattergun: { kick: [0.05, 0.01, 0.145, 0.42], roll: 0.079, side: 0.018, shake: 0.7 },
     longshot: { kick: [0.06, 0.008, 0.162, 0.37], roll: 0.055, side: 0.014, shake: 0.8 },
     // the gun's own kick is its firing clip (fp-clips.js HAMMER_FIRE); the springs add the view's jolt and a little shake on top

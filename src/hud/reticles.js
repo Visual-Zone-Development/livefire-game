@@ -235,7 +235,11 @@ export function popShards(age) {
  * white ring.
  */
 export function drawHitMarker(ctx, d) {
-  const h = d.hit
+  if (d.hitTail) drawMarker(ctx, d.hitTail, false)
+  drawMarker(ctx, d.hit, true)
+}
+
+function drawMarker(ctx, h, ticks) {
   if (!h || h.t <= 0) return
   const k = MARKER[h.kind] ?? MARKER.shield
   const pop = markerScale(h.age ?? 0, h.size ?? 1)
@@ -251,19 +255,21 @@ export function drawHitMarker(ctx, d) {
     ctx.strokeStyle = colour
     ctx.stroke()
   }
-  const [a, b] = k.ends
   ctx.lineCap = 'round'
-  ctx.beginPath()
-  for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    ctx.moveTo(CX + sx * a * pop, CY + sy * a * pop)
-    ctx.lineTo(CX + sx * b * pop, CY + sy * b * pop)
+  if (ticks) {
+    const [a, b] = k.ends
+    ctx.beginPath()
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      ctx.moveTo(CX + sx * a * pop, CY + sy * a * pop)
+      ctx.lineTo(CX + sx * b * pop, CY + sy * b * pop)
+    }
+    ctx.lineWidth = k.line + RETICLE.halo * 2
+    ctx.strokeStyle = RETICLE.haloColour
+    ctx.stroke()
+    ctx.lineWidth = k.line
+    ctx.strokeStyle = k.colour
+    ctx.stroke()
   }
-  ctx.lineWidth = k.line + RETICLE.halo * 2
-  ctx.strokeStyle = RETICLE.haloColour
-  ctx.stroke()
-  ctx.lineWidth = k.line
-  ctx.strokeStyle = k.colour
-  ctx.stroke()
   if (h.kind === 'pop') {
     const s = popShards(h.age ?? 0)
     ctx.globalAlpha *= s.alpha

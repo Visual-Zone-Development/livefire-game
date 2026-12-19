@@ -266,7 +266,12 @@ export class LocalPlayer {
     // the HUD lags a touch behind the turn, and the gun sways with it
     const swayX = stick.x + keyX, swayY = stick.y + keyY
     feedback.sway = [clamp(-mdx * 0.15 - swayX * 3, -4, 4), clamp(-mdy * 0.15 - swayY * 3, -4, 4)]
-    this.lookVel = [mdx * mouseRate + swayX * padRate * dt, mdy * mouseRate + swayY * padRate * dt]
+    // Angular speed in rad/s. A slow frame should not double weapon sway.
+    const mouseHz = dt > 0 ? mouseRate * zoomSlow / dt : 0
+    this.lookVel = [
+      mdx * mouseHz + stick.x * padRate + keyX * keyRate,
+      (mdy * mouseHz * lookY + stick.y * pad.pitch * assist.friction + keyY * keyRate * TUNING.look.pitchShare * lookY) * invert
+    ]
   }
 
   /** Controller aim assist toward visible enemies (aim.js). */

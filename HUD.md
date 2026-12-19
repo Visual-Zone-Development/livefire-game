@@ -8,7 +8,7 @@ The HUD is projected onto the inside of your helmet visor. It should feel like p
 | Motion | Static | Sways a little with your look and movement. Reacts to damage, shield breaks and round events |
 | Shields | A bar | One continuous bar at the top centre, as in Halo 5 and Infinite, with a light that runs along it while the recharge waits, a recharge glint, a break blink and a visible hold while you sprint; the visor edge itself crackles, warns and flashes |
 | Team info | Scores | Halo 5 Breakout's scoreboard, bottom left: a helmet per player (an ✕ once dead) and each team's rounds won in a solid square. No teammate names or health (decided, owner, 2026-11-17) |
-| Hit feedback | One hit marker | Four markers (shield, health, shield break, kill) and damage-direction arcs coloured by what was hit; the hit also shows on the soldier you shot. No damage numbers (owner, 2026-11-18) |
+| Hit feedback | One hit marker | Four markers (shield, health, shield break, kill) and damage-direction arcs with a second stroke for health damage; the hit also shows on the soldier you shot. No damage numbers (owner, 2026-11-18) |
 | States | Mid-match only | Pre-round splash, last one standing, spectating, round won / lost, match point |
 
 The mockups in `concept/hud/` (an HTML file for each state, and the PNG it renders to over `concept/fp-view.png`) show the earlier arc-and-cards direction; the layout below, Direction C, replaced it. The game itself (`src/hud/`) is the reference until they're redrawn.
@@ -47,6 +47,7 @@ Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu d
   - **Status words** are white, 24 px, on a dark chip outlined in the status colour, tucked under the middle of the arch.
 - **Visor feedback** (full screen, Halo's language; `drawVisorFx` in `src/hud/visor.js`):
   - **Shield hit:** a cyan glow and an electric crackle on the visor edge, on the side the shot came from (0.35 s).
+  - **First-person arms** show a cyan cell pattern running from fingers to cuffs on impact and back toward the fingers at full charge. Rapid hits sustain the pulse while the visor reacts to each new direction. Reduced shake lowers the arm effect to 35% strength.
   - **Shield low:** the visor edge breathes amber.
   - **Shield gone** (`drawShieldDown` in `src/hud/shield-down.js`; owner's pick 2026-12-09, option A toned down: "it still doesn't seem very clear when your shield is done"): from the break until the recharge starts, thin cracks reach in from each corner of the visor, and a red edge pulses with each beat of the shield-gone heartbeat (SOUND.md), every 0.5 s; the pulse is halved with Reduced flash. Numbers in `DOWN_LOOK`.
   - **Shield break:** a white flash (gentler with Reduced shake), then a cyan edge with electric cracks all round (0.6 s).
@@ -89,7 +90,7 @@ Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu d
   - a Scattergun blast is one marker that grows a little with each pellet (up to 1.4×)
   - **Shown as you fire** (2026-12-09, owner: "hard to tell you are hitting them, compared to a game like halo"): your own aim decides the marker, its tick and any shield break at once (`src/match/hit-predict.js`, which keeps each target's shield as your shots take it off); the host's reply only upgrades it, to a kill or to a break it saw that you didn't. Nothing shows on a target under a spawn shield. The guess never says kill.
 - **No damage numbers** (removed 2026-11-18, owner's call): the hit markers and the hit on the soldier's body say what happened.
-- **Damage direction:** curved arcs toward the shooter, 350 px out from the centre, with a dark outline. A shield hit is one thin pale line; a health hit is a thicker amber line with a second line inside it, so the kind never rests on colour alone. They fade over 1 s.
+- **Damage direction** uses a red arc 122 px from the sight. It points toward the incoming shot as you turn and fades over one second. Health damage adds a second amber stroke. The arcs narrow when fire comes from multiple directions.
 - **Ammo** (bottom right; `src/hud/ammo.js`): a compact two-row plate, about 270 × 122 px (it was 360 × 194; owner, 2026-12-02: it took up too much space).
   - **Row 1:** the rounds in the magazine as one big 62 px number (the canvas's size, since 0.31.0: it is the number you read most), the reserve at 28 px and dimmer beside it, and the magazine on the left as ticks, one per round (bursts grouped in threes); a magazine of more than 24 rounds is a level gauge in quarters instead, because 48 ticks were a grey smear.
   - **Row 2:** your grenades, the other weapon as a small dim silhouette, and the gun in your hands as its silhouette (rendered from the real model by `tools/blender/icons.py`). On a switch the new one slides in from the right over 0.22 s.
@@ -100,6 +101,7 @@ Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu d
 - **Prompts** (centred, above the bottom band):
   - These show the real button for the input you're using right now, from the kit's `prompts.js` glyphs. They never hard-code a button name.
   - Example: "Hold (X) to take Carbine". The same prompt shows over a gun a dead soldier dropped.
+- **Elimination notices** appear to the left of the grenade warnings for 1.35 seconds. Slashes count consecutive kills up to four. The label shows the full count from four onward. The same four-second window applies to the match medals.
 - **Kill feed** (`src/hud/feed.js`): top right, starting 112 px down, under the pause button; 4 lines at most. Each is an outlined slanted plate, as on the design canvas, holding the killer, the weapon's silhouette (a grenade glyph for frags, a crosshair for a headshot) and the victim, names in bold team colours. The canvas drew an arrow between the names; the game keeps the weapon there, because it says more (owner's pick, 2026-12-06). Each line slides in from the right over 0.2 s. Your own lines are outlined in the accent, with "You" in white.
 - **Live grenade warning** (`src/hud/nade-warn.js`, sizes in `WARN`; owner's pick, 2026-12-06): while a live grenade is within its blast radius of you (5 m), a pulsing accent arc on a ring 150 px round the reticle points at it, with a grenade chip outside the ring and the distance in metres beyond that. It shows the two nearest at most, and whoever threw them: your own hurts you too. It shows grenades only, never a soldier, so the no-motion-tracker rule stands.
 - **Ping** (`drawPing` in `src/hud/markers.js`, placed by `edgeSpot`): a diamond marker your team sees for 5 s, with a short sound.
@@ -166,7 +168,7 @@ Drawn by `src/hud/ui.js` over the kit's menus (which still handle every input), 
 - **Shapes:** plates have one corner cut; segments, chips and prompts lean right like the menus' bars.
 - **Curve and sway:**
   - **Curve:** the HUD layer is warped with a slight barrel curve (k ≈ 0.04), so the corners bend toward the centre.
-  - **Sway:** it lags behind your look by up to 4 px (a spring with 0.08 s settle), and dips 3 px when you land.
+  - **Sway:** the visor frame and instruments lag behind your look by up to 4 px (a spring with 0.08 s settle), and dip 3 px when you land.
   - **Reduced motion:** the Settings "Reduced shake" option turns off sway, flicker, a blast's shove of the view and the camera shake.
 - **Motion timings:**
   - Hit flash: 80 ms.
@@ -174,7 +176,7 @@ Drawn by `src/hud/ui.js` over the kit's menus (which still handle every input), 
   - Damage arcs: fade over 1 s.
   - Round splash: in over 200 ms, held for 1.5 s, out over 300 ms.
   - Shield break: the marker's shards for 400 ms; the shell's burst on the soldier over 0.35 s.
-  - Taking a hit: the whole HUD jolts for 80 ms (off with Reduced shake).
+  - On impact the visor dips for 80 ms. The sight and projected markers stay anchored. Reduced shake disables the dip.
   - Easing: everything that moves in uses ease-out cubic.
 - **Rendering:**
   - The HUD is drawn to its own canvas at device pixel ratio (crisp at DPR 2), then composited with a small WebGL pass for the curve and glow.
@@ -192,7 +194,6 @@ Reviewed by a critic who saw only captures and this page (the kit's model-asset 
 - Labels in Rajdhani look smaller than their px size (short capitals): "ROUND 1" and the reserve count read as about 21–23 px although they are set at 26–28.
 - Nothing has been captured over a white wall, at either text size.
 - The shield bar has no label or icon, and health is hidden while it is full, so a new player can't tell full health from no health.
-- Damage arcs at 350 px can pass behind a kill-feed chip, and a hit from straight ahead or behind would land near the shield bar or the bottom band.
 - The helmets and the "your team" arrow don't grow with the text size. (The ammo plate, which was the largest thing on screen and about 40% empty, was cut to a third of its area after this review.)
 - The prompt prints a bare key name ("R") where the menus draw key caps; the pre-round control hints are 22 px with no backing.
 - Not in this pass: the pause button, the menus' prompt strip, the pre-round band.

@@ -594,6 +594,7 @@ export class Sim {
     for (const s of this.players.values()) {
       if (!s.bot || s.dummy || !s.alive) continue
       const c = s.brain.think(s, world, dt)
+      c.bot = true
       s.body.step(c, dt, this.map)
       const shots = s.arsenal.tick(dt, { trigger: c.trigger, triggerPressed: c.triggerPressed, reload: c.reload, swap: c.swap })
       if (shots) this.#fire(s, shots)

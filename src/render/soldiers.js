@@ -19,7 +19,7 @@ import { LOD_DISTANCE } from './soldier-rig.js'
 import { stillUp } from './ragdoll-plan.js'
 import { PALETTE } from './palette.js'
 import { buildBlockGun, buildBlockSoldier, buildShieldShell, BLOCK_GUN_AT } from './block-art.js'
-import { ImpactLean, ShieldWave } from './combat-feel.js'
+import { shieldImpact, breakProgress, ImpactLean, ShieldWave } from './combat-feel.js'
 import { ShieldShell } from './shield-shell.js'
 import STRIDES from '../../assets/models/strides.json'
 
@@ -39,7 +39,7 @@ const RAGDOLL_PUSH = { power: 2, lift: 1.2, carry: 0.8, spin: 1 } // a death wit
 // around the body's own shape; null for none) with its width in metres.
 const FLASH = {
   shield: [SHIELD_GLOW, 0.62, 0.28, new Color3(0.5, 0.85, 1), 0.02],
-  pop: [ARC, 0.92, 0.32, new Color3(1, 1, 1), 0.032],
+  pop: [ARC, 0.92, TUNING.hitFeel.shell.popTime, new Color3(1, 1, 1), 0.032],
   health: [new Color3(1, 0.5, 0.22), 0.45, 0.16, null, 0],
   head: [new Color3(1, 0.88, 0.7), 0.75, 0.18, null, 0]
 }
@@ -85,7 +85,7 @@ export class SoldierView {
     this.fellBack = false
     this.rag = null
     // the shield's look
-    this.flashing = null // { colour, alpha, life, t, edge }: an overlay flash (health hits; the light tier's shield)
+    this.flashing = null // { colour, alpha, life, t, edge, breaking }: an overlay flash (health hits; the light tier's shield)
     this.flickT = 0
     this.shimmer = false
     this.shieldShell = null // the model's shell of light (shield-shell.js), made on the first shield hit off the light tier
@@ -145,7 +145,7 @@ export class SoldierView {
       if (kind === 'pop') {
         this.popT = S.popTime
         this.shellK = 0
-      } else this.shellK = Math.max(this.shellK, S.hitMin + (1 - S.hitMin) * (1 - left))
+      } else this.shellK = Math.max(this.shellK, shieldImpact(left, this.#cameraDistance(), S.hitMin))
       return
     }
     if (kind === 'health' || kind === 'head') {
@@ -155,12 +155,12 @@ export class SoldierView {
     let [colour, alpha, life, edge, width] = FLASH[kind] ?? FLASH.shield
     // The light tier's shield: an overlay that flares harder the weaker the shield gets.
     if (kind === 'shield') {
-      alpha = S.hitMin * 0.75 + 0.35 * (1 - left)
+      alpha = 0.65 * shieldImpact(left, this.#cameraDistance(), S.hitMin + 0.06)
       width *= 0.8 + 1.4 * (1 - left)
       life *= 1 + 0.5 * (1 - left)
     }
     if (edge) width *= Math.max(1, this.#cameraDistance() / OUTLINE_REF) // a few pixels wide at any range
-    this.flashing = { colour, alpha, life, t: 0, edge: !!edge }
+    this.flashing = { colour, alpha, life, t: 0, edge: !!edge, breaking: kind === 'pop' }
     for (const m of this.model.meshes) {
       m.renderOverlay = true
       m.overlayColor = colour
@@ -412,7 +412,7 @@ export class SoldierView {
     const f = this.flashing
     if (!f) return
     f.t += dt
-    const k = Math.max(0, 1 - f.t / f.life)
+    const k = f.breaking ? 1 - breakProgress(f.t / f.life) : Math.max(0, 1 - f.t / f.life)
     for (const m of this.model.meshes) {
       m.overlayAlpha = f.alpha * k
       if (f.edge && k < 0.35) m.renderOutline = false // the outline can't fade: drop it near the end
@@ -448,7 +448,7 @@ export class SoldierView {
       let colour = SHIELD_GLOW
       if (this.popT > 0) {
         this.popT -= dt
-        swell = 1 - Math.max(0, this.popT) / S.popTime
+        swell = breakProgress(1 - this.popT / S.popTime)
         level = Math.max(level, 1.05 * (1 - swell ** 3))
         colour = Color3.Lerp(ARC, SHIELD_GLOW, swell)
       }

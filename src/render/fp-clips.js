@@ -150,7 +150,10 @@ function reloadClip({ out, seat, settle, roll, yaw, lift, reach, turn, twist = -
       drop: [[0, 0], [out, -lift], [pull, -lift * 0.45], [seat - 0.02, -lift * 0.68],
         [seat + 0.025, -lift * 1.1], [settle, -lift * 0.3], [settle + 0.05, 0.008], [1, 0]],
       side: [[0, 0], [out, -0.05], [pull, -0.02], [seat, -0.055], [1, 0]],
-      push: [[0, 0], [out, -0.03], [pull, -0.055], [seat, -0.025], [settle, -0.04], [1, 0]]
+      // A short forward impulse at magazine contact, then a smaller catch at lockup.
+      push: [[0, 0], [out, -0.03], [pull, -0.055], [seat, -0.025],
+        [seat + 0.022, -0.012], [seat + 0.067, -0.032], [settle, -0.04],
+        [settle + 0.024, -0.047], [1, 0]]
     },
     hand: {
       toMag: [[0.08, 0], [grip, 1], [seat + 0.035, 1], [settle + 0.035, 0]],

@@ -5,30 +5,36 @@ import { drawDownEdge, drawShieldDown, shieldDown } from './shield-down.js'
 let tint
 
 export function drawDamage(ctx, d) {
-  for (const a of d.damage ?? []) {
+  const hits = d.damage
+  if (!hits?.length) return
+  // Keep a single broad arc for repeated rounds from the same direction.
+  // Cosine accounts for bearings that straddle the ±π boundary.
+  const crossfire = hits.length > 1 && hits.some(a => Math.cos(a.angle - hits[0].angle) < 0.98)
+  const half = crossfire ? 0.16 : 0.42
+  for (const a of hits) {
     ctx.save()
     ctx.globalAlpha = Math.max(0, a.t)
     const health = a.kind === 'health'
     ctx.lineCap = 'round'
-    const deg = a.angle * (180 / Math.PI) - 90
-    const from = ((deg - 13) * Math.PI) / 180, to = ((deg + 13) * Math.PI) / 180
-    // out toward the screen edge, clear of where enemies are; a dark outline so it reads on white walls;
-    // a health hit is thicker with a second line inside it, so the kind never rests on colour alone
-    const R = 350
+    // Keep the last impact direction as you turn, without tracking the shooter after the shot.
+    const center = a.angle - (d.yaw ?? 0) - Math.PI / 2
+    const from = center - half, to = center + half
+    const R = 122
     ctx.strokeStyle = HUD.halo
-    ctx.lineWidth = health ? 18 : 12
+    ctx.lineWidth = health ? 14 : 10
     ctx.beginPath()
     ctx.arc(CX, CY, R, from, to)
     ctx.stroke()
-    ctx.strokeStyle = health ? HUD.health : HUD.shield
-    ctx.lineWidth = health ? 12 : 6
+    ctx.strokeStyle = HUD.danger
+    ctx.lineWidth = health ? 9 : 6
     ctx.beginPath()
     ctx.arc(CX, CY, R, from, to)
     ctx.stroke()
     if (health) {
+      ctx.strokeStyle = HUD.health
       ctx.lineWidth = 4
       ctx.beginPath()
-      ctx.arc(CX, CY, R - 18, from, to)
+      ctx.arc(CX, CY, R - 12, from, to)
       ctx.stroke()
     }
     ctx.restore()

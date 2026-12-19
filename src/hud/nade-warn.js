@@ -21,6 +21,10 @@ export function nadeWarnings(me, yaw, grenades, radius, height = 0.9) {
   return out.sort((a, b) => a.dist - b.dist).slice(0, WARN.most)
 }
 
+export function warningLabelRadius(ts = 1) {
+  return WARN.ring + WARN.out + WARN.chip + WARN.label * ts
+}
+
 export function drawNadeWarnings(ctx, d) {
   for (const w of d.nades ?? []) {
     const a = w.angle - Math.PI / 2 // canvas angles start at 3 o'clock
@@ -55,7 +59,7 @@ export function drawNadeWarnings(ctx, d) {
     ctx.fillRect(gx - 4.5, gy - 14, 9, 8)
     ctx.restore()
     // the distance sits beyond the chip, away from the reticle, so it never lands on the arc
-    const tr = WARN.ring + WARN.out + WARN.chip + WARN.label
+    const tr = warningLabelRadius(d.ts)
     text(ctx, `${Math.max(1, Math.round(w.dist))} M`, CX + Math.cos(a) * tr, CY + Math.sin(a) * tr, { size: 26, weight: 700, color: HUD.accent, align: 'center', ts: d.ts })
   }
 }

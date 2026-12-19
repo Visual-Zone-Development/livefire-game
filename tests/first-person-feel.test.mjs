@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CarryInertia, breathing, localLight, stepWeight, weaponCarry, wristBrace, reverseSwap, swapPose, EXCHANGE } from '../src/render/first-person-feel.js'
+import { CarryInertia, sprintPose, firingBrace, breathing, localLight, stepWeight, weaponCarry, wristBrace, reverseSwap, swapPose, EXCHANGE } from '../src/render/first-person-feel.js'
 
 test('breathing stays centred, subtle and disappears at zero weight', () => {
   const low = breathing(3, 1), high = breathing(1, 1)
@@ -133,4 +133,39 @@ test('each weapon carries differently and the wrist releases for reloads and thr
     assert.equal(wristBrace(code, 0.5, 0, 0), 0)
   }
   assert.equal(yaw.size, codes.length)
+})
+
+test('shield energy crosses the gloves before the cuffs, then reverses at full charge', async () => {
+  const { armEnergy } = await import('../src/render/first-person-feel.js')
+  const hit = { shield: { t: 0.8 } }
+  assert.ok(armEnergy(hit, false) > armEnergy(hit, true))
+  assert.ok(armEnergy({ full: 0.8 }, true) > armEnergy({ full: 0.8 }, false))
+  assert.ok(armEnergy({ broke: 0.82 }, false) > 0.95)
+  for (const fx of [undefined, {}, { full: 0, broke: 0, shield: null }]) {
+    assert.equal(armEnergy(fx, true), 0)
+    assert.equal(armEnergy(fx, false), 0)
+  }
+})
+
+test('sprint clears on a shot or zoom within 100 ms without snapping on normal stops', () => {
+  for (const fps of [30, 60, 120]) {
+    const remaining = (zoom, firing) => {
+      let pose = 1, rate = 0
+      for (let i = 0; i < fps / 10; i++) {
+        ;[pose, rate] = sprintPose(pose, rate, 1 / fps, false, zoom, firing ? i / fps : -1)
+      }
+      return pose
+    }
+    assert.ok(remaining(0, true) < 0.05)
+    assert.ok(remaining(1, false) < 0.05)
+    assert.ok(remaining(0, false) > 0.4)
+  }
+})
+
+test('the arms stay braced across automatic rounds and ease out after release', () => {
+  assert.equal(firingBrace(-1), 0)
+  assert.equal(firingBrace(0), 1)
+  assert.equal(firingBrace(1 / 15), 1)
+  assert.ok(Math.abs(firingBrace(0.18) - 0.5) < 1e-6)
+  assert.equal(firingBrace(0.26), 0)
 })

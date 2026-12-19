@@ -20,11 +20,13 @@ export class Feedback {
   /** A clean slate for a new match. */
   reset() {
     this.hit = null // your latest hit marker: { kind, head, t, age, code, n, size }
+    this.hitTail = null // outer break shards or kill ring displaced by a newer shot
     this.predict = new HitPredictor() // your hits as you fire them, awaiting the host's word (hit-predict.js)
     this.hitFlash = 0 // seconds of the HUD jolt when you're hit
     this.impactT = 0
     this.impactRank = 0
-    this.damage = [] // arcs toward who hit you: { angle, kind, t }
+    this.damage = [] // angle is the world bearing at impact, independent of later turns
+    this.elimination = null
     this.feed = [] // kill feed lines: { by, to, byTeam, toTeam, head, code, mine, t }
     this.splash = null // a full-screen moment: { kind, t, ... }
     this.sway = [0, 0] // the HUD's lag behind fast turns (px)
@@ -75,6 +77,12 @@ export class Feedback {
     if (this.hit) {
       this.hit.t -= dt
       this.hit.age = (this.hit.age ?? 0) + dt
+      if (this.hit.t <= 0) this.hit = null
+    }
+    if (this.hitTail) {
+      this.hitTail.t -= dt
+      this.hitTail.age += dt
+      if (this.hitTail.t <= 0) this.hitTail = null
     }
     if (this.stopT > 0) {
       this.stopT -= dt
@@ -83,13 +91,20 @@ export class Feedback {
     this.hitFlash = Math.max(0, this.hitFlash - dt)
     for (const a of this.damage) a.t -= dt
     this.damage = this.damage.filter((a) => a.t > 0)
+    if (this.elimination) {
+      this.elimination.t -= dt
+      if (this.elimination.t <= 0) this.elimination = null
+    }
     for (const f of this.feed) f.t -= dt
     this.feed = this.feed.filter((f) => f.t > 0)
     if (this.splash?.t !== undefined && this.splash.kind !== 'pre') this.splash.t -= dt
     if (this.splash && this.splash.t <= 0) this.splash = null
     if (this.killer) this.killer.t -= dt
     const fb = this.fb
-    if (fb.shield) fb.shield.t -= dt / 0.35
+    if (fb.shield) {
+      fb.shield.t -= dt / 0.35
+      fb.shield.rise = Math.min(0.45, (fb.shield.rise ?? 0) + dt / 0.35)
+    }
     if (fb.shield?.t <= 0) fb.shield = null
     fb.broke = Math.max(0, fb.broke - dt / 0.6)
     fb.shards = Math.max(0, fb.shards - dt / SHARD_TIME)
