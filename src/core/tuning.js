@@ -185,16 +185,16 @@ export const TUNING = {
     damage: 120, // at the centre; falls off with the square of the distance
     radius: 5,
     fuse: 1.7,
-    speed: 14, // with lift: thrown level it comes to rest about 13 m out, lobbed about 19 m at most (it was 17 and 4: 17 m and 24 m)
-    lift: 3,
+    speed: 20, // metres per second
+    lift: 4,
     perRound: 2,
     carry: 2, // the most you hold: grenades a soldier drops top you up to this, no further
-    bounce: 0.45,
+    bounce: 0.56,
     size: 0.1, // radius, for bouncing off the map
     throwFrom: 0.6, // metres in front of the eye that it leaves your hand
     windup: 0.2, // seconds from the press to the release: the arm cocks back first, and every copy sees it start
     throwTime: 0.7, // seconds the whole first-person throw takes (the release is windup into it)
-    rollFriction: 0.7, // × its speed across the floor on each bounce
+    rollFriction: 0.76, // × its speed across the floor on each bounce
     restBelow: 0.6, // m/s: a bounce slower than this stops it
     blastLift: 0.15, // the blast starts this far above the grenade, so the floor it lies on doesn't block it
     pushSpeed: 7, // its push (see rocket): less than a rocket's; at your feet, about 1.5 m up
@@ -265,9 +265,9 @@ export const TUNING = {
     swapCooldown: 1.5,
     fireCone: 0.07, // radians off target (plus their skill's error) they'll still shoot
     burstTime: 0.9, // seconds of shooting before a pause (their skill's burstPause)
-    grenadeRange: [7, 18], // metres they throw at (a lob comes to rest about 19 m out at most)
+    grenadeRange: [7, 25], // bank short throws into the floor, throw level across a lane
     grenadeCooldown: [6, 6], // seconds between tries: at least, plus up to
-    lob: [-0.75, 0.058, 0.4], // throw pitch: aim + base + per metre, at most the last; on the flat it comes to rest about as far out as they aim (tests/bots.test.mjs)
+    lob: [[7, -1.22], [12, -0.94], [14, -0.62], [16, -0.27], [20, -0.1], [25, 0.03]], // distance, pitch correction (radians)
     strafeTime: [0.5, 0.8], // seconds per strafe direction: at least, plus up to
     closeInBeyond: 24, // metres: walk at the enemy from farther than this
     backOffWithin: 5, // metres: back off from closer than this
@@ -418,6 +418,8 @@ export const FEEL = {
     { t: 0.2, side: 0.03, lift: -0.03, push: -0.05, pitch: 0.06, yaw: 0, roll: 0.12 }, // wind-up: back, to the right
     { t: 0.4, side: -0.1, lift: 0.04, push: 0.22, pitch: -0.05, yaw: 0.35, roll: -0.4 }, // the blow: forward, across, canted
     { t: 0.55, side: -0.095, lift: 0.037, push: 0.2, pitch: -0.04, yaw: 0.33, roll: -0.38 }, // held a beat
+    { t: 0.73, side: -0.048, lift: -0.041, push: 0.036, pitch: 0.095, yaw: 0.14, roll: -0.24 },
+    { t: 0.9, side: 0.008, lift: -0.012, push: -0.018, pitch: 0.025, yaw: -0.025, roll: 0.025 },
     { t: 1 }
   ],
   scale: 0.62, // the whole first-person rig (arms and gun) is drawn at this scale (the narrower 82° view already draws it about a quarter bigger than at 95°)

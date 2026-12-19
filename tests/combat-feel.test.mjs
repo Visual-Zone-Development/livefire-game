@@ -58,7 +58,7 @@ test('predicted shots send the actual strike to the renderer and keep one marker
   const point = [1.2, 1.55, 0.8]
   const dir = [0, 0, 1]
   new MatchEvents(game).yourHitNow('target', { marker: 'shield', flash: 'shield' }, { code: 'scattergun', n: 6, point, dir, remaining: 12 })
-  assert.deepEqual(flashes, [['target', 'shield', point, 12]])
+  assert.deepEqual(flashes, [['target', 'shield', point, 12, dir]])
   assert.deepEqual(impacts, [[point, 'shield', null, dir]])
   assert.equal(game.feedback.hit.n, 6)
 })
@@ -275,7 +275,7 @@ test('a local break produces one directional flinch and one discharge through co
   const guess = feedback.predict.shot('enemy', { sh: 4 }, 8, { code: 'carbine' })
   events.yourHitNow('enemy', guess, { code: 'carbine', point, dir: [0, 0, 1] })
   events.handle({ name: 'hit', data: { by: 'me', to: 'enemy', code: 'carbine', broke: true } })
-  assert.deepEqual(flashes, [['enemy', 'pop', point]])
+  assert.deepEqual(flashes, [['enemy', 'pop', point, undefined, [0, 0, 1]]])
   assert.deepEqual(bursts, [[chest, point]])
 })
 
@@ -291,4 +291,47 @@ test('exposed helmet and body hits use different debris and marker shapes', () =
     assert.equal(game.feedback.hit.head, flash === 'head')
   }
   assert.deepEqual(impacts, ['flesh', 'head'])
+})
+
+test('low armour hits move the chest less and only head hits kick the helmet', () => {
+  const hit = (kind, y) => {
+    const pose = new ImpactLean()
+    pose.hit(kind, [0, y + 3, 0], { x: 0, y: 3, z: 0 }, 0)
+    pose.step(0.05)
+    return pose
+  }
+  assert.ok(hit('health', 0.3).back < hit('health', 1.4).back)
+  assert.equal(hit('shield', 1.7).helmet, 0)
+  assert.ok(hit('head', 1.7).helmet > 0)
+})
+
+test('a simultaneous grenade triple plays one local multikill cue', async () => {
+  const { Tally } = await import('../src/core/medals.js')
+  const feedback = new Feedback({})
+  const calls = []
+  const sound = { play: (name, args) => calls.push([name, args]) }
+  const match = { myId: 'me', session: true, view: { p: { c: { n: 'Sage', x: 1, y: 0, z: 0 } } } }
+  const events = new MatchEvents({ feedback, sound, match, tally: new Tally(), time: 2 })
+  for (const to of ['a', 'b', 'c']) events.handle({ name: 'kill', data: { by: 'me', to, code: 'frag' } })
+  assert.equal(feedback.elimination.medal, 'triple')
+  assert.equal(feedback.elimination.victim, 'Sage')
+  feedback.tick(0.016, sound)
+  feedback.tick(0.016, sound)
+  assert.deepEqual(calls.filter(([name]) => name === 'multiKill'), [['multiKill', { chain: 3 }]])
+})
+
+test('torso recoil follows the shot through turns and recovers from a rear hit', () => {
+  function strike(dir, yaw = 0) {
+    const pose = new ImpactLean()
+    pose.hit('pop', null, { x: 0, y: 0, z: 0 }, yaw, dir)
+    pose.step(0.055)
+    return pose
+  }
+  const front = strike([0, 0, -1])
+  const rear = strike([0, 0, 1])
+  const flank = strike([0, 0, -1], Math.PI / 2)
+  assert.ok(front.back > 0 && rear.back === -front.back)
+  assert.ok(flank.side > 0 && Math.abs(flank.back) < 1e-9)
+  for (let i = 0; i < 60; i++) rear.step(1 / 60)
+  assert.deepEqual(rear, new ImpactLean())
 })

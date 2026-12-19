@@ -10,7 +10,7 @@
 // melee) or, with nobody in sight, travels: hunting where it last saw someone, detouring for a
 // pickup near its lane, or following its lane's route to the enemy base and sweeping for whoever's left.
 // It sees only in front of it (TUNING.bots.fov), but hears gunfire all round. Hurt badly (no shield,
-// little health), it breaks off to recharge, sprinting while it's seen and walking once it isn't.
+// little health), it breaks off to recharge, sprinting until cover breaks sight, then guarding the approach.
 // A teammate's ping on an enemy (pings.js) sends it to look there: brain.heardPing(me, [x, y, z]).
 import { BOT_SKILL, TUNING, WEAPONS } from './tuning.js'
 import { gunRank } from './weapons.js'
@@ -40,6 +40,8 @@ export class BotBrain {
     this.err = [0, 0] // aim error, yaw and pitch
     this.errT = 0
     this.headAim = false
+    this.sideProbeT = 0
+    this.boxedIn = false
     this.strafe = 1
     this.strafeT = 0
     this.fireT = 0
@@ -73,9 +75,9 @@ export class BotBrain {
     this.nadeCd -= dt
     this.pauseT -= dt
     this.lastSeenT += dt
+    this.#updateRetreat(me, dt)
     this.#look(me, world, eye, dt)
     const seen = this.#closestSeen(world, eye)
-    this.#updateRetreat(me, dt)
     if (seen && !(this.retreating && seen.d > TUNING.bots.standGround)) return this.#fight(me, seen, world, eye, dt, c)
     this.target = null
     if (seen) {
@@ -83,14 +85,21 @@ export class BotBrain {
       this.lastSeen = [seen.p.x, seen.p.y, seen.p.z]
       this.lastSeenT = 0
     }
+    // Once the wall blocks enemy sight, stay behind it and watch the
+    // last known approach. Don't plan another path or pace into the open.
+    if (this.retreating && !this.exposed && !seen && this.lastSeen && me.body.ground) {
+      const [yaw] = anglesTo(eye, this.lastSeen)
+      turnToward(me.body, yaw, 0, this.skill.turn, dt)
+      const w = me.arsenal.current
+      c.reload = w.reserve > 0 && w.mag < w.def.mag
+      c.crouch = true
+      this.repath = 0
+      return c
+    }
     this.#travel(me, world, dt, c)
-    // Retreating: sprint while they can see it, walk once out of sight so the shield recharges
-    // (sprinting holds the recharge: the bot makes the same choice you do), pacing while it waits.
     if (this.retreating) {
       c.sprint = this.exposed && c.mz > 0.3
-      const arrived = Math.abs(c.mz) < 0.3
-      if (arrived && this.exposed) this.retreating = false // cornered, still in sight: turn and fight
-      else if (arrived) this.#pace(world.rnd, dt, c)
+      if (Math.abs(c.mz) < 0.3 && this.exposed) this.retreating = false
     }
     return c
   }
@@ -109,22 +118,13 @@ export class BotBrain {
     return true
   }
 
-  /** Side to side while waiting for the shield to come back, never quite still. */
-  #pace(rnd, dt, c) {
-    this.strafeT -= dt
-    if (this.strafeT <= 0) {
-      this.strafeT = TUNING.bots.strafeTime[0] + rnd() * TUNING.bots.strafeTime[1]
-      this.strafe = -this.strafe
-    }
-    c.mx = this.strafe * 0.6
-  }
-
   /** Break off when hurt badly; back to the fight once the shield has mostly recharged (or it took too long). */
   #updateRetreat(me, dt) {
     const B = TUNING.bots
     const v = me.vitals
     if (!this.retreating && v.shield <= 0 && v.health <= B.retreatHealth) {
       this.retreating = true
+      this.visionT = 0
       this.retreatT = 0
     }
     if (!this.retreating) return
@@ -244,18 +244,34 @@ export class BotBrain {
       this.nadeCd = B.grenadeCooldown[0] + rnd() * B.grenadeCooldown[1]
       if (rnd() < sk.grenade) {
         c.grenade = true
-        const [base, perMetre, most] = B.lob
-        b.pitch = Math.min(most, pitch + base + dist * perMetre)
+        // Steep floor banks and level throws have very different ranges.
+        const i = B.lob.findIndex(([range]) => range >= dist)
+        const [lo, a] = B.lob[i - 1], [hi, bPitch] = B.lob[i]
+        b.pitch = clamp(pitch + a + (bPitch - a) * (dist - lo) / (hi - lo), -1.4, 0.4)
       }
     }
 
     // Strafe, close in from far, back off when too close.
     this.strafeT -= dt
-    if (this.strafeT <= 0) {
+    if (this.strafeT <= 0 && this.sideProbeT <= dt) {
       this.strafeT = B.strafeTime[0] + rnd() * B.strafeTime[1]
       this.strafe = rnd() < 0.5 ? -1 : 1
     }
-    c.mx = this.strafe * sk.strafe
+    this.sideProbeT -= dt
+    if (this.sideProbeT <= 0 && b.ground && world.map.surfaceUnder) {
+      this.sideProbeT = 1 / B.visionHz
+      const seekCover = w.reloading || w.mag === 0 || me.vitals.shield <= TUNING.vitals.lowShield * TUNING.vitals.shield
+      const first = strafeSpace(world.map, b, this.strafe, seekCover ? t : null)
+      this.boxedIn = false
+      if (!first || (seekCover && first < 2)) {
+        const other = strafeSpace(world.map, b, -this.strafe, seekCover ? t : null)
+        if (other > first) {
+          this.strafe *= -1
+          this.strafeT = Math.max(0.28, this.strafeT)
+        } else this.boxedIn = !first
+      }
+    }
+    c.mx = this.boxedIn ? 0 : this.strafe * sk.strafe
     if (w.code === 'scattergun') c.mz = dist > B.blastRange ? 0.8 : 0 // a shotgun wins up close: go there
     else c.mz = dist > B.closeInBeyond ? 0.7 : dist < B.backOffWithin ? -0.5 : 0
     // Right up close: close the last step and hit them (the host checks reach, aim and cooldown).
@@ -445,4 +461,21 @@ function turnToward(body, yaw, pitch, rate, dt) {
   body.yaw = wrapAngle(body.yaw + clamp(wrapAngle(yaw - body.yaw), -step, step))
   body.pitch += clamp(pitch - body.pitch, -step, step)
   return Math.hypot(wrapAngle(yaw - body.yaw), pitch - body.pitch)
+}
+
+
+// Probe a short step to the side. Score a solid wall or drop 0, safe
+// footing 1, and a step that breaks the visible opponent's sightline 2.
+function strafeSpace(map, b, side, enemy) {
+  const { radius, height, stepHeight, eye } = TUNING.body
+  const dx = side * Math.cos(b.yaw), dz = -side * Math.sin(b.yaw)
+  let x, y = b.y, z
+  for (let i = 1; i <= 2; i++) {
+    x = b.x + i * 0.65 * dx
+    z = b.z + i * 0.65 * dz
+    const floor = map.surfaceUnder(x, z, radius, y + stepHeight)
+    if (!Number.isFinite(floor) || floor < y - stepHeight || map.collides(x, floor, z, radius, height)) return 0
+    y = floor
+  }
+  return enemy && !map.clear([x, y + eye, z], [enemy.x, enemy.y + eye, enemy.z]) ? 2 : 1
 }

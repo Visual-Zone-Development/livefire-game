@@ -11,7 +11,9 @@ export function atriumLayout(plan) {
     for (let i = 0; i < 4; i++) {
       positions.push(...points[i])
       uvs.push((x + (i === 1 || i === 2 ? w : 0)) / 2048, 1 - (y + (i > 1 ? h : 0)) / 2048)
-      colors.push(shade, shade, shade, 1)
+      // Vertex colours carry the light falloff, even on the phone's light tier.
+      if (Array.isArray(shade)) colors.push(...shade[i], 1)
+      else colors.push(shade, shade, shade, 1)
     }
     indices.push(k, k + 1, k + 2, k, k + 2, k + 3)
   }
@@ -29,12 +31,12 @@ export function atriumLayout(plan) {
   }
   const polar = (r, t) => [r * Math.cos(t), r * Math.sin(t)]
   const rad = Math.PI / 180
-  function band(r, lo, hi, start, end, tile, pieces = 4) {
+  function band(r, lo, hi, start, end, tile, pieces = 4, shade = 1) {
     for (let j = 0; j < pieces; j++) {
       const t = start + ((end - start) * j) / pieces,
         u = start + ((end - start) * (j + 1)) / pieces
       const tex = Array.isArray(tile) ? [tile[0] + (tile[2] * j) / pieces, tile[1], tile[2] / pieces, tile[3]] : tile
-      wall(polar(r, t * rad), polar(r, u * rad), lo, hi, tex)
+      wall(polar(r, t * rad), polar(r, u * rad), lo, hi, tex, shade)
     }
   }
   function stripe(r, width, h, start, end, color) {
@@ -51,6 +53,9 @@ export function atriumLayout(plan) {
       )
     }
   }
+  const falloff = (top, base) => [top, top, base, base]
+  const rim = falloff([0.56, 0.65, 0.73], [0.94, 0.98, 1])
+  const topLit = falloff([1, 1, 1], [0.52, 0.6, 0.7])
   // Short radial lights and load-bearing ribs beneath the ring.
   for (let i = 0; i < 24; i++) {
     const a = i * 15
@@ -67,7 +72,7 @@ export function atriumLayout(plan) {
       band(10.04, 4.75, 5.398, a, a + 33, 1, 8)
       for (let k = 0; k < 6; k++) {
         const t = a + k * 5.5
-        band(10.049, 4.78, 5.37, t + 0.07, t + 5.43, 5, 2)
+        band(10.049, 4.78, 5.37, t + 0.07, t + 5.43, 5, 2, topLit)
         band(10.063, 4.83, 4.94, t + 0.28, t + 5.2, 4, 2)
         band(10.068, 4.845, 4.886, t + 0.42, t + 4.92, 0, 2)
       }
@@ -80,12 +85,12 @@ export function atriumLayout(plan) {
     }
     for (let i = -4; i < 4; i++) {
       const a = angle + i * 19.5
-      band(10.048, 3.51, 4.6, a, a + 19.5, [3, 2, 1530, 508])
+      band(10.048, 3.51, 4.6, a, a + 19.5, [3, 2, 1530, 508], 4, rim)
       band(10.055, 3.2, 3.51, a, a + 19.5, 0)
       band(10.066, 3.31, 3.37, a + 0.5, a + 19, 2)
       stripe(9.99, 0.07, 4.605, a, a + 19.5, 4)
     }
-    band(10.087, 3.51, 4.6, angle - 10, angle + 10, [3, 514, 1530, 508], 8)
+    band(10.087, 3.51, 4.6, angle - 10, angle + 10, [3, 514, 1530, 508], 8, rim)
   }
   let column = 0
   for (const x of [-1, 1])
@@ -99,7 +104,8 @@ export function atriumLayout(plan) {
             cz + 0.61 * Math.sin((i * Math.PI) / 2) - d * Math.cos((i * Math.PI) / 2),
           ]
           const shade = i % 2 ? 0.78 : 1
-          wall(point(-0.55), point(0.55), 0.06, 3.194, [1544, 4, 500, 1390], shade)
+          const columnLight = falloff([shade * 0.89, shade * 0.97, shade], [0.5, 0.56, 0.63])
+          wall(point(-0.55), point(0.55), 0.06, 3.194, [1544, 4, 500, 1390], columnLight)
           const digit = (d) => [
             cx + 0.619 * Math.cos((i * Math.PI) / 2) + d * Math.sin((i * Math.PI) / 2),
             cz + 0.619 * Math.sin((i * Math.PI) / 2) - d * Math.cos((i * Math.PI) / 2),
@@ -250,6 +256,39 @@ export function atriumLayout(plan) {
           if (y1 - y0 > 2) wall(at(left), at(left + 0.38), y0 + 0.39, y0 + 0.68, [46, 1522, 284, 215], 0.8)
         }
       }
+  }
+  // Recessed service rails flank the approach. The short illuminated
+  // sections face the same way as the strips in the team galleries.
+  for (const team of [-1, 1]) {
+    const light = team < 0 ? [1, 0.32, 0.18] : [0.18, 0.6, 1]
+    const dim = light.map(v => v * 0.63)
+    for (const side of [-1, 1]) {
+      const deck = (a, b, z, w, y, tile, shade) => face([
+        [team * a, y, side * z], [team * b, y, side * z],
+        [team * b, y, side * (z + w)], [team * a, y, side * (z + w)]
+      ], tile, shade)
+      deck(10.9, 28.9, 3.48, 0.38, 0.006, 0)
+      for (let i = 0; i < 6; i++) {
+        const x = 11 + 3 * i
+        deck(x, x + 2.8, 3.51, 0.32, 0.01, [400, 150, 345, 135])
+        deck(x + 0.08, x + 2.72, 3.51, 0.052, 0.014, 4)
+        deck(x + 0.16, x + 1.95, 3.65, 0.12, 0.015, 2, [light, dim, dim, light])
+        deck(x + 0.16, x + 1.95, 3.78, 0.046, 0.015, 5, [dim, dim, dim, dim])
+      }
+    }
+  }
+  // Service hatches with a shadowed intake on the two broad faces of tall barricades.
+  for (const box of plan.boxes) {
+    if (box.kind !== 'cover-head') continue
+    const { x0, x1, z0, z1, y0 } = box
+    const alongX = x1 - x0 > z1 - z0
+    for (const side of [-1, 1]) {
+      const x = (x0 + x1) / 2, z = (z0 + z1) / 2
+      const at = d => alongX ? [x + d, (side > 0 ? z1 : z0) + 0.014 * side]
+        : [(side > 0 ? x1 : x0) + 0.014 * side, z + d]
+      wall(at(-0.57), at(0.57), y0 + 0.76, y0 + 1.66, [10, 1483, 364, 404], topLit)
+      wall(at(-0.57), at(0.57), y0 + 1.66, y0 + 1.69, 4)
+    }
   }
   // Equipment bays at the perimeter, below the team lighting.
   for (const side of [-1, 1]) {

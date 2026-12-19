@@ -337,6 +337,7 @@ export class Sim {
   /** A bot starts a throw: the arm cocks back (every copy sees windups rise), and the grenade leaves windup seconds on. */
   #windUp(s) {
     if (s.grenades <= 0 || s.throwT > 0) return
+    s.throwPitch = s.body.pitch // tracking the enemy during windup would undo a floor bank
     s.throwT = TUNING.grenade.windup
     s.windups++
   }
@@ -601,7 +602,7 @@ export class Sim {
       if (c.grenade) this.#windUp(s)
       if (s.throwT > 0) {
         s.throwT -= dt
-        if (s.throwT <= 0) this.#throw(s, s.eye(), aimDir(s.body.yaw, s.body.pitch))
+        if (s.throwT <= 0) this.#throw(s, s.eye(), aimDir(s.body.yaw, s.throwPitch))
       }
       if (c.take !== undefined) this.#takePad(s, c.take)
       if (c.takeDrop !== undefined) this.#takeDrop(s, c.takeDrop)

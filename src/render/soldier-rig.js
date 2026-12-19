@@ -116,7 +116,7 @@ export class SoldierRig {
     this.twist = 0 // radians the chest turns from the legs
     this.aimPitch = 0
     this.swing = null // this frame's melee pose, or null
-    this.leanBy = { forward: 0, side: 0 } // the chest's lean into running and turning (locomotion.js bodyLean)
+    this.leanBy = { forward: 0, side: 0, helmet: 0 } // the chest's lean into running and turning (locomotion.js bodyLean)
     this.kick = 0 // a shot's kick (FEEL.soldierRecoil): springs to about 1 and back
     this.kickV = 0
     this.kickCode = '' // the gun that kicked: how far its muzzle lifts, it comes back and the chest rocks
@@ -175,7 +175,8 @@ export class SoldierRig {
     this.aimPitch = pitch
   }
   /** Lean the chest from the hips (radians, + forward and + to the right): into a run, a start or a turn. */
-  setLean(forward, side) {
+  setLean(forward, side, helmet = 0) {
+    this.leanBy.helmet = helmet
     this.leanBy.forward = forward
     this.leanBy.side = side
   }
@@ -725,7 +726,7 @@ export class SoldierRig {
     const head = this.head
     if (!this.headRest || !this.pose.look || !this.root.isEnabled()) return
     refreshChain(head)
-    const aim = Matrix.RotationYawPitchRoll(this.root.rotation.y + this.twist, -this.aimPitch * 0.6, 0)
+    const aim = Matrix.RotationYawPitchRoll(this.root.rotation.y + this.twist, -this.aimPitch * 0.6 - this.leanBy.helmet, 0)
     parentRot.copyFrom(head.parent.getWorldMatrix())
     parentRot.setTranslationFromFloats(0, 0, 0)
     parentRot.invertToRef(parentInv)

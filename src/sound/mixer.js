@@ -1,5 +1,5 @@
 // The building blocks every sound is made of, on the Web Audio context the kit's audio.js owns:
-// recorded samples, filtered noise bursts and tones, 3D placement (HRTF), the gun bus and the duck.
+// recorded samples, filtered noise bursts and tones, 3D placement (HRTF), and the gun bus.
 //
 //   const m = new Mixer(audio, sampleIds)
 //   const o = m.out(pos, { bus, max })     where a sound goes: a 3D panner at pos, or straight to a bus
@@ -20,7 +20,6 @@ export class Mixer {
   #noise = null
   #gunBus = null
   #world
-  #duckFilter = null
   #room = null
   #probe = null
   #blastBus = null
@@ -64,13 +63,7 @@ export class Mixer {
     this.ctx = audio.ctx
     this.#world = this.ctx.createGain()
     // Set up the path once. A shield hit must never disconnect the world mix.
-    if (phone) this.#world.connect(audio.buses.sfx)
-    else {
-      this.#duckFilter = this.ctx.createBiquadFilter()
-      this.#duckFilter.type = 'lowpass'
-      this.#duckFilter.frequency.value = Math.min(20000, this.ctx.sampleRate / 2)
-      this.#world.connect(this.#duckFilter).connect(audio.buses.sfx)
-    }
+    this.#world.connect(audio.buses.sfx)
     this.samples = {}
     this.lastStep = -1 // the footstep take played last, so the next is another (events.js)
     this.farAt = -Infinity // when the last distant gunshot started (events.js farTail)
@@ -107,14 +100,22 @@ export class Mixer {
   }
 
   /** Where a sound goes: an HRTF panner at a position, or straight to the bus (your own sounds, UI). */
-  out(pos, { bus = 'sfx', max = 80, lift = 0, spatial = false } = {}) {
+  out(pos, { bus = 'sfx', max = 80, lift = 0, spatial = false, pan = 0 } = {}) {
     let dest = this.#world
     if (bus === 'gun') dest = this.#guns()
     else if (bus === 'blast') dest = this.#blasts()
     else if (bus !== 'sfx') dest = this.audio.buses[bus] ?? this.audio.buses.sfx
+    // Local impacts keep full volume even when the attacker is far away or voices are full.
+    if (!pos && pan && this.ctx.createStereoPanner) {
+      const stereo = this.ctx.createStereoPanner()
+      stereo.pan.value = pan
+      stereo.connect(dest)
+      return stereo
+    }
     if (!pos) return dest
     const dist = Math.hypot(pos[0] - this.ear[0], pos[1] - this.ear[1], pos[2] - this.ear[2])
-    const voice = this.voices.take(this.ctx.currentTime, dist)
+    // Reserve six slots on phones for footsteps, shield hits and blasts.
+    const voice = this.voices.take(this.ctx.currentTime, dist, this.phone && bus === 'gun' ? 6 : 0)
     if (voice < 0) return null
     const p = this.ctx.createPanner()
     p.voice = voice
@@ -140,18 +141,6 @@ export class Mixer {
       p.connect(filter).connect(gain).connect(dest)
     } else p.connect(dest)
     return p
-  }
-
-  /** Briefly soften the world on a shield break. Keep the phone mix audible throughout. */
-  duck(sec = 0.3, freq = 700) {
-    const t = this.ctx.currentTime
-    const param = this.phone ? this.#world.gain : this.#duckFilter.frequency
-    const low = this.phone ? 0.72 : freq
-    const open = this.phone ? 1 : Math.min(20000, this.ctx.sampleRate / 2)
-    param.cancelScheduledValues(t)
-    param.setValueAtTime(low, t)
-    param.setValueAtTime(low, t + sec * 0.4)
-    param.exponentialRampToValueAtTime(open, t + sec)
   }
 
   /** Filtered noise with a quick attack and a decay over dur. */

@@ -18,7 +18,10 @@ import { pingAim } from '../core/pings.js'
 /** How much each shot blooms the reticle (decays over about half a second). */
 const BLOOM = { smg: 0.21, sidearm: 0.45, carbine: 0.25, scattergun: 0.9, longshot: 1, hammer: 1 }
 /** Controller rumble per shot: [strong motor, weak motor, ms]. */
-const RUMBLE = { smg: [0.1, 0.28, 40], sidearm: [0.45, 0.35, 70], carbine: [0.22, 0.35, 50], scattergun: [0.85, 0.6, 130], longshot: [1, 0.6, 160], hammer: [0.9, 0.8, 220] }
+const RUMBLE = {
+  smg: [0.08, 0.34, 30], sidearm: [0.48, 0.28, 65], carbine: [0.26, 0.42, 44],
+  scattergun: [0.92, 0.75, 115], longshot: [1, 0.44, 155], hammer: [0.94, 0.68, 215]
+}
 /** How much heavier each gun's muzzle flash and light are than the SMG's. */
 const HEAVY = { sidearm: 1.3, scattergun: 1.6, longshot: 1.8, hammer: 2.2 }
 const ZOOM_TAP = 0.3 // seconds: let go and zoom again this fast for the Longshot's 10x
@@ -521,6 +524,7 @@ export class LocalPlayer {
         continue
       }
       // Each pellet lands (or not) on its own; a target's pellets from this shot add up to one hit you see.
+      let wallEffects = 0
       const landed = new Map() // id → { dmg, n, head }
       for (let k = 0; k < (d.pellets ?? 1); k++) {
         const spread = d.pellets ? d.spread : zoomLevel > 1 ? d.spread : d.hipSpread ?? d.spread
@@ -546,7 +550,12 @@ export class LocalPlayer {
           }
           l.dmg += dmg
           l.n++
-        } else if (hit.wall) world.impact(end, 'wall', map?.surfaceNormal(end, dir) ?? [-dir[0], -dir[1], -dir[2]], dir)
+        } else if (hit.wall && (!world.compactCombat || wallEffects < 3)) {
+          // Every pellet still traces. Limit only overlapping wall effects on phones.
+          const surface = map?.surfaceHit(end, dir)
+          world.impact(end, 'wall', surface?.normal ?? [-dir[0], -dir[1], -dir[2]], dir, surface?.kind)
+          wallEffects++
+        }
       }
       // Your hit, shown now: the marker, its sound, the flash on their body and a shield's pop. The host's
       // confirmation only upgrades it (a kill).

@@ -153,11 +153,18 @@ export class Controls {
   }
 
   /** Controller rumble (Gamepad API), when a controller is in use and rumble is switched on. */
-  rumble(strong, weak, ms) {
+  rumble(strong, weak, ms, lowPriority = false) {
     if (this.input.mode !== 'gamepad' || this.settings.data.rumble === false) return
+    // playEffect replaces the current pulse. A light trigger tap shouldn't
+    // erase the shield break or blast that just landed.
+    const now = performance.now()
+    if (lowPriority && now < this.pulseUntil) return
+    if (now < this.heavyPulseUntil && strong < 0.8) return
     for (const pad of navigator.getGamepads?.() ?? []) {
       const a = pad?.vibrationActuator
       if (!a?.playEffect) continue
+      this.pulseUntil = now + ms
+      if (strong >= 0.8) this.heavyPulseUntil = now + ms
       a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {})
       return
     }

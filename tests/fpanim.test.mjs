@@ -53,3 +53,37 @@ test('the gun stays up while you throw: only the left hand leaves it', () => {
     assert.ok(p.drop <= 0.05 && p.pitch <= 0.12, `at ${n}: dips ${p.drop.toFixed(2)}, tips ${p.pitch.toFixed(2)}`)
   }
 })
+
+test('throwing fingers open through release and the wrist continues forward', () => {
+  const before = throwPose(THROW_RELEASE - 0.02)
+  const after = throwPose(THROW_RELEASE + 0.02)
+  assert.ok(before.hand[2] < after.hand[2] && before.open < after.open)
+  assert.equal(throwPose(1).open, 0)
+})
+
+test('clamber plants the open glove and brings it back to the grip', async () => {
+  const { clamberPose } = await import('../src/render/fpanim.js')
+  assert.equal(clamberPose(0).toHand, 0)
+  assert.equal(clamberPose(0.4).open, 1)
+  assert.ok(clamberPose(0.65).hand[1] < clamberPose(0.3).hand[1])
+  assert.equal(clamberPose(1).toHand, 0)
+})
+
+test('reload vibration distinguishes seating from locking and yields to damage', async (t) => {
+  const { reloadPulse } = await import('../src/match/camera.js')
+  const { Controls } = await import('../src/controls.js')
+  assert.equal(reloadPulse('magOut', 'smg'), null)
+  const seat = reloadPulse('magIn', 'smg')
+  const lock = reloadPulse('chamber', 'smg')
+  assert.ok(seat[0] > lock[0] && seat[1] < lock[1])
+  assert.ok(reloadPulse('magIn', 'hammer')[0] > reloadPulse('magIn', 'sidearm')[0])
+  const pulses = []
+  const vibrationActuator = { async playEffect(type, args) { pulses.push(args) } }
+  navigator.getGamepads = () => [{ vibrationActuator }]
+  t.after(() => { delete navigator.getGamepads })
+  const pad = Object.assign(Object.create(Controls.prototype), { input: { mode: 'gamepad' }, settings: { data: {} } })
+  pad.rumble(...seat, true)
+  pad.rumble(0.6, 0.4, 90)
+  pad.rumble(...lock, true)
+  assert.deepEqual(pulses.map(p => p.strongMagnitude), [seat[0], 0.6])
+})

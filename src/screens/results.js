@@ -4,85 +4,7 @@ import { easeOut as ease } from '../core/math.js'
 import { HUD, font, W, H } from '../hud/canvas.js'
 import { UI, drawMenu, header } from '../hud/ui.js'
 
-/** A medal badge: a hexagon in the medal's colour with a simple glyph, its name under it. */
-const MEDAL_STYLE = {
-  'first-blood': ['#ff5a3c', 'drop'], triple: ['#ffc845', '3'], double: ['#7fe9ff', '2'], headhunter: ['#ffffff', 'reticle'],
-  grenadier: ['#ffb347', 'frag'], untouchable: ['#9dffb0', 'shield'], top: ['#ffc845', 'star']
-}
-function drawMedal(ctx, m, x, y, r, a) {
-  const [colour, glyph] = MEDAL_STYLE[m.id] ?? ['#ffffff', 'star']
-  ctx.save()
-  ctx.globalAlpha = a
-  ctx.translate(x, y)
-  ctx.scale(0.6 + 0.4 * a, 0.6 + 0.4 * a)
-  ctx.beginPath()
-  for (let i = 0; i < 6; i++) {
-    const t = (i / 6) * Math.PI * 2 + Math.PI / 6
-    ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r)
-  }
-  ctx.closePath()
-  ctx.fillStyle = 'rgba(12,18,28,0.9)'
-  ctx.fill()
-  ctx.lineWidth = 4
-  ctx.strokeStyle = colour
-  ctx.shadowColor = colour
-  ctx.shadowBlur = 14
-  ctx.stroke()
-  ctx.shadowBlur = 0
-  ctx.fillStyle = colour
-  ctx.strokeStyle = colour
-  ctx.lineWidth = 3
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  if (glyph === '2' || glyph === '3') {
-    ctx.font = font(700, r)
-    ctx.fillText(`×${glyph}`, 0, 2)
-  } else if (glyph === 'reticle') {
-    ctx.beginPath()
-    ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2)
-    ctx.moveTo(-r * 0.6, 0); ctx.lineTo(r * 0.6, 0)
-    ctx.moveTo(0, -r * 0.6); ctx.lineTo(0, r * 0.6)
-    ctx.stroke()
-  } else if (glyph === 'drop') {
-    ctx.beginPath()
-    ctx.moveTo(0, -r * 0.5)
-    ctx.quadraticCurveTo(r * 0.45, 0, 0, r * 0.45)
-    ctx.quadraticCurveTo(-r * 0.45, 0, 0, -r * 0.5)
-    ctx.fill()
-  } else if (glyph === 'frag') {
-    ctx.beginPath()
-    ctx.arc(0, r * 0.08, r * 0.34, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillRect(-r * 0.12, -r * 0.48, r * 0.24, r * 0.2)
-  } else if (glyph === 'shield') {
-    ctx.beginPath()
-    ctx.moveTo(0, -r * 0.5)
-    ctx.lineTo(r * 0.4, -r * 0.3)
-    ctx.lineTo(r * 0.3, r * 0.2)
-    ctx.lineTo(0, r * 0.5)
-    ctx.lineTo(-r * 0.3, r * 0.2)
-    ctx.lineTo(-r * 0.4, -r * 0.3)
-    ctx.closePath()
-    ctx.stroke()
-  } else {
-    ctx.beginPath()
-    for (let i = 0; i < 10; i++) {
-      const t = (i / 10) * Math.PI * 2 - Math.PI / 2
-      const rr = i % 2 ? r * 0.22 : r * 0.5
-      ctx.lineTo(Math.cos(t) * rr, Math.sin(t) * rr)
-    }
-    ctx.fill()
-  }
-  ctx.restore()
-  ctx.save()
-  ctx.globalAlpha = a
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = font(700, 20)
-  ctx.fillStyle = HUD.ink
-  ctx.fillText(m.count > 1 ? `${m.name} ×${m.count}` : m.name, x, y + r + 22)
-  ctx.restore()
-}
+import { drawMedal } from '../hud/medals.js'
 
 /** The board's layout (design canvas, 'Results'; owner's pick 2026-12-06): px; the right edge follows the screen's. */
 export const RESULTS = { left: 96, get right() { return W - 96 }, top: 64, tables: 214, gap: 16, row: 44, bottom: 566, medal: 132 }
@@ -173,7 +95,7 @@ export function drawResults(ctx, { view: v, myId, tally, menu, age, mode = 'Brea
       ctx.font = font(700, 24)
       ctx.textAlign = 'left'
       ctx.fillStyle = me ? HUD.ink : TEAM_TEXT[team]
-      ctx.fillText(me ? `${p.n} (you)` : p.n, x0 + 32, cy)
+      ctx.fillText(me ? `${p.n} (you)` : p.n, x0 + 32, cy, tw - 268)
       ctx.font = font(600, 24)
       ctx.textAlign = 'right'
       ctx.fillStyle = HUD.ink
@@ -196,8 +118,15 @@ export function drawResults(ctx, { view: v, myId, tally, menu, age, mode = 'Brea
   ctx.fillStyle = HUD.line2
   ctx.globalAlpha = ease((age - 0.5) / 0.3)
   ctx.fillText(medals.length ? 'YOUR MEDALS' : 'NO MEDALS THIS TIME', R.left, R.bottom + 10)
+  const { heads, best } = tally.stats(myId)
+  const edge = menu.rect(0).x - 24
+  ctx.textAlign = 'right'
+  ctx.letterSpacing = '1px'
+  ctx.fillStyle = HUD.ink
+  ctx.fillText(`${heads} HEADSHOTS   /   BEST STREAK ${best}`, edge, R.bottom + 10)
   ctx.restore()
-  medals.slice(0, 5).forEach((md, i) => drawMedal(ctx, md, R.left + R.medal / 2 + i * R.medal, R.bottom + 76, 32, ease((age - 0.65 - i * 0.12) / 0.25)))
+  const slot = Math.min(R.medal, (edge - R.left) / Math.max(1, medals.length))
+  medals.forEach((md, i) => drawMedal(ctx, md, R.left + (i + 0.5) * slot, R.bottom + 76, 32, ease((age - 0.65 - i * 0.12) / 0.25), slot - 6))
   ctx.save()
   ctx.globalAlpha = ease((age - 0.8) / 0.3)
   drawMenu(ctx, menu)

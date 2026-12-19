@@ -82,13 +82,13 @@ test('crossfire keeps each attacker visible while grouping coincident impact sou
   const { MatchEvents } = await import('../src/match/events.js')
   const world = { compactCombat: true, chestOf: () => null }
   const feedback = new Feedback(world)
-  const sounds = [], pulses = []
+  const sounds = [], pulses = [], pans = []
   let hits = 0
   const events = new MatchEvents({
     world, feedback,
     match: { session: true, myId: 'me', view: { p: { a: { x: 2, z: 0 }, b: { x: -2, z: 0 }, c: { x: 0, z: 2 } } } },
     player: { body: { x: 0, z: 0, yaw: 0 }, wasHit: () => hits++ },
-    sound: { play: (name) => sounds.push(name) },
+    sound: { play: (name, args) => { sounds.push(name); pans.push(args?.pan) } },
     controls: { rumble: (...args) => pulses.push(args) }
   })
   const hit = (by, hp = 0, broke = false, at) => events.handle({ name: 'hit', data: { to: 'me', by, hp, broke, at } })
@@ -96,6 +96,7 @@ test('crossfire keeps each attacker visible while grouping coincident impact sou
   assert.equal(hits, 6)
   assert.deepEqual(feedback.damage.map((a) => a.angle), [Math.PI / 2, -Math.PI / 2, 0])
   assert.deepEqual(sounds, ['hitShield'])
+  assert.equal(pans[0], 0.78)
   hit('a', 0, true)
   hit('b', 5)
   assert.equal(feedback.fb.broke, 1)
@@ -106,6 +107,7 @@ test('crossfire keeps each attacker visible while grouping coincident impact sou
   feedback.tick(0.06)
   hit('b', 5)
   assert.equal(sounds.at(-1), 'hitHealth')
+  assert.equal(pans.at(-1), -0.78)
   hit('a', 5, false, [0, 0, -3])
   assert.equal(feedback.damage.length, 4)
   feedback.tick(1)

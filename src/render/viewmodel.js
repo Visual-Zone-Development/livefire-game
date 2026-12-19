@@ -32,7 +32,7 @@ import { drawTime } from '../core/weapons.js'
 import { clamp } from '../core/math.js'
 import { CarryInertia, sprintPose, firingBrace, breathing, stepWeight, weaponCarry, wristBrace, swapPose, EXCHANGE, reverseSwap } from './first-person-feel.js'
 import { spring, wobble } from './spring.js'
-import { throwPose, meleePose } from './fpanim.js'
+import { throwPose, meleePose, clamberPose } from './fpanim.js'
 import { reloadPose, firePose, rocketsShown, FP_CLIPS } from './fp-clips.js'
 import { grenadeMesh } from './grenade-mesh.js'
 import { refreshChain, elbowAt } from './ik.js'
@@ -58,6 +58,8 @@ function seat(node, h) {
   node.position.set(...(h?.off ?? [0, 0, 0]))
   node.rotationQuaternion = Quaternion.FromEulerAngles(...(h?.rot ?? [0, 0, 0]))
 }
+
+const HEFT = { sidearm: 0.78, smg: 0.9, carbine: 1, scattergun: 1.12, longshot: 1.21, hammer: 1.28 }
 
 export class Viewmodel {
   constructor({ scene, parent, models, team = 'red' }) {
@@ -146,15 +148,20 @@ export class Viewmodel {
     this.#settleSprings(dt, s)
     const [sprint, tilt, zoom] = this.pose
     const g = GRIPS[this.code] ?? GRIPS.smg
-    const rl = reloadPose(s.reload, this.code)
-    const th = throwPose(s.nade)
+    // The game has already switched slots. Hold the outgoing magazine and
+    // support hand together until the gun passes below the screen.
+    if (!this.pending) this.visibleReload = s.reload
+    const reload = this.visibleReload ?? -1
+    const rl = reloadPose(reload, this.code)
+    const planting = s.clamber >= 0 && !(s.nade >= 0 || reload >= 0 || s.melee >= 0)
+    const th = planting ? clamberPose(s.clamber) : throwPose(s.nade)
     const ml = meleePose(s.melee)
     if (this.fireT >= 0) this.fireT += dt
     // a gun's own kick, eased out if a reload starts before it settles
     const fk = firePose(this.fireT, this.code)
     const fw = 1 - rl.toMag
     for (const k in fk) rl[k] += fk[k] * fw
-    const motion = this.inertia.step(dt, s, this.poseV, zoom)
+    const motion = this.inertia.step(dt, s, this.poseV, zoom, HEFT[this.code])
     this.#placeGun(s, g, { motion, sprint, tilt, zoom, rl, th, ml })
     const scoped = !!FEEL.scope[this.code]
     const shown = !!this.gun && !s.hidden && !(scoped && zoom >= FEEL.adsHide)
@@ -170,7 +177,7 @@ export class Viewmodel {
     const rounds = this.pending ? this.hardware?.ammo : s.ammo
     const slide = INSTRUMENTS[this.code]?.slide
     if (slide) {
-      const offset = -slide * actionTravel(this.code, this.fireT, rounds, s.reload, dt)
+      const offset = -slide * actionTravel(this.code, this.fireT, rounds, reload, dt)
       rl.parts.bolt = { pos: [0, 0, offset] }
       if (this.code === 'sidearm' && this.hardware) this.hardware.setSlideOffset(offset)
     }
@@ -185,7 +192,7 @@ export class Viewmodel {
     if (this.fireT < 0 || this.fireT > hold) {
       this.squeeze = Math.max(0, this.squeeze - dt / FEEL.fingers.squeeze)
     }
-    this.armL.metadata?.fingers?.set(handWeights.left({ toMag: rl.toMag, holding: th.holding && th.toHand > 0, flat: rl.handFlat }))
+    this.armL.metadata?.fingers?.set(handWeights.left({ toMag: rl.toMag, holding: th.holding && th.toHand > 0, flat: Math.max(rl.handFlat ?? 0, th.open ?? 0) }))
     this.#bend(this.limbs.right, FEEL.elbows.right, 'right')
     const e = FEEL.elbows.left, b = FEEL.throwElbow
     this.#bend(this.limbs.left, e.map((v, i) => v + (b[i] - v) * th.elbow), 'left')
@@ -205,12 +212,15 @@ export class Viewmodel {
     this.cameraScale = s.reducedShake ? 0.15 : 1 - (s.zoom ?? 0) * 0.55
     const lv = s.lookVel ?? [0, 0]
     this.brace = firingBrace(this.fireT)
-    const sway = 0.01 * (1 - 0.5 * this.brace)
-    ;[this.sway[0], this.swayV[0]] = spring(this.sway[0], this.swayV[0], clamp(-lv[0] * sway, -0.04, 0.04), K.sway, dt)
-    ;[this.sway[1], this.swayV[1]] = spring(this.sway[1], this.swayV[1], clamp(lv[1] * sway, -0.03, 0.03), K.sway, dt)
+    // A long barrel lags a quick turn. Bring the sights back in as the stock seats.
+    const heft = HEFT[this.code] ?? 1
+    const sway = 0.011 * heft * (1 - 0.65 * this.brace)
+    const response = K.sway * (1.6 + this.brace) / heft
+    ;[this.sway[0], this.swayV[0]] = spring(this.sway[0], this.swayV[0], clamp(-lv[0] * sway, -0.04, 0.04), response, dt)
+    ;[this.sway[1], this.swayV[1]] = spring(this.sway[1], this.swayV[1], clamp(lv[1] * sway, -0.03, 0.03), response, dt)
     if (s.landed) this.dipV -= Math.min(1.65, s.landed * 0.14)
     ;[this.dip, this.dipV] = wobble(this.dip, this.dipV, 0, K.dip, 0.62, dt)
-    ;[this.pose[0], this.poseV[0]] = sprintPose(this.pose[0], this.poseV[0], dt, s.sprinting, s.zoom, this.fireT)
+    ;[this.pose[0], this.poseV[0]] = sprintPose(this.pose[0], this.poseV[0], dt, s.sprinting && !(s.reload >= 0), s.zoom, this.fireT)
     ;[this.pose[1], this.poseV[1]] = spring(this.pose[1], this.poseV[1], s.sliding ? 1 : 0, K.pose, dt)
     // Already eased alongside the scope and field of view.
     this.pose[2] = s.zoom ?? 0
@@ -235,15 +245,17 @@ export class Viewmodel {
     const k = ads ? Math.min(1, zoom / (scoped ? FEEL.adsHide : 1)) : 0
     const pos = [0, 1, 2].map((i) => (ads ? hip[i] + (sightAt[i] - hip[i]) * k : hip[i] + FEEL.adsDrop[i] * Math.min(1, zoom / FEEL.adsHide)))
     const { kick, sway, swap } = this
-    const carry = weaponCarry(this.code, this.bob, this.stride * (1 - 0.62 * this.brace), sprint, tilt, this.dip, s.reducedShake, breath, this.poseV[0], zoom)
-    pos[0] += swap.side + carry.side + motion.side + breath.side + sway[0] + rl.side + kick[5] + ml.side
-    pos[1] += breath.lift + carry.lift + motion.lift + sway[1] - swap.lower * 0.45 - rl.drop - th.drop + ml.lift
+    const free = (1 - zoom) * (s.reducedShake ? 0.2 : 1)
+    const lag = sway[0] * free, rise = sway[1] * free
+    const carry = weaponCarry(this.code, this.bob, this.stride * (1 - 0.62 * this.brace) * (1 - 0.65 * rl.toMag), sprint, tilt, this.dip, s.reducedShake, breath, this.poseV[0], zoom)
+    pos[0] += swap.side + carry.side + motion.side + breath.side + lag + rl.side + kick[5] + ml.side
+    pos[1] += breath.lift + carry.lift + motion.lift + rise - swap.lower * 0.45 - rl.drop - th.drop + ml.lift
     pos[2] += carry.push + motion.push - kick[2] + ml.push + rl.push
     this.gunHolder.position.set(...pos)
     const tiltOnReload = g.reloadTilt ?? 1
-    const pitch = carry.pitch + motion.pitch - kick[3] + rl.pitch * tiltOnReload + swap.lower * 0.7 + th.pitch + ml.pitch
-    const yaw = carry.yaw + motion.yaw + sway[0] * 2 + ml.yaw + rl.yaw * tiltOnReload
-    const roll = swap.roll + carry.roll + motion.roll + breath.roll + tilt * 0.25 + rl.roll * tiltOnReload + kick[4] + ml.roll
+    const pitch = -rise * 1.2 + carry.pitch + motion.pitch - kick[3] + rl.pitch * tiltOnReload + swap.lower * 0.7 + th.pitch + ml.pitch
+    const yaw = carry.yaw + motion.yaw + lag * 1.65 + ml.yaw + rl.yaw * tiltOnReload
+    const roll = lag * 1.25 + swap.roll + carry.roll + motion.roll + breath.roll + tilt * 0.25 + rl.roll * tiltOnReload + kick[4] + ml.roll
     this.gunHolder.rotationQuaternion = Quaternion.FromEulerAngles(pitch, yaw, roll)
   }
 
@@ -252,7 +264,7 @@ export class Viewmodel {
     const { leftHold, fp, gunHolder, gun, points } = this
     const toMag = [0, 1, 2].map((i) => (g.mag ?? g.fore)[i] + rl.grab[i] - g.fore[i])
     leftHold.position.set(...[0, 1, 2].map((i) => toMag[i] * rl.toMag + rl.handOff[i]))
-    leftHold.rotationQuaternion = Quaternion.RotationAxis(Vector3.Forward(), rl.handTwist).multiply(Quaternion.FromEulerAngles(...rl.handTurn))
+    leftHold.rotationQuaternion = Quaternion.RotationAxis(Vector3.Forward(), rl.handTwist + (th.twist ?? 0)).multiply(Quaternion.FromEulerAngles(...rl.handTurn))
     if (th.toHand > 0) {
       // the throw's hand target is in the rig's space (eye at the origin): bring it into the fore-grip's
       fp.computeWorldMatrix(true)

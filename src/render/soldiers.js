@@ -11,7 +11,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { TUNING } from '../core/tuning.js'
 import { clamp, clamp01, wrapAngle } from '../core/math.js'
 import { triggers } from './actions.js'
-import { JumpPose, Legs, GAIT, turnToward, bodyLean } from './locomotion.js'
+import { JumpPose, Legs, GAIT, turnToward, bodyLean, followPitch, followVelocity } from './locomotion.js'
 import { spring } from './spring.js'
 import { idleVariety } from './idle.js'
 import { plantsFeet } from './quality.js'
@@ -124,7 +124,7 @@ export class SoldierView {
     if (this.model && !this.dead) {
       this.impact.step(dt)
       const { forward, side } = this.lean
-      this.model.setLean?.(forward[0] - this.impact.back, side[0] + this.impact.side)
+      this.model.setLean?.(forward[0] - this.impact.back, side[0] + this.impact.side, this.impact.helmet)
     }
     this.model?.update(dt)
     if (this.model) {
@@ -138,10 +138,10 @@ export class SoldierView {
    * shield all over them, faint-ish on a full shield and blazing near empty; a break bursts it white;
    * once it's down, hits show on the body itself (warm, with a flinch) and no shield at all.
    */
-  flash(kind, point, remaining) {
+  flash(kind, point, remaining, dir) {
     if (!this.model) return this.#shellHit(kind === 'pop' ? 'break' : kind === 'shield' ? 'hit' : 'none')
     const S = TUNING.hitFeel.shell
-    if (!this.dead) this.impact.hit(kind, point, this.root.position, this.root.rotation.y)
+    if (!this.dead) this.impact.hit(kind, point, this.root.position, this.root.rotation.y, dir)
     const shield = kind === 'shield'
     const left = clamp01((remaining ?? this.sh ?? TUNING.vitals.shield) / TUNING.vitals.shield)
     this.wave.hit(shield ? point : null, this.root.position, this.root.rotation.y)
@@ -243,6 +243,16 @@ export class SoldierView {
   #animate(p) {
     const now = performance.now() / 1000
     const fdt = this.last ? Math.min(0.1, Math.max(1e-3, now - this.last.t)) : 0
+    if (this.dead && p.al) {
+      // The move from the corpse to spawn is not a stride or a fall.
+      this.last = null
+      this.vel.fill(0)
+      this.placed = false
+      this.aimPitch = null
+      this.jump = new JumpPose()
+      this.lean = { forward: [0, 0], side: [0, 0], vel: [0, 0] }
+      this.prevRow = null
+    }
     this.#trackVelocity(p, now)
     // A soldier first seen already down (your own, the moment you die; a teammate you were watching):
     // stand it where it fell for one drawn frame, so its ragdoll starts there in a standing pose and
@@ -280,9 +290,10 @@ export class SoldierView {
   #trackVelocity(p, now) {
     if (this.last) {
       const dt = Math.max(1e-3, now - this.last.t)
-      const k = Math.min(1, dt * GAIT.follow)
       const v = this.vel
-      this.vel = [v[0] + ((p.x - this.last.x) / dt - v[0]) * k, v[1] + ((p.y - this.last.y) / dt - v[1]) * k, v[2] + ((p.z - this.last.z) / dt - v[2]) * k]
+      v[0] = followVelocity(v[0], p.x - this.last.x, dt)
+      v[1] = followVelocity(v[1], p.y - this.last.y, dt)
+      v[2] = followVelocity(v[2], p.z - this.last.z, dt)
     }
     this.last = { x: p.x, y: p.y, z: p.z, t: now }
   }
@@ -348,7 +359,7 @@ export class SoldierView {
     let { clip, rate, loop } = g
     const floor = this.jump.air || Math.abs(vy) > 1.2 ? this.world.floorAt?.(p.x, p.z, p.y + 0.06, TUNING.body.radius) : p.y
     const dip = this.jump.step(p.y - (floor ?? -Infinity), vy, fdt, p.al && !p.sl)
-    this.model.setLanding?.(0.075 * dip)
+    this.model.setLanding?.(0.092 * dip)
     let air = true // a slide, jump or death: the legs turn with the aim and are placed afresh after
     if (!p.al) {
       // the death clip always plays at its own speed (issue #1: it took the gait's rate, which is 0
@@ -361,7 +372,7 @@ export class SoldierView {
       rate = 1
     } else if (this.jump.air) {
       // Start at takeoff and hold the extension on a long fall.
-      rate = this.jump.elapsed < 0.74 ? 0.75 : 0
+      rate = this.jump.elapsed < 0.74 ? (vy > 1 ? 0.95 : vy < -1 ? 0.84 : 0.48) : 0
       clip = 'jump'
       loop = false
     } else air = false
@@ -372,7 +383,8 @@ export class SoldierView {
     this.#leanInto(air ? null : vx, vz, dip, fdt, wrapAngle(this.legYaw - (this.root.rotation.y ?? this.legYaw)))
     this.root.rotation.set(0, this.legYaw, 0)
     this.model.setTwist(p.al ? clamp(wrapAngle(aimYaw - this.legYaw), -GAIT.maxTwist, GAIT.maxTwist) : 0)
-    this.model.setAim?.(p.pt ?? 0)
+    this.aimPitch = followPitch(this.aimPitch, p.pt ?? 0, fdt, fired || !p.al)
+    this.model.setAim?.(this.aimPitch)
     const idle = clip === 'idle'
     this.model.play(clip, { speed: idle ? rate * this.idle.pace : rate, loop, at: idle ? this.idle.at : clip === 'jump' ? 0.25 : 0, fade: clip === GAIT.stop.clip ? GAIT.stop.fade : undefined })
     // feet on ramps and steps (foot-plant.js), while they're on the ground: up close on High only
@@ -398,7 +410,8 @@ export class SoldierView {
     const want = vx === null ? { forward: 0, side: 0 } : bodyLean({ vx, vz, ax: (vx - L.vel[0]) / dt, az: (vz - L.vel[1]) / dt, turnRate: turned / dt, legYaw: this.legYaw })
     L.vel = vx === null ? [0, 0] : [vx, vz]
     const k = (4 / GAIT.lean.time) ** 2 // a critically damped spring that settles in about `time`
-    L.forward = spring(L.forward[0], L.forward[1], want.forward + 0.115 * dip, k, fdt)
+    const tuck = this.jump.air ? 0.085 * clamp(this.vel[1] / TUNING.move.jumpVel, -0.55, 1) : 0
+    L.forward = spring(L.forward[0], L.forward[1], want.forward + 0.14 * dip + tuck, k, fdt)
     L.side = spring(L.side[0], L.side[1], want.side, k, fdt)
     if (this.dead) this.model.setLean?.(0, 0)
   }
@@ -561,8 +574,8 @@ export class SoldierRoster {
     this.views.clear()
   }
 
-  flash(id, kind, point, remaining) {
-    this.views.get(id)?.flash(kind, point, remaining)
+  flash(id, kind, point, remaining, dir) {
+    this.views.get(id)?.flash(kind, point, remaining, dir)
   }
 
   /**

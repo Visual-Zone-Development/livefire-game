@@ -31,11 +31,9 @@ test('open reflections arrive later, and both stereo fields leave the attack cle
   }
 })
 
-test('room probes are rate limited and the shield break bypasses only the world filter', () => {
+test('room probes are rate limited and the world connects directly to effects volume', () => {
   const node = () => ({ connect(to) { this.to = to; return to }, disconnect() { this.to = null } })
-  const ctx = { currentTime: 0, createGain: node, createBiquadFilter: () => ({
-    ...node(), frequency: { cancelScheduledValues() {}, setValueAtTime() {}, exponentialRampToValueAtTime() {} }
-  }) }
+  const ctx = { currentTime: 0, createGain: node }
   const sfx = node()
   const mixer = new Mixer({ ctx, buses: { sfx } }, [])
   let rays = 0
@@ -49,13 +47,11 @@ test('room probes are rate limited and the shield break bypasses only the world 
   mixer.listen(outside, map)
   assert.equal(rays, 10)
   const world = mixer.out(null)
-  mixer.duck()
   assert.equal(mixer.out(null, { bus: 'ui' }), sfx)
-  assert.equal(world.to.type, 'lowpass')
-  assert.equal(world.to.to, sfx)
+  assert.equal(world.to, sfx)
 })
 
-test('phone blasts keep stereo direction and repeated shield breaks restore the connected mix', () => {
+test('phone blasts keep stereo direction and leave the world mix at full volume', () => {
   const levels = []
   const gain = { cancelScheduledValues() {}, setValueAtTime(v) { levels.push(v) }, exponentialRampToValueAtTime(v) { levels.push(v) } }
   const node = () => ({ gain, connect(to) { this.to = to; return to }, setPosition() {} })
@@ -68,9 +64,7 @@ test('phone blasts keep stereo direction and repeated shield breaks restore the 
     const blast = mixer.out([1, 1, 0], { bus: 'blast', spatial: true })
     assert.equal(blast.panningModel, 'equalpower')
     assert.equal(blast.to.to, world)
-    mixer.duck()
     assert.equal(world.to, sfx)
-    assert.equal(levels.at(-1), 1)
   }
-  assert.ok(levels.every(v => v >= 0.7))
+  assert.deepEqual(levels, [])
 })

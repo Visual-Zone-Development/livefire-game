@@ -18,7 +18,7 @@ import { PhysicsBody } from '@babylonjs/core/Physics/v2/physicsBody'
 import { PhysicsShapeBox, PhysicsShapeCapsule } from '@babylonjs/core/Physics/v2/physicsShape'
 import { BallAndSocketConstraint, HingeConstraint } from '@babylonjs/core/Physics/v2/physicsConstraint'
 import { PhysicsMotionType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin'
-import { RAGDOLL, rampSlab } from './ragdoll-plan.js'
+import { RAGDOLL, rampSlab, fallSpin } from './ragdoll-plan.js'
 import { TUNING } from '../core/tuning.js'
 
 const WORLD = 1 // collision groups: ragdolls hit the world, never each other or themselves
@@ -147,9 +147,7 @@ export class Ragdoll {
     const v = new Vector3(...vel)
     const kick = new Vector3(...push)
     for (const [name, part] of this.parts) part.body.setLinearVelocity(v.add(kick.scale(name === 'torso' || name === 'head' ? 1 : 0.55)))
-    // and a tumble: a turn about a random axis (a blast's is fast, so a thrown body cartwheels)
-    const turn = () => (Math.random() - 0.5) * 2 * spin
-    this.parts.get('torso').body.setAngularVelocity(new Vector3(turn(), turn(), turn()))
+    this.parts.get('torso').body.setAngularVelocity(new Vector3(...fallSpin(push, spin)))
     this.observer = scene.onAfterPhysicsObservable.add(() => this.#sync())
   }
 

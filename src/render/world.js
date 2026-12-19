@@ -315,8 +315,8 @@ export class World {
   launch(pos, dir, rear = null) {
     this.effects.launch(pos, dir, { rear, own: !rear })
   }
-  impact(pos, kind, normal, incoming) {
-    this.effects.impact(pos, kind, normal, incoming)
+  impact(pos, kind, normal, incoming, surface) {
+    this.effects.impact(pos, kind, normal, incoming, surface)
   }
   shieldPop(pos, point) {
     this.effects.shieldPop(pos, point)
@@ -337,8 +337,8 @@ export class World {
 
   // ---- soldiers -----------------------------------------------------------------------------------
 
-  flashSoldier(id, kind, point, remaining) {
-    this.soldiers.flash(id, kind, point, remaining)
+  flashSoldier(id, kind, point, remaining, dir) {
+    this.soldiers.flash(id, kind, point, remaining, dir)
   }
   /** How a soldier was last hit, for their ragdoll if it kills: { dir (unit vector), power, lift?, spin? } (soldiers.js). */
   knock(id, k) {

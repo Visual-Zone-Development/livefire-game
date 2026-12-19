@@ -167,7 +167,7 @@ test('a thrown grenade arcs, lands and explodes on its fuse', () => {
   assert.ok(g.x > -14, 'travelled forward')
 })
 
-test('a grenade thrown level comes to rest at mid range, and a full lob stops short of 20 m', () => {
+test('a level frag skips down a lane and a lob reaches about 30 m', () => {
   const flat = { collides: (x, y) => y < 0 }
   const restsAt = (pitch) => {
     const g = Grenade.thrown([0, TUNING.body.eye, 0], aimDir(0, pitch), 'a', 'red')
@@ -175,9 +175,9 @@ test('a grenade thrown level comes to rest at mid range, and a full lob stops sh
     return Math.hypot(g.x, g.z)
   }
   const level = restsAt(0)
-  assert.ok(level > 10 && level < 15, `level: ${level.toFixed(1)} m`)
+  assert.ok(level > 23 && level < 26, `level: ${level.toFixed(1)} m`)
   const best = Math.max(...[0.2, 0.4, 0.6, 0.8].map(restsAt))
-  assert.ok(best > 16 && best < 20, `farthest lob: ${best.toFixed(1)} m`)
+  assert.ok(best > 28 && best < 32, `farthest lob: ${best.toFixed(1)} m`)
 })
 
 test('bullet magnetism bends a near miss onto the target, within the gun’s angle and range only', () => {
@@ -308,4 +308,35 @@ test('SMG starts immediately after idle and keeps evenly spaced rounds', () => {
     }
     assert.deepEqual(shots, Array.from({ length: 15 }, (_, i) => i * fps / 15))
   }
+})
+
+test('a level frag banks off cover and skips off the floor before the fuse ends', () => {
+  for (const fps of [30, 60, 120]) {
+    const g = Grenade.thrown([0, TUNING.body.eye, 0], [0, 0, 1])
+    const map = { collides: (x, y, z, r) => y < 0 || z + r >= 8 }
+    let floor = false, wall = false
+    while (!g.step(1 / fps, map)) {
+      assert.ok(g.z < 8 && g.y >= 0)
+      if (g.bounced && g.vz < 0 && !wall) wall = true
+      else if (g.bounced && g.vy > 0) floor = true
+    }
+    assert.ok(wall && floor && g.z < 2)
+  }
+})
+
+test('repeated network snapshots preserve a single wall bank cue', async () => {
+  const { OtherSoldiers } = await import('../src/match/others.js')
+  const g = { x: 0, y: 1, z: 0 }
+  const sounds = [], impacts = []
+  const others = new OtherSoldiers({
+    match: { view: { g: { frag: g } } },
+    sound: { play: name => sounds.push(name) },
+    world: { impact: pos => impacts.push(pos) }
+  })
+  for (const x of [1, 1.5, 1.5, 1.5, 1.32, 1.1]) {
+    g.x = x
+    others.update(1 / 60)
+  }
+  assert.deepEqual(sounds, ['bounce'])
+  assert.deepEqual(impacts, [[1.5, 1, 0]])
 })

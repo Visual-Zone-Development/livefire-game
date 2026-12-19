@@ -5,7 +5,7 @@
 //   const fx = new Effects(scene)
 //   fx.flash(pos, size, { group, parent }) a muzzle flash (group 1 = your own, over the gun; with a
 //                                         parent node it rides that node, e.g. your gun's muzzle)
-//   fx.impact(pos, 'shield' | 'health' | 'head' | 'wall', normal?, incoming?)
+//   fx.impact(pos, 'shield' | 'health' | 'head' | 'wall', normal?, incoming?, surface?)
 //   fx.shieldPop(pos)                     a shield breaking: flash, light, shards and arcs (no ring: issue #5)
 //   fx.explosion(pos, radius)             fireball and flame tongues, a dust cloud that billows up and hangs, a dust ring
 //                                         rolling out along the floor, debris, light, scorch
@@ -28,7 +28,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { TUNING, FEEL } from '../core/tuning.js'
-import { animatePuff, BurstTimeline, muzzleProfiles, discharge, sparkDirection } from './combat-feel.js'
+import { impactMaterial, animatePuff, BurstTimeline, muzzleProfiles, discharge, sparkDirection } from './combat-feel.js'
 import { radialTexture } from './textures.js'
 
 const SHEET = (n) => new URL(`../../assets/textures/vfx_${n}.webp`, import.meta.url).href
@@ -145,11 +145,11 @@ export class Effects {
    * dark-red sparks and a dark puff, nothing blue, so you can tell at a glance their shield is down),
    * or on a wall (with dust and a bullet hole).
    */
-  impact(p, kind, normal = null, incoming = null) {
+  impact(p, kind, normal = null, incoming = null, surface = null) {
     const pos = toVector(p)
     const n = normal ? toVector(normal) : null
     // Bias debris out of the struck surface, with a little lift. Compact
-    // mode keeps the streaks but skips the overlapping smoke sheets.
+    // mode keeps one primary spray and skips secondary embers.
     const sprayOut = incoming && kind !== 'wall'
       ? new Vector3(-incoming[0] * 0.65, 0.36 - incoming[1] * 0.65, -incoming[2] * 0.65) : null
     if (kind === 'shield') this.#burst('shield', pos, 14, { speed: [1.8, 4.6], size: [0.025, 0.056], life: [0.075, 0.18], dir: sprayOut, spread: 0.78, streak: true })
@@ -159,14 +159,15 @@ export class Effects {
     }
     else if (kind === 'health') this.#burst('health', pos, 12, { speed: [3, 7], size: [0.04, 0.07], life: [0.1, 0.22], gravity: 9, spread: 0.8, streak: true })
     else if (kind === 'head') this.#burst('head', pos, 18, { dir: sprayOut, speed: [3, 8], size: [0.05, 0.08], life: [0.12, 0.26], gravity: 6, spread: 1, streak: true })
-    else {
-      // Hot streaks bounce out first, heavier chips drop through the lingering dust.
-      if (!this.compact()) this.#burst('dust', pos, 5, { speed: [1.3, 3.2], size: [0.025, 0.058], life: [0.24, 0.46], gravity: 13, dir: n, spread: 0.52, pool: 'wall-chip' })
+    else if (impactMaterial(surface) === 'masonry') {
+      this.#burst('dust', pos, 8, { speed: [1.4, 3.5], size: [0.03, 0.072], life: [0.2, 0.38], gravity: 14, dir: n, spread: 0.6, pool: 'wall-chip' })
+      this.#puffs('dust', pos, 2, { life: [0.23, 0.47], size: [0.19, 0.38], speed: [0.42, 1.15], dir: n, spread: 0.34, gravity: -0.45, tint: 0.71, pool: 'masonry-dust' })
+      if (n) this.decal(pos, n, 0.18 + Math.random() * 0.05)
+    } else {
       const spray = n && incoming ? toVector(sparkDirection(n.asArray(), incoming)) : n
       this.#burst('wall', pos, 7, { speed: [2.5, 6], size: [0.032, 0.062], life: [0.065, 0.17], gravity: 12, dir: spray, spread: 0.44, streak: true })
       if (!this.compact()) this.#burst('ember', pos, 3, { speed: [1, 3], size: [0.014, 0.028], life: [0.14, 0.29], gravity: 9, dir: spray, spread: 0.36, pool: 'impact-ember' })
-      this.#puffs('smoke', pos, 2, { life: [0.38, 0.68], size: [0.18, 0.39], speed: [0.45, 1], dir: n, spread: 0.28, gravity: 0.65, tint: 0.52 })
-      if (n) this.decal(pos, n, 0.16 + Math.random() * 0.06)
+      if (n) this.decal(pos, n, 0.11 + Math.random() * 0.035)
     }
   }
 
@@ -277,14 +278,17 @@ export class Effects {
 
   /**
    * A live grenade's streak along where it went since the last frame (from → to): count glowing dots
-   * scattered along that line, left in the air where they are and fading in a moment, so you can follow
+   * evenly spaced along that line, left in the air where they are and fading in a moment, so you can follow
    * the arc, each bounce and the skid along the floor (grenade-views.js: grenade-look.js trailDots says how many).
    */
   nadeTrail(from, to, count) {
     const a = toVector(from)
     const b = toVector(to)
-    const ps = this.#burst('nade', a, count, { speed: [0, 0], size: [0.07, 0.1], life: [0.2, 0.3], spread: 0, pool: 'nade-trail' })
-    ps.startPositionFunction = (_, at) => Vector3.LerpToRef(a, b, Math.random(), at)
+    const ps = this.#burst('nade', a, count, { speed: [0, 0], size: [0.145, 0.17], life: [0.32, 0.36], spread: 0, pool: 'nade-trail' })
+    // Even spacing avoids gaps on compact graphics, where half as many dots spawn.
+    const total = ps.manualEmitCount
+    let i = 0
+    ps.startPositionFunction = (_, at) => Vector3.LerpToRef(a, b, (++i - 0.5) / total, at)
   }
 
   /** A bullet hole or scorch on a surface (fades after a while). */

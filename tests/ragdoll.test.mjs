@@ -60,3 +60,13 @@ test('a blast that kills throws the body high, tumbling and away from it, the ha
   assert.deepEqual(blastFling([3, 0.5, -4], 5).dir.map((v) => +v.toFixed(2)), [0.6, 0, -0.8])
   assert.deepEqual(blastFling([0, 0.2, 0], 5).dir, [0, 0, 0], 'right on top of it: straight up')
 })
+
+test('the top of a falling torso tips with the horizontal impact', async () => {
+  const { fallSpin } = await import('../src/render/ragdoll-plan.js')
+  for (const push of [[3, 1, -4], [-1, 3, 0], [0, 1, 5]]) {
+    const spin = fallSpin(push, 2)
+    assert.ok(dot(cross(spin, [0, 1, 0]), push) > 0)
+    assert.ok(Math.abs(Math.hypot(spin[0], spin[2]) - 2) < 1e-8)
+  }
+  assert.ok(fallSpin([0, 5, 0], 3).every(Number.isFinite))
+})

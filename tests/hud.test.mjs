@@ -220,13 +220,15 @@ test('multikill labels leave room for grenade distances at every text size', asy
   const distance = WARN.ring + WARN.out + WARN.chip + WARN.label
   const labels = []
   const ctx = {
-    save() {}, restore() {}, fill() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
+    save() {}, restore() {}, translate() {}, scale() {}, stroke() {}, fill() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
     measureText() { return { width: 340 } },
     fillText(title, right, y, width) { labels.push({ title, right, width }) }
   }
   for (const ts of [1, 1.25, 1.5]) {
-    drawFeed(ctx, { live: true, ts, elimination: { chain: 3, t: 1.35 } })
+    drawFeed(ctx, { live: true, ts, elimination: { chain: 3, medal: 'triple', victim: 'Kestrel', head: true, t: 1.35 } })
     const { title, right, width } = labels.at(-1)
+    assert.equal(labels.at(-3).title, '×3')
+    assert.equal(labels.at(-2).title, 'HEADSHOT · Kestrel')
     assert.equal(title, 'TRIPLE KILL')
     assert.ok(right - width > 32)
     assert.ok(right < CX - distance - 40 * ts)

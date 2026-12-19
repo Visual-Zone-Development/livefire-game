@@ -33,6 +33,7 @@ class Record {
   streak = 0 // kills this life
   best = 0 // longest streak
   chain = 0 // kills within MULTI_WINDOW of each other
+  lastMedal = null
   lastKill = -Infinity
   doubles = 0
   triples = 0
@@ -68,8 +69,16 @@ export class Tally {
       k.triples++
       k.doubles--
     }
+    // Show one award per kill. Match-only awards still wait for the final score.
+    k.lastMedal = k.chain >= 4 ? 'multi' : k.chain === 3 ? 'triple' : k.chain === 2 ? 'double' :
+      this.#firstBlood === null ? 'first-blood' : head && k.heads === HEADHUNTER ? 'headhunter' :
+      code === 'frag' ? 'grenadier' : code === 'melee' ? 'beatdown' : null
     this.#firstBlood ??= by
     return k.chain
+  }
+
+  lastMedal(id) {
+    return this.#players.get(id)?.lastMedal ?? null
   }
 
   stats(id) {

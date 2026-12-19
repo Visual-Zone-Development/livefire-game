@@ -52,7 +52,7 @@ export const GAIT = {
   // How quickly another soldier's movement is read off its positions (per second: the velocity follows
   // the positions' own at this rate), and how fast its upper body follows its aim (radians a second),
   // so a flick of the aim turns the chest over a moment instead of in one frame.
-  follow: 16,
+  follow: 19,
   aimRate: 10
 }
 
@@ -184,7 +184,7 @@ export class Legs {
         } else stepping = k || 1e-6
       }
     }
-    if (!g.moving) {
+    if (!g.moving && !snap) {
       // standing, the chest leads the legs by at most `lead`
       const lead = GAIT.stand.lead
       this.aim = wrapAngle(this.legYaw + clamp(wrapAngle(this.aim - this.legYaw), -lead, lead))
@@ -226,9 +226,20 @@ export class JumpPose {
     else this.elapsed += dt
     if (!enabled || air) this.impact = 0
     else if (this.air) this.impact = clamp(Math.max(this.descent, -vy) / 5, 0, 1)
-    this.descent = air ? -vy : 0
+    this.descent = air ? Math.max(this.descent, -vy) : 0
     this.air = air
     const t = this.elapsed
     return this.impact * smooth(clamp(t < 0.065 ? t / 0.065 : (0.26 - t) / 0.195, 0, 1))
   }
+}
+
+// Use elapsed time rather than the number of snapshots. No vertical aim
+// interpolation on a firing frame, when the barrel must follow the shot.
+export function followPitch(previous, pitch, dt, fired) {
+  if (previous == null || fired) return pitch
+  return pitch + (previous - pitch) * Math.exp(-24 * dt)
+}
+
+export function followVelocity(previous, delta, dt) {
+  return previous + (delta / dt - previous) * -Math.expm1(-GAIT.follow * dt)
 }

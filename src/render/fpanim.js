@@ -70,22 +70,25 @@ export function throwPose(n) {
   const keys = [
     [0, [-0.25, -0.2, 0.5]],
     [R * 0.4, [-0.28, 0.08, 0.3]],
-    [R * 0.72, [-0.2, 0.14, 0.2]],
-    [R, [-0.06, 0.1, 0.86]],
-    [R + 0.16, [0.06, -0.12, 0.7]],
-    [R + 0.34, [0.02, -0.36, 0.55]]
+    [R * 0.62, [-0.25, 0.16, 0.24]],
+    [R, [-0.09, 0.084, 0.76]],
+    [R + 0.09, [0.025, -0.075, 0.86]],
+    [R + 0.31, [-0.065, -0.34, 0.49]]
   ]
   let hand = keys[keys.length - 1][1]
   for (let k = 1; k < keys.length; k++) {
     if (n <= keys[k][0]) {
       const [t0, a] = keys[k - 1], [t1, b] = keys[k]
-      const u = smooth((n - t0) / (t1 - t0))
+      // Accelerate into release, carry the wrist through it, then brake.
+      const f = (n - t0) / (t1 - t0)
+      const u = t1 === R ? f * f : t0 === R ? f * (2 - f) : smooth(f)
       hand = a.map((v, i) => v + (b[i] - v) * u)
       break
     }
   }
-  const toHand = ramp(n, 0, 0.05) * (1 - ramp(n, 0.7, 0.95))
-  return { drop: FEEL.throwGun.drop * down, pitch: FEEL.throwGun.pitch * down, hand, toHand, holding: n < R, elbow: toHand, release: ramp(n, R * 0.72, R) * (1 - ramp(n, R, R + 0.2)) }
+  const toHand = ramp(n, 0, 0.05) * (1 - ramp(n, 0.59, 0.91))
+  const open = ramp(n, R - 0.04, R + 0.045) * (1 - ramp(n, R + 0.26, 0.9))
+  return { open, twist: toHand * (0.38 - 0.98 * ramp(n, R - 0.08, R + 0.12)), drop: FEEL.throwGun.drop * down, pitch: FEEL.throwGun.pitch * down, hand, toHand, holding: n < R, elbow: toHand, release: ramp(n, R * 0.72, R) * (1 - ramp(n, R, R + 0.2)) }
 }
 
 /**
@@ -110,4 +113,16 @@ export function beatsBetween(beats, a, b) {
   if (!(b >= 0)) return []
   const from = a >= 0 && a <= b ? a : -1 // a reload that just started (or restarted) counts from the top
   return beats.filter(([, at]) => at > from && at <= b).map(([name]) => name)
+}
+
+// The support hand plants as the body rises, presses down and comes back
+// to the foregrip as the feet move onto the ledge (Body.#stepClamber).
+export function clamberPose(t) {
+  const reach = ramp(t, 0, 0.27) * (1 - ramp(t, 0.62, 1))
+  const press = ramp(t, 0.2, 0.78)
+  return {
+    hand: [-0.21 - 0.055 * press, -0.12 - 0.32 * press, 0.72 - 0.24 * press],
+    toHand: reach, elbow: 0.42 * reach, open: reach, twist: -1.14 * reach,
+    drop: 0.085 * reach, pitch: 0.19 * reach, holding: false
+  }
 }

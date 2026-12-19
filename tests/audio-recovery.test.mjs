@@ -44,7 +44,7 @@ test('a voice frees its slot when its last layer ends, without any callback', ()
   assert.equal(v.live(2), 0, 'every voice ends on its own')
 })
 
-test('a frozen phone audio clock drops stale cues, retries once and recovers on progress', async () => {
+test('a frozen phone audio clock drops stale cues, retries at a limited rate and recovers on progress', async () => {
   const { Sound } = await import('../src/sound/sound.js')
   const previous = globalThis.document
   globalThis.document = { hidden: false }
@@ -65,21 +65,49 @@ test('a frozen phone audio clock drops stale cues, retries once and recovers on 
     sound.tick(1.1)
     await Promise.resolve()
     await Promise.resolve()
-    sound.tick(14)
+    sound.tick(3)
     assert.equal(restarts, 1)
-    assert.equal(wakes, 1)
+    sound.tick(14)
+    await Promise.resolve()
+    assert.equal(restarts, 2)
+    assert.equal(wakes, 2)
     ctx.currentTime += 0.1
     sound.tick(15)
     assert.equal(sound.blocked, false)
     sound.tick(17, false)
     sound.tick(23, true)
-    assert.equal(restarts, 1)
+    assert.equal(restarts, 2)
     ctx.state = 'suspended'
     sound.tick(26)
     assert.equal(sound.blocked, true)
-    assert.equal(restarts, 1)
+    assert.equal(restarts, 2)
   } finally {
     if (previous === undefined) delete globalThis.document
     else globalThis.document = previous
   }
+})
+
+test('a stopped device clock with an advancing render clock recovers without suppressing cues', async () => {
+  const { AudioClock } = await import('../src/sound/keep-alive.js')
+  const clock = new AudioClock()
+  let output = 0, attempts = 0
+  const audio = { ctx: { state: 'running', getOutputTimestamp: () => ({ contextTime: output }),
+    suspend() { attempts++; throw new Error('device busy') } } }
+  const tick = t => {
+    audio.ctx.currentTime = t
+    clock.tick(audio, t, true)
+    assert.equal(clock.stalled, false)
+  }
+  tick(1)
+  tick(5)
+  output = 2
+  tick(6)
+  tick(7)
+  assert.equal(attempts, 0)
+  tick(7.6)
+  tick(9)
+  assert.equal(attempts, 1)
+  output = 9
+  tick(19)
+  assert.equal(attempts, 1)
 })

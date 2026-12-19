@@ -29,6 +29,7 @@ export class Feedback {
     this.impactRank = 0
     this.damage = [] // angle is the world bearing at impact, independent of later turns
     this.elimination = null
+    this.multiCue = 0
     this.feed = [] // kill feed lines: { by, to, byTeam, toTeam, head, code, mine, t }
     this.splash = null // a full-screen moment: { kind, t, ... }
     this.sway = [0, 0] // the HUD's lag behind fast turns (px)
@@ -74,7 +75,11 @@ export class Feedback {
     this.damage.push({ by, angle, kind, t: 1 })
   }
 
-  tick(dt) {
+  tick(dt, sound) {
+    if (this.multiCue) {
+      if (sound) sound.play('multiKill', { chain: this.multiCue })
+      this.multiCue = 0
+    }
     this.impactT = Math.max(0, this.impactT - dt)
     if (this.hit) {
       this.hit.t -= dt

@@ -92,3 +92,12 @@ export function blastFling(rel, radius, F = BLAST_FLING) {
     spin: at(F.spin)
   }
 }
+
+// The torso tips along the blow. Keep some yaw variation and let a
+// vertical blast tumble about either horizontal axis.
+export function fallSpin([x, , z], spin, random = Math.random) {
+  const horizontal = Math.hypot(x, z)
+  const turn = () => (2 * random() - 1) * spin
+  if (horizontal < 0.1) return [turn(), turn(), turn()]
+  return [spin * z / horizontal, 0.45 * turn(), -spin * x / horizontal]
+}

@@ -121,7 +121,7 @@ test('a bot with the Scattergun closes in instead of backing out of its own rang
   assert.ok(c.mz > 0, `moves in (mz ${c.mz})`)
 })
 
-test('a bot with no shield and little health breaks off to recharge, and walks once out of sight', () => {
+test('a bot with no shield and little health breaks off to recharge, and guards cover once out of sight', () => {
   const map = { ...FIELD, path: (from, to) => [{ x: from[0], y: 0, z: from[2] }, { x: to[0], y: 0, z: to[2] }] }
   const { me, brain } = bot({ map })
   me.vitals.hurt(TUNING.vitals.shield + 25)
@@ -131,7 +131,7 @@ test('a bot with no shield and little health breaks off to recharge, and walks o
   assert.equal(brain.goalKind, 'retreat')
   assert.equal(c.sprint, true, 'sprints away while they can see it')
   c = think(brain, me, world(map, []), 0.5)
-  assert.ok(!c.sprint, 'walks once out of sight, so its shield recharges')
+  assert.ok(!c.sprint && c.crouch && !c.mx && !c.mz, 'recharges behind cover')
 })
 
 test('a retreating bot still fights back up close', () => {
@@ -193,7 +193,7 @@ test("a bot's grenade comes to rest near the enemy it lobbed it at, anywhere in 
   const { Grenade } = await import('../src/core/grenades.js')
   const { aimDir } = await import('../src/core/weapons.js')
   const flat = { collides: (x, y) => y < 0 }
-  for (const z of [8, 12, 16]) {
+  for (const z of [8, 12, 14, 16, 20, 24]) {
     const { me, brain, map } = bot({ grenades: 2 })
     brain.nadeCd = 0
     let c = {}
@@ -204,4 +204,18 @@ test("a bot's grenade comes to rest near the enemy it lobbed it at, anywhere in 
     const off = Math.hypot(g.x, g.z - z)
     assert.ok(off < 3, `aimed at ${z} m, came to rest ${Math.hypot(g.x, g.z).toFixed(1)} m out`)
   }
+})
+
+test('strafe checks avoid walls and drops and favour cover during a reload', () => {
+  function side(block, floor, reload = false) {
+    const { brain, me } = bot()
+    if (reload) me.arsenal.current.reloadT = 1
+    const map = { ...FIELD, collides: block, surfaceUnder: floor, clear: from => from[0] < 1 }
+    return brain.think(me, world(map, [enemy(12)]), 1 / 30).mx
+  }
+  assert.ok(side(() => false, () => 0) < 0)
+  assert.ok(side(x => x < 0, () => 0) > 0)
+  assert.ok(side(() => false, x => x < 0 ? -4 : 0) > 0)
+  assert.equal(side(() => true, () => 0), 0)
+  assert.ok(side(() => false, () => 0, true) > 0)
 })

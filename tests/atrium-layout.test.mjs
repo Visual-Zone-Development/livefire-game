@@ -38,3 +38,19 @@ test('both spiral ramps have painted edges following the playable slope', () => 
     }
   }
 })
+
+test('the two approaches have mirrored team lighting with a brightness gradient', () => {
+  const { positions, colors } = layout
+  for (const team of [-1, 1]) {
+    const lights = []
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = positions.slice(i, i + 3)
+      if (team * x < 11 || y !== 0.015 || Math.abs(z) !== 3.65) continue
+      const [r, , b] = colors.slice(i / 3 * 4, i / 3 * 4 + 3)
+      assert.ok(team * (b - r) > 0)
+      lights.push(Math.max(r, b))
+    }
+    assert.equal(lights.length, 24)
+    assert.ok(Math.min(...lights) < Math.max(...lights))
+  }
+})

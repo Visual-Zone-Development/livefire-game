@@ -291,3 +291,25 @@ test('a jump clears ramps, holds at the apex and absorbs one landing even if vel
   pose.step(0, -5, 0.03, false)
   assert.equal(pose.step(0, 0, 0.065), 0)
 })
+
+test('remote stride and aim smoothing agree across frame rates and firing catches up immediately', async () => {
+  const { followPitch, followVelocity } = await import('../src/render/locomotion.js')
+  for (const fps of [20, 60, 120]) {
+    let v = 0, pitch = 0
+    for (let i = 0; i < fps / 10; i++) {
+      v = followVelocity(v, 7 / fps, 1 / fps)
+      pitch = followPitch(pitch, 1, 1 / fps, false)
+    }
+    assert.ok(Math.abs(v - 7 * (1 - Math.exp(-GAIT.follow / 10))) < 1e-8)
+    assert.ok(Math.abs(pitch - (1 - Math.exp(-2.4))) < 1e-8)
+    assert.equal(followPitch(pitch, -1, 1 / fps, true), -1)
+  }
+})
+
+test('landing retains descent speed through repeated final airborne positions', () => {
+  const pose = new JumpPose()
+  pose.step(1, -5, 0.03)
+  pose.step(0.12, 0, 0.03)
+  pose.step(0, 0, 0.03)
+  assert.equal(pose.step(0, 0, 0.065), 1)
+})

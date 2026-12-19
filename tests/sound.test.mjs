@@ -115,10 +115,11 @@ test('a round on a shield glances off with a whine on some hits, never two in a 
   assert.ok(!m.calls.some(([, id]) => id === 'shield-ricochet'), 'most hits are the strike alone')
 })
 
-test('your own shield breaking muffles the world; one you broke is also heard close, at any range', () => {
+test('shield breaks leave other sounds alone and play a local cue at any range', () => {
   const own = recordingMixer(true)
   EVENTS.shieldBreak(own, {})
-  assert.ok(own.calls.some(([k]) => k === 'duck'))
+  assert.ok(!own.calls.some(([k]) => k === 'duck'))
+  assert.ok(own.calls.some(([, id]) => id === 'shield-break'))
   const theirs = recordingMixer(true)
   EVENTS.shieldBreak(theirs, { pos: [1, 2, 3], mine: true })
   assert.ok(!theirs.calls.some(([k]) => k === 'duck'))
@@ -164,4 +165,38 @@ test('phone grenades keep the blast audible with at most three layers, even duri
     assert.ok(m.calls.length <= 3)
     assert.ok(m.calls.some(([kind, id]) => loaded ? id === 'boom' : kind === 'burst'))
   }
+})
+
+test('a weakening shield gives a brighter, stronger confirmation before the low break', () => {
+  const m = recordingMixer(true)
+  for (const weak of [false, true]) EVENTS.marker(m, { kind: 'shield', weak })
+  EVENTS.marker(m, { kind: 'pop' })
+  const [normal, low, pop] = m.calls.map(c => c[2])
+  assert.ok(low.rate > normal.rate && low.gain > normal.gain)
+  assert.ok(pop.rate < normal.rate)
+})
+
+test('phone crossfire strips remote gun layers while keeping the local action and distant voice reserve', async () => {
+  const { VoiceBudget } = await import('../src/sound/voices.js')
+  const m = recordingMixer(true)
+  m.phone = true
+  m.voices = new VoiceBudget()
+  for (let i = 0; i < 26; i++) assert.ok(m.voices.take(0, 15, 6) > 0)
+  assert.equal(m.voices.take(0, 15, 6), -1)
+  assert.ok(m.voices.take(0, 15) > 0)
+  assert.ok(m.voices.take(0, 3, 6) > 0)
+  EVENTS.shot(m, { code: 'smg', pos: [3, 0, 0] })
+  assert.deepEqual(m.calls.map(c => c[1]), ['shot-real'])
+  EVENTS.shot(m, { code: 'smg', own: true })
+  assert.ok(m.calls.some(c => c[1] === 'dry'))
+  m.voices.take(1)
+  assert.equal(m.voices.crowded, false)
+})
+
+test('an incoming health hit pans the impact and leaves the heartbeat centred', () => {
+  const m = recordingMixer(true)
+  const pans = []
+  m.out = (_, opts) => pans.push(opts?.pan ?? 0)
+  EVENTS.hitHealth(m, { pan: -0.78 })
+  assert.deepEqual(pans, [-0.78, 0])
 })

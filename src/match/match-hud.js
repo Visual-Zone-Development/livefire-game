@@ -94,17 +94,18 @@ export function drawMatchHud(game) {
 }
 
 /** While you're down: who you're watching (and how to switch), or who got you. */
-function spectating({ input, feedback, match }, v, mine, watching) {
+function spectating({ input, feedback, match, player }, v, mine, watching) {
   const tdm = v.m.md === 'tdm'
   // With respawns "your team is down" is only ever a moment: say who got you instead.
   const matesAlive = tdm || Object.entries(v.p).some(([id, p]) => id !== match.myId && p.t === mine.t && p.al)
-  const back = tdm ? (mine.rs > 0 ? `Back in ${mine.rs}` : 'Respawning') : ''
   const cycle = watching ? `${input.mode === 'gamepad' ? 'D-pad' : 'Arrows'} switch teammate` : ''
   return {
     watching,
     matesAlive,
     killer: feedback.killer?.name ?? null,
-    hint: [back, cycle].filter(Boolean).join(' · ')
+    seconds: tdm ? mine.rs : null,
+    wait: player.deadRs || mine.rs,
+    hint: cycle
   }
 }
 
@@ -177,7 +178,9 @@ function splash(game, m, mine) {
   if (m.ph === 'over') {
     const myWin = m.win === teamIndex(mine.t)
     const what = m.md === 'tdm' ? 'MATCH' : 'ROUND'
-    return { kind: 'over', eyebrow: `${what} OVER`, pips: m.md === 'tdm' ? 0 : m.lim, title: m.win < 0 ? `${what} DRAWN` : myWin ? `${what} WON` : `${what} LOST`, color: m.win < 0 ? HUD.ink : TEAM_TEXT[TEAMS[m.win]], why: WHY[m.why] ?? '', sc: m.sc, recap: '' }
+    const { kills, deaths, best } = game.tally.stats(game.match.myId)
+    const recap = `MATCH   /   ${kills} K   ${deaths} D   ·   BEST STREAK ${best}`
+    return { kind: 'over', t: m.t, eyebrow: `${what} OVER`, pips: m.md === 'tdm' ? 0 : m.lim, title: m.win < 0 ? `${what} DRAWN` : myWin ? `${what} WON` : `${what} LOST`, color: m.win < 0 ? HUD.ink : TEAM_TEXT[TEAMS[m.win]], why: WHY[m.why] ?? '', sc: m.sc, recap }
   }
   return game.feedback.splash
 }

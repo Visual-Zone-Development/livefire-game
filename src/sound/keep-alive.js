@@ -83,7 +83,7 @@ export class AudioKeepAlive {
 
 // A phone can report "running" while the output clock has stopped. Ignore
 // startup, backgrounding and single long frames. Stop scheduling stale hits
-// first, then try one suspend/resume per freeze if it persists.
+// first, then retry suspend/resume at a limited rate while frozen.
 export class AudioClock {
   stalled = false
   lastTime = null
@@ -92,19 +92,33 @@ export class AudioClock {
   tick(audio, now, active) {
     const ctx = audio.ctx
     const time = ctx.currentTime
-    if (!active || ctx.state !== 'running' || time !== this.lastTime) {
-      this.lastTime = active && ctx.state === 'running' ? time : null
-      this.since = now
+    if (!active || ctx.state !== 'running') {
+      this.lastTime = this.outputTime = null
       this.stalled = false
-      this.checked = false
       return
+    }
+    if (time !== this.lastTime) {
+      this.lastTime = time
+      this.since = now
     }
     const age = now - this.since
     this.stalled = age >= 0.25
-    if (age < 1 || this.checked || this.pending || now - this.lastRestart < 10 || !ctx.suspend) return
-    this.checked = true
+
+    // Android can keep rendering while the output device stops consuming
+    // buffers. Sample the device clock at 4 Hz. Ignore unsupported/zero
+    // timestamps and never block sound scheduling on this estimate alone.
+    let frozenOutput = false
+    if (ctx.getOutputTimestamp && (this.outputTime == null || now >= this.nextProbe)) {
+      this.nextProbe = now + 0.25
+      let stamp
+      try { stamp = ctx.getOutputTimestamp().contextTime } catch { /* device switching */ }
+      if (!(stamp > 0) || stamp !== this.outputTime) this.outputSince = now
+      else frozenOutput = now - this.outputSince >= 1.5
+      this.outputTime = stamp || 0
+    }
+    if (age < 1 && !frozenOutput) return
+    if (now - this.lastRestart < 10 || !ctx.suspend) return
     this.lastRestart = now
-    this.pending = true
     this.restart(audio)
   }
 
@@ -114,8 +128,6 @@ export class AudioClock {
       if (!document.hidden) await audio.unlock()
     } catch {
       // A browser interruption can race this attempt. The normal resume path remains active.
-    } finally {
-      this.pending = false
     }
   }
 }

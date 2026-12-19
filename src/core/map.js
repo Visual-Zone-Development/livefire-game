@@ -81,14 +81,22 @@ export function createMap(plan) {
      * dir: a block face or a ramp's slope. Of the faces p lies on, the one facing the shot wins.
      * null if p isn't on a surface (within 6 cm).
      */
-    surfaceNormal(p, dir = [0, 0, 0]) {
+    surfaceNormal(p, dir) {
+      return map.surfaceHit(p, dir)?.normal ?? null
+    },
+
+    // Preserve the winning face's material without a second collision search.
+    surfaceHit(p, dir = [0, 0, 0]) {
       const [x, y, z] = p
       const E = 0.06
       let best = null
       let bestDot = Infinity
-      const consider = (n) => {
+      const consider = (n, kind) => {
         const d = n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2]
-        if (d < bestDot) (bestDot = d), (best = n)
+        if (d < bestDot) {
+          bestDot = d
+          best = { normal: n, kind }
+        }
       }
       for (const r of ramps) {
         const h = rampHeight(r, x, z)
@@ -98,19 +106,19 @@ export function createMap(plan) {
         const sgn = r.rise.startsWith('+') ? -1 : 1
         const n = r.rise.endsWith('x') ? [sgn * k, 1, 0] : [0, 1, sgn * k]
         const l = Math.hypot(...n)
-        consider(n.map((v) => v / l))
+        consider(n.map((v) => v / l), 'ramp')
       }
       for (const s of solids) {
         const inX = x > s.x0 - E && x < s.x1 + E
         const inY = y > s.y0 - E && y < s.y1 + E
         const inZ = z > s.z0 - E && z < s.z1 + E
         if (!(inX && inY && inZ)) continue
-        if (Math.abs(x - s.x0) < E) consider([-1, 0, 0])
-        if (Math.abs(x - s.x1) < E) consider([1, 0, 0])
-        if (Math.abs(y - s.y0) < E) consider([0, -1, 0])
-        if (Math.abs(y - s.y1) < E) consider([0, 1, 0])
-        if (Math.abs(z - s.z0) < E) consider([0, 0, -1])
-        if (Math.abs(z - s.z1) < E) consider([0, 0, 1])
+        if (Math.abs(x - s.x0) < E) consider([-1, 0, 0], s.kind)
+        if (Math.abs(x - s.x1) < E) consider([1, 0, 0], s.kind)
+        if (Math.abs(y - s.y0) < E) consider([0, -1, 0], s.kind)
+        if (Math.abs(y - s.y1) < E) consider([0, 1, 0], s.kind)
+        if (Math.abs(z - s.z0) < E) consider([0, 0, -1], s.kind)
+        if (Math.abs(z - s.z1) < E) consider([0, 0, 1], s.kind)
       }
       return best
     },

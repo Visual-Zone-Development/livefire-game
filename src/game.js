@@ -262,7 +262,7 @@ function update(dt) {
   match.update(dt)
   net.update()
   if (match.session) for (const ping of game.pings.sync(match.pings, dt)) sound.play('ping', { enemy: ping.enemy })
-  game.feedback.tick(dt)
+  game.feedback.tick(dt, sound)
   game.player.tick(dt)
 }
 
@@ -387,7 +387,7 @@ function draw() {
   }
   if (state.screen === 'results') {
     if (game.resultsAt < 0) game.resultsAt = game.time
-    drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '' })
+    drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: settings.data.reducedShake ? 2 : game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '' })
     footer(game, [['a', 'Choose']])
   } else {
     if (showingMatch && state.screen !== 'paused' && state.screen !== 'howto') drawMatchHud(game) // the pause panel and the card cover the match: no ghost HUD under their text

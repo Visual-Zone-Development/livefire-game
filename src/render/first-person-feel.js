@@ -6,7 +6,7 @@ import { FEEL, TUNING } from '../core/tuning.js'
 export function sprintPose(x, v, dt, running, zoom, fireT) {
   const k = FEEL.springs
   const ready = zoom > 0 || (fireT >= 0 && fireT < 0.14)
-  return spring(x, v, running ? 1 : 0, running ? k.pose : ready ? k.ready : k.sprintExit, dt)
+  return spring(x, v, running && !ready ? 1 : 0, ready ? k.ready : running ? k.pose : k.sprintExit, dt)
 }
 
 export function firingBrace(t) {
@@ -89,12 +89,15 @@ export class CarryInertia {
   brace = 0
   braceRate = 0
 
-  step(dt, s, [sprintRate, slideRate], zoom) {
+  step(dt, s, [sprintRate, slideRate], zoom, heft = 1) {
     const { walk, jumpVel } = TUNING.move
     const vx = s.vx ?? 0, vz = s.vz ?? 0
     const scale = Math.max(walk, Math.hypot(vx, vz))
-    ;[this.x, this.dx] = spring(this.x, this.dx, vx / scale, 260, dt)
-    ;[this.z, this.dz] = spring(this.z, this.dz, vz / scale, 260, dt)
+    // Lower natural frequency for a heavier barrel. The slower response
+    // also extends the return after braking, without changing movement.
+    const stiffness = 260 / heft
+    ;[this.x, this.dx] = spring(this.x, this.dx, vx / scale, stiffness, dt)
+    ;[this.z, this.dz] = spring(this.z, this.dz, vz / scale, stiffness, dt)
     const climb = s.ground ? 0 : unit((s.vy ?? 0) / jumpVel)
     ;[this.air, this.airRate] = spring(this.air, this.airRate, climb, s.ground ? 900 : 320, dt)
 
@@ -104,19 +107,21 @@ export class CarryInertia {
 
     const sin = Math.sin(s.yaw ?? 0), cos = Math.cos(s.yaw ?? 0)
     const strafe = this.x * cos - this.z * sin
-    const pull = unit((this.dx * cos - this.dz * sin) / 7)
-    const surge = unit((this.dx * sin + this.dz * cos) / 7)
+    const pull = unit(heft * (this.dx * cos - this.dz * sin) / 7)
+    const surge = unit(heft * (this.dx * sin + this.dz * cos) / 7)
     // Pose rates peak near 4/s. Entry braces the stock, exit brings
     // the muzzle back through a shallower arc.
     const run = unit(sprintRate / 4), slide = unit(slideRate / 4)
+    const turn = unit(pull - strafe * 0.45)
+    const vault = s.clamber >= 0 ? Math.sin(Math.PI * s.clamber) : 0
     const weight = (s.reducedShake ? 0.2 : 1) * (1 - Math.min(1, zoom))
     return {
-      side: weight * (-0.016 * pull - 0.010 * strafe + 0.016 * run),
+      side: weight * (-0.021 * pull - 0.011 * strafe + 0.016 * run + 0.045 * vault),
       push: weight * (-0.028 * surge - 0.023 * slide - 0.022 * this.brace),
-      lift: weight * (-0.026 * this.air - 0.019 * this.brace - 0.025 * slide - 0.014 * Math.abs(run)),
-      pitch: weight * (0.055 * this.air + 0.044 * surge + 0.072 * slide),
-      yaw: weight * (-0.029 * pull + 0.055 * run),
-      roll: weight * (0.061 * strafe + 0.024 * pull + 0.082 * slide - 0.05 * run)
+      lift: weight * (-0.033 * this.air - 0.019 * this.brace - 0.025 * slide - 0.014 * Math.abs(run)),
+      pitch: weight * (0.07 * this.air - 0.029 * this.brace + 0.044 * surge + 0.072 * slide),
+      yaw: weight * (-0.036 * pull + 0.036 * run),
+      roll: weight * (0.067 * strafe + 0.039 * pull - 0.16 * vault + 0.082 * slide - 0.05 * run)
     }
   }
 }

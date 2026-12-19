@@ -131,24 +131,40 @@ const impulse = { shield: 0.95, pop: 3.6, health: 2.3, head: 3.1 }
 export class ImpactLean {
   back = 0
   side = 0
+  helmet = 0
+  helmetRate = 0
   backRate = 0
   sideRate = 0
 
-  hit(kind, point, root, yaw) {
-    const force = impulse[kind] ?? 0
-    const lateral = point ? (point[0] - root.x) * Math.cos(yaw) - (point[2] - root.z) * Math.sin(yaw) : 0
+  hit(kind, point, root, yaw, dir) {
+    // A low strike moves the torso less. Only an exposed helmet hit
+    // kicks the head back independently of the shoulders.
+    const height = point && Number.isFinite(root.y) ? point[1] - root.y : 1.4
+    const force = (impulse[kind] ?? 0) * Math.max(0.35, Math.min(1, height / 1.2))
+    if (kind === 'head') this.helmetRate = Math.min(5, this.helmetRate + 4.5)
+    const cos = Math.cos(yaw), sin = Math.sin(yaw)
+    const lateral = point ? (point[0] - root.x) * cos - (point[2] - root.z) * sin : 0
     const offset = Math.max(-1, Math.min(1, lateral / 0.23))
-    this.backRate = Math.min(4, this.backRate + force)
-    this.sideRate = Math.max(-3, Math.min(3, this.sideRate - offset * force))
+    // Project the round's travel onto the legs' axes. Keep a small
+    // shoulder deflection for off-centre hits, even from straight ahead.
+    const back = dir ? -(dir[0] * sin + dir[2] * cos) : 1
+    const side = dir ? 0.8 * (dir[0] * cos - dir[2] * sin) - 0.32 * offset : -offset
+    this.backRate = Math.max(-4, Math.min(4, this.backRate + force * back))
+    this.sideRate = Math.max(-3, Math.min(3, this.sideRate + force * side))
   }
 
   step(dt) {
+    if (this.helmet || this.helmetRate) {
+      ;[this.helmet, this.helmetRate] = spring(this.helmet, this.helmetRate, 0, 484, dt)
+      this.helmet = Math.min(0.11, this.helmet)
+      if (this.helmet + Math.abs(this.helmetRate) < 0.0001) this.helmet = this.helmetRate = 0
+    }
     if (!(this.back || this.side || this.backRate || this.sideRate)) return
     ;[this.back, this.backRate] = spring(this.back, this.backRate, 0, 324, dt)
     ;[this.side, this.sideRate] = spring(this.side, this.sideRate, 0, 324, dt)
-    this.back = Math.min(0.11, this.back)
+    this.back = Math.max(-0.11, Math.min(0.11, this.back))
     this.side = Math.max(-0.08, Math.min(0.08, this.side))
-    if (Math.abs(this.sideRate) + Math.abs(this.backRate) + this.back + Math.abs(this.side) < 0.0001) {
+    if (Math.abs(this.sideRate) + Math.abs(this.backRate) + Math.abs(this.back) + Math.abs(this.side) < 0.0001) {
       this.back = this.side = this.backRate = this.sideRate = 0
     }
   }
@@ -169,4 +185,11 @@ export function sparkDirection(normal, incoming) {
   const dir = normal.map((v, i) => incoming[i] + (0.55 - dot) * v)
   const length = Math.hypot(...dir)
   return dir.map(v => v / length)
+}
+
+// Match the map kit. Bulkheads, ramps and barricades are metal, while
+// the arena slab and structural walls shed a short cloud of pale debris.
+const masonry = new Set(['floor', 'trench', 'wall', 'roof', 'tower'])
+export function impactMaterial(kind) {
+  return masonry.has(kind) ? 'masonry' : 'metal'
 }

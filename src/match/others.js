@@ -20,7 +20,7 @@ export class OtherSoldiers {
 
   reset() {
     this.seen = new Map() // id → what we saw of them last frame: { fs, ml, sl, x, z, stepT, guardT }
-    this.grenades = new Map() // id → { y, vy }
+    this.grenades = new Map() // id → previous position, velocity and time since motion
   }
 
   update(dt) {
@@ -87,15 +87,24 @@ export class OtherSoldiers {
     if (!p.cr && !range) this.game.sound.play('step', { pos: [p.x, p.y, p.z], enemy, run: !!p.sp })
   }
 
-  /** A grenade that was falling and now rises has bounced. */
+  /** Detect banks on any axis. A repeated snapshot must not erase the approach direction. */
   #bounces(dt, live) {
     for (const [id, g] of Object.entries(live)) {
       const prev = this.grenades.get(id)
-      if (prev && g.y > prev.y + 0.01 && prev.vy < -0.5) {
-        this.game.sound.play('bounce', { pos: [g.x, g.y, g.z] })
-        this.game.world.impact([g.x, g.y, g.z], 'wall')
+      if (!prev) {
+        this.grenades.set(id, { x: g.x, y: g.y, z: g.z, vx: 0, vy: 0, vz: 0, age: 0 })
+        continue
       }
-      this.grenades.set(id, { y: g.y, vy: prev ? (g.y - prev.y) / Math.max(dt, 1e-3) : 0 })
+      prev.age += dt
+      if (g.x === prev.x && g.y === prev.y && g.z === prev.z) continue
+      const span = Math.max(prev.age, 0.001)
+      const vx = (g.x - prev.x) / span, vy = (g.y - prev.y) / span, vz = (g.z - prev.z) / span
+      if (vx * prev.vx < -2 || vz * prev.vz < -2 || vy > 0.5 && prev.vy < -0.5) {
+        const at = [prev.x, prev.y, prev.z]
+        this.game.sound.play('bounce', { pos: at })
+        this.game.world.impact(at, 'wall')
+      }
+      Object.assign(prev, { x: g.x, y: g.y, z: g.z, vx, vy, vz, age: 0 })
     }
     for (const id of this.grenades.keys()) if (!(id in live)) this.grenades.delete(id)
   }

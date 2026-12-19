@@ -1,6 +1,6 @@
 // Full-screen moments: the pre-round count, round over, and spectating a teammate.
-import { TEAM_COLORS } from '../core/teams.js'
-import { TEAM_TEXT } from '../core/teams.js'
+import { easeOut } from '../core/math.js'
+import { TEAM_COLORS, TEAM_TEXT } from '../core/teams.js'
 import { TUNING } from '../core/tuning.js'
 import { CX, H, HUD, MIN_H, W, diamond, font, text } from './canvas.js'
 
@@ -40,10 +40,16 @@ export function drawSplash(ctx, d) {
   const s = d.splash, ts = d.ts
   ctx.save()
   ctx.translate(0, (H - MIN_H) / 2) // the bands keep their place round the middle on a taller screen
+  if (!d.reduced && (s.kind === 'pre' || s.kind === 'over')) {
+    const duration = s.kind === 'pre' ? TUNING.round.preTime : TUNING.round.overTime
+    const reveal = easeOut((duration - s.t) / 0.28)
+    ctx.translate(0, 14 * (1 - reveal))
+    ctx.globalAlpha = 0.4 + 0.6 * reveal
+  }
   if (s.kind === 'pre') {
     band(ctx, 128, 370)
     eyebrow(ctx, s.map.toUpperCase(), 170, ts)
-    spaced(ctx, s.title, CX, 240, { size: s.title.length > 10 ? 80 : 100, ts })
+    spaced(ctx, s.title, CX, 240, { size: s.title.length > 10 ? 80 : 100, ts: Math.min(ts, 1.15) })
     if (s.goal) text(ctx, s.goal, CX, 318, { size: 36, weight: 700, color: HUD.ink, align: 'center', ts })
     else {
       // the score in team colours
@@ -81,13 +87,21 @@ export function drawSplash(ctx, d) {
   } else if (s.kind === 'over') {
     band(ctx, 170, 360, 0.78)
     eyebrow(ctx, s.eyebrow, 206, ts)
-    spaced(ctx, s.title, CX, 270, { size: 92, color: s.color, ts })
+    spaced(ctx, s.title, CX, 270, { size: 92, color: s.color, ts: Math.min(ts, 1.15) })
     text(ctx, s.why, CX, 340, { size: 30, weight: 600, color: HUD.ink, align: 'center', ts })
+    if (!s.pips) {
+      spaced(ctx, 'RED', CX - 108, 398, { size: 24, color: TEAM_TEXT.red, ts })
+      spaced(ctx, 'BLUE', CX + 108, 398, { size: 24, color: TEAM_TEXT.blue, ts })
+      spaced(ctx, String(s.sc[0]), CX - 108, 464, { size: 78 })
+      spaced(ctx, String(s.sc[1]), CX + 108, 464, { size: 78 })
+      ctx.fillStyle = HUD.line
+      ctx.fillRect(CX - 1, 388, 2, 108)
+    }
     for (let i = 0; i < s.pips; i++) {
       diamond(ctx, CX - 60 - i * 40, 420, 13, i < s.sc[0] ? TEAM_TEXT.red : null, TEAM_TEXT.red, 3)
       diamond(ctx, CX + 60 + i * 40, 420, 13, i < s.sc[1] ? TEAM_COLORS.blue : null, TEAM_TEXT.blue, 3)
     }
-    text(ctx, `${s.sc[0]} – ${s.sc[1]}`, CX, 478, { size: 40, weight: 700, color: HUD.ink, align: 'center', ts })
+    if (s.pips) text(ctx, `${s.sc[0]} – ${s.sc[1]}`, CX, 478, { size: 40, weight: 700, color: HUD.ink, align: 'center', ts })
     if (s.recap) text(ctx, s.recap, CX, 590, { size: 26, color: HUD.ink, align: 'center', ts })
   }
   ctx.restore()
@@ -114,8 +128,22 @@ export function drawSpectating(ctx, d) {
   ctx.fillStyle = g
   // low on the screen: clear of the body you are watching
   ctx.translate(0, H - MIN_H)
-  ctx.fillRect(0, 640, W, 104)
-  text(ctx, spectatingTitle(s), CX, 674, { size: 36, weight: 700, color: HUD.ink, align: 'center', ts: d.ts })
-  if (s.hint) text(ctx, s.hint, CX, 718, { color: HUD.visor, align: 'center', ts: d.ts })
+  const countdown = s.seconds != null
+  const ts = Math.min(d.ts ?? 1, 1.25)
+  const top = 684 - (countdown ? 72 : 0) - (s.hint ? 40 : 0) - 54
+  ctx.fillRect(0, top, W, 698 - top)
+  if (countdown) {
+    const label = s.seconds > 0 ? `RESPAWN IN ${s.seconds}` : 'RESPAWNING'
+    eyebrow(ctx, label, top + 26, ts, HUD.energy)
+    const cells = Math.max(1, s.wait, s.seconds)
+    const step = 300 / cells
+    for (let i = 0; i < cells; i++) {
+      ctx.fillStyle = i < s.seconds ? HUD.energy : HUD.line
+      ctx.fillRect(CX - 150 + i * step, top + 50, step - 4, 5)
+    }
+  }
+  const y = top + (countdown ? 99 : 30)
+  text(ctx, spectatingTitle(s), CX, y, { size: 34, weight: 700, color: HUD.ink, align: 'center', ts })
+  if (s.hint) text(ctx, s.hint, CX, y + 42, { color: HUD.visor, align: 'center', ts })
   ctx.restore()
 }

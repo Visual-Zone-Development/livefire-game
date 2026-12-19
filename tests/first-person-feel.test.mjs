@@ -169,3 +169,17 @@ test('the arms stay braced across automatic rounds and ease out after release', 
   assert.ok(Math.abs(firingBrace(0.18) - 0.5) < 1e-6)
   assert.equal(firingBrace(0.26), 0)
 })
+
+test('heavier barrels take longer to settle on a stop at different frame rates', () => {
+  const stop = (heft, fps) => {
+    const inertia = new CarryInertia()
+    inertia.step(1, { vz: 10 }, [0, 0], 0, heft)
+    let pose
+    for (let i = 0; i < fps / 5; i++) pose = inertia.step(1 / fps, {}, [0, 0], 0, heft)
+    return pose.push
+  }
+  for (const fps of [20, 60, 120]) {
+    assert.ok(stop(1.28, fps) > stop(0.78, fps))
+    assert.ok(Math.abs(stop(1.28, fps) - stop(1.28, 20)) < 1e-9)
+  }
+})

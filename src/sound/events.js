@@ -33,9 +33,9 @@ export const GUNS = {
 // (owner's call, 2026-11-19). The SMG fires 15 times a second, so it's the lightest; the heavy guns
 // get the deepest, longest thump and room.
 export const SHOT_LAYERS = {
-  smg: { body: [['shot-real', 0.62, 1.06]], crack: 0.18, sub: 85, subDur: 0.07, subGain: 0.3, click: 1.7, tail: 0.25, tailGain: 0.05 },
+  smg: { body: [['shot-real', 0.69, 1.03]], crack: 0.18, sub: 85, subDur: 0.07, subGain: 0.3, click: 1.7, tail: 0.16, tailGain: 0.045 },
   sidearm: { body: [['shot-deagle', 0.75, 1]], crack: 0.4, sub: 62, subDur: 0.16, subGain: 0.5, click: 1.3, tail: 0.5, tailGain: 0.09 },
-  carbine: { body: [['shot-ak', 0.8, 1.04]], crack: 0.3, sub: 70, subDur: 0.1, subGain: 0.4, click: 1.5, tail: 0.35, tailGain: 0.07 },
+  carbine: { body: [['shot-ak', 0.76, 1.03]], crack: 0.3, sub: 70, subDur: 0.1, subGain: 0.4, click: 1.5, tail: 0.22, tailGain: 0.06 },
   // A shotgun: the Saiga (with a room on it, tools/cut_sfx.sh) over a slowed .50 for weight, the deepest,
   // longest thump of any gun and a long room tail. No pump after it (owner's call, 2026-11-20: the sci-fi
   // reload sounds it used rang electronic).
@@ -88,9 +88,19 @@ export const EVENTS = {
     const g = GUNS[code] ?? GUNS.smg
     const L = SHOT_LAYERS[code] ?? SHOT_LAYERS.smg
     const o = m.out(own ? null : pos, { bus: 'gun', spatial: true, max: code === 'longshot' ? 150 : 80 })
+    if (!o) return
+    // Keep nearby opponents audible on phones, even mid-burst. Use just their
+    // recorded shot under load and leave slots for impacts and footsteps.
+    const compact = m.phone && !own && m.voices?.crowded
     // far off, the close recording gives way to one taken from a distance (farTail): a crack and a long echo
     const far = !own && pos && m.ear ? farShare(Math.hypot(pos[0] - m.ear[0], pos[1] - m.ear[1], pos[2] - m.ear[2])) : 0
     const k = (own ? 0.75 : 1) * (1 - FAR.closeCut * far)
+    if (compact) {
+      const [id, gain, rate] = L.body[0]
+      if (m.has(id)) m.sample(id, o, { gain: gain * k, rate: jitter(rate, 0.03) })
+      else m.burst(o, { dur: g.dur, gain: g.gain * k, type: 'bandpass', freq: g.body })
+      return
+    }
     // 1. the crack: a hard, very short high transient on the front of every shot
     m.burst(o, { dur: 0.03, gain: L.crack * k, type: 'highpass', freq: 3200, attack: 0.0008 })
     // 2. the body: a real recorded shot, pitched per gun, and the gun's own designed shot on top
@@ -104,11 +114,11 @@ export const EVENTS = {
     m.osc(o, { freq: L.sub, freqEnd: L.sub * 0.5, dur: L.subDur, gain: L.subGain * (own ? 1 : 0.6), attack: 0.002 })
     // A band of pressure above the sub keeps the shot audible on small speakers.
     const rapid = code === 'smg' || code === 'carbine'
-    m.burst(o, { dur: rapid ? 0.09 : 0.19, gain: (rapid ? 0.32 : 0.56) * k,
+    m.burst(o, { dur: rapid ? 0.09 : 0.19, gain: (rapid ? 0.38 : 0.56) * k,
       type: 'bandpass', freq: L.sub * (rapid ? 3 : 4.5), freqEnd: 85, q: 0.65, attack: 0.004 })
     // 4. Keep the action inside the automatic fire interval. No pump on the Scattergun.
-    if (own && m.has('dry') && code !== 'scattergun') m.sample('dry', o, { gain: rapid ? 0.18 : 0.24, rate: jitter(L.click, 0.05), delay: rapid ? 0.025 : 0.052 })
-    if (own && code === 'longshot') m.sample('chamber', o, { gain: 0.28, rate: 0.94, delay: 0.24 })
+    if (own && m.has('dry') && code !== 'scattergun') m.sample('dry', o, { gain: rapid ? 0.25 : 0.31, rate: jitter(L.click, 0.05), delay: rapid ? 0.025 : 0.052 })
+    if (own && code === 'longshot') m.sample('chamber', o, { gain: 0.35, rate: 0.94, delay: 0.24 })
     // 5. the room: a dark tail that rings out after the shot
     m.burst(o, { dur: L.tail, gain: L.tailGain * k, type: 'lowpass', freq: 900, freqEnd: 120, delay: 0.02, attack: 0.01 })
     if (far > 0) farTail(m, code, pos, far)
@@ -167,35 +177,34 @@ export const EVENTS = {
     m.osc(m.out(null), { freq: 660, dur: 0.12, gain: 0.15, type: 'triangle' })
     m.osc(m.out(null), { freq: 990, dur: 0.18, gain: 0.12, type: 'triangle', delay: 0.08 })
   },
-  hitShield(m) {
+  hitShield(m, { pan = 0 } = {}) {
     // your shield taking it: a round striking armour plate, right on you (owner's pick 2026-12-09, Hit B)
-    const o = m.out(null)
-    armourHit(m, o, 0.45)
+    const o = m.out(null, { pan })
+    armourHit(m, o, 0.55)
     m.sample('melee-hit', o, { gain: 0.13, rate: 1.17, delay: 0.012, lowpass: 550 })
   },
-  hitHealth(m) {
+  hitHealth(m, { pan = 0 } = {}) {
     // a meaty thud into you, then your heartbeat: two dull thumps
-    const o = m.out(null)
+    const o = m.out(null, { pan })
     m.burst(o, { dur: 0.12, gain: 0.35, type: 'lowpass', freq: 500, freqEnd: 120 })
     if (m.has('melee-hit')) m.sample('melee-hit', o, { gain: 0.4, rate: jitter(0.8, 0.05), lowpass: 900 })
-    m.burst(o, { dur: 0.16, gain: 0.75, type: 'lowpass', freq: 140, freqEnd: 60, delay: 0.24, attack: 0.01 })
-    m.burst(o, { dur: 0.14, gain: 0.6, type: 'lowpass', freq: 120, freqEnd: 55, delay: 0.42, attack: 0.01 })
+    const heart = pan ? m.out(null) : o
+    m.burst(heart, { dur: 0.16, gain: 0.75, type: 'lowpass', freq: 140, freqEnd: 60, delay: 0.24, attack: 0.01 })
+    m.burst(heart, { dur: 0.14, gain: 0.6, type: 'lowpass', freq: 120, freqEnd: 55, delay: 0.42, attack: 0.01 })
   },
   /**
    * A shield breaking, blown out like a rocket striking metal with a short blast tail (owner's pick
-   * 2026-12-09, Break B). Yours is right in your ears, with the world muffled for a moment; one you broke
+   * 2026-12-09, Break B). Yours is right in your ears. One you broke
    * (mine) rings out where they stand, with a share of it kept close so you hear it at any range; anyone
    * else's, just where they stand.
    */
   shieldBreak(m, { pos, mine = false }) {
-    // yours goes on the UI bus, which the duck leaves alone, so the muffle it starts doesn't dull the blast itself
-    const o = pos ? m.out(pos, { max: mine ? 120 : 80 }) : m.out(null, { bus: 'ui' })
-    if (!pos) m.duck(0.3)
+    const o = m.out(pos ?? null, { max: mine ? 120 : 80 })
     if (m.has('shield-break')) m.sample('shield-break', o, { gain: pos ? (mine ? 1.4 : 0.8) : 0.75, rate: jitter(1, 0.04) })
     else thump(m, o, pos ? 0.5 : 0.9)
     // A second, lower plate falling away as the shell separates.
     m.sample('shield-hit', o, { gain: pos ? 0.24 : 0.18, rate: 0.68, lowpass: 3300, delay: 0.085 })
-    if (mine && m.has('shield-break')) m.sample('shield-break', m.out(null), { gain: 0.4, rate: jitter(1.1, 0.04) })
+    if (mine && m.has('shield-break')) m.sample('shield-break', m.out(null), { gain: 0.48, rate: jitter(1.07, 0.035) })
   },
   /** Your shot landing on someone's shield: a round striking armour, where they stand. */
   shieldHit(m, { pos }) {
@@ -234,11 +243,16 @@ export const EVENTS = {
     if (m.has('recharge-lock')) m.sample('recharge-lock', o, { gain: 0.4 })
     else thump(m, o, 0.25)
   },
-  marker(m, { kind, head }) {
+  multiKill(m, { chain = 2 }) {
+    const o = m.out(null)
+    if (m.has('melee-clang')) m.sample('melee-clang', o, { gain: 0.18, rate: 1.4 + Math.min(chain, 4) * 0.35, delay: 0.17 })
+    else thump(m, o, 0.2)
+  },
+  marker(m, { kind, head, weak }) {
     const o = m.out(null)
     if (kind === 'pop') {
       // Shield popped: a heavy clank of armour, at any range, under the blast of the break (shieldBreak, mine).
-      if (m.has('shield-hit')) m.sample('shield-hit', o, { gain: 0.3, rate: jitter(0.75, 0.04) })
+      if (m.has('shield-hit')) m.sample('shield-hit', o, { gain: 0.38, rate: jitter(0.72, 0.04) })
       thump(m, o, 0.3)
       return
     }
@@ -255,7 +269,7 @@ export const EVENTS = {
     }
     if (kind === 'shield') {
       // a small, bright tick of metal at any range (the hit itself sounds where they stand: shieldHit)
-      if (m.has('shield-hit')) m.sample('shield-hit', o, { gain: 0.18, rate: jitter(1.3, 0.05) })
+      if (m.has('shield-hit')) m.sample('shield-hit', o, { gain: weak ? 0.34 : 0.23, rate: jitter(weak ? 1.62 : 1.27, 0.035) })
       else m.burst(o, { dur: 0.04, gain: 0.08, type: 'bandpass', freq: 2600, q: 3, attack: 0.001 })
       return
     }

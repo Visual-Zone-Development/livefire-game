@@ -20,6 +20,14 @@ export function landingDip(speed, age) {
   return Math.min(0.04, speed * 0.0035) * u * Math.exp(1 - u)
 }
 
+// One tactile cue per frame. If a stall crosses both beats, favour the lock.
+export function reloadPulse(beat, code) {
+  if (beat === 'chamber') return [0.06, 0.23, 26]
+  if (beat !== 'magIn') return null
+  if (code === 'hammer') return [0.38, 0.16, 60]
+  return code === 'sidearm' ? [0.12, 0.13, 30] : [0.23, 0.14, 42]
+}
+
 export class CameraDirector {
   constructor(game) {
     this.game = game
@@ -58,10 +66,13 @@ export class CameraDirector {
     if (calm || zoom || !mine?.al || v.m?.ph !== 'live') this.landAge = 1
     this.landAge += dt
     const dip = this.landAge < 0.55 ? landingDip(this.landSpeed, this.landAge) : 0
+    // Compress at the ledge, then clear the lip. Leave aim angles alone.
+    const vault = !calm && !zoom && !down && player.body.clamber
+      ? 0.034 * Math.sin(Math.PI * player.body.clamber.t / TUNING.move.clamberTime) : 0
     const shake = calm ? 0 : feedback.kick * 0.012
     const shove = calm || spectating ? [0, 0] : player.shove // a blast's jolt (FEEL.blastShove)
     const t = this.game.time
-    world.setView({ x: cam.x, y: cam.y + eyeHeight - dip, z: cam.z, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
+    world.setView({ x: cam.x, y: cam.y + eyeHeight - dip - vault, z: cam.z, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
     sound.listen(cam.x, cam.y + eyeHeight, cam.z, cam.yaw, match.map)
 
     const shown = { ...v.p }
@@ -141,7 +152,12 @@ export class CameraDirector {
     const w = player.arsenal.current
     // Your reload's beats (mag out, mag in, chamber) each make their sound as the hands get there.
     const reload = w.reloading && mine?.al && !spectating ? 1 - w.reloadT / w.def.reload : -1
-    for (const beat of beatsBetween(reloadBeats(w.code), this.prevReload, reload)) sound.play('reloadBeat', { beat })
+    const beats = beatsBetween(reloadBeats(w.code), this.prevReload, reload)
+    for (const beat of beats) sound.play('reloadBeat', { beat })
+    if (beats.length) {
+      const pulse = reloadPulse(beats.at(-1), w.code)
+      if (pulse) this.game.controls.rumble(...pulse, true)
+    }
     this.prevReload = reload
     world.setGun(spectating || !mine?.al ? '' : w.code, {
       dt,
@@ -159,6 +175,7 @@ export class CameraDirector {
       speed: b.speed,
       vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw,
       ground: b.ground,
+      clamber: b.clamber ? b.clamber.t / TUNING.move.clamberTime : -1,
       sprinting: b.sprinting,
       sliding: b.slideT > 0,
       landed: player.landedNow,

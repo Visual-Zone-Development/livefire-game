@@ -22,9 +22,9 @@ export class VoiceBudget {
   }
 
   /** A slot for a new sound at this distance, or -1 when the budget is full and it isn't close. */
-  take(now, dist = 0) {
+  take(now, dist = 0, reserve = 0) {
     this.#expire(now)
-    if (this.voices.length >= this.max && dist > SOUND_LIMITS.alwaysWithin) return -1
+    if (this.voices.length >= this.max - reserve && dist > SOUND_LIMITS.alwaysWithin) return -1
     const id = this.nextId++
     this.voices.push({ id, end: now + SOUND_LIMITS.minHold })
     return id
@@ -35,6 +35,9 @@ export class VoiceBudget {
     const v = this.voices.find((v) => v.id === id)
     if (v && until > v.end) v.end = until
   }
+
+  // take() already expired stale voices for the sound being mixed.
+  get crowded() { return this.voices.length >= 10 }
 
   live(now) {
     this.#expire(now)

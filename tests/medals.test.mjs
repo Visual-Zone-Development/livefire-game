@@ -50,3 +50,21 @@ test('suicides count as a death, never as a kill', () => {
   assert.deepEqual(t.stats('a'), { kills: 0, deaths: 1, heads: 0, best: 0 })
   assert.deepEqual(t.medals('a'), [])
 })
+
+test('live awards prioritize chains and mark the headhunter threshold only once', () => {
+  const tally = new Tally()
+  function award(t, options = {}) {
+    tally.kill({ by: 'a', to: 'b', t, ...options })
+    return tally.lastMedal('a')
+  }
+  assert.equal(award(0, { head: true }), 'first-blood')
+  assert.equal(award(1, { head: true }), 'double')
+  assert.equal(award(2, { code: 'frag' }), 'triple')
+  assert.equal(award(3), 'multi')
+  assert.equal(award(10, { head: true }), 'headhunter')
+  assert.equal(award(20, { head: true }), null)
+  assert.equal(award(30, { code: 'melee' }), 'beatdown')
+  assert.equal(award(40, { code: 'frag' }), 'grenadier')
+  tally.reset()
+  assert.equal(tally.lastMedal('a'), null)
+})

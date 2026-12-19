@@ -104,11 +104,12 @@ export class MatchEvents {
     const { world, sound } = this.game
     const chest = this.#chestOf(id)
     if (guess.marker !== 'pop') {
-      world.flashSoldier(id, guess.flash, point, remaining)
+      world.flashSoldier(id, guess.flash, point, remaining, dir)
       if (point && dir) world.impact(point, guess.flash === 'health' ? 'flesh' : guess.flash, null, dir)
     }
-    this.#marker(guess.marker, { head: guess.flash === 'head', code, n })
-    if (guess.marker === 'pop') this.#pop(id, chest, false, point)
+    const weak = remaining > 0 && remaining <= TUNING.vitals.shield * TUNING.vitals.lowShield
+    this.#marker(guess.marker, { weak, head: guess.flash === 'head', code, n })
+    if (guess.marker === 'pop') this.#pop(id, chest, false, point, dir)
     else if (chest) sound.play(guess.marker === 'shield' ? 'shieldHit' : 'fleshHit', { pos: chest }) // you hear it land on them
   }
 
@@ -150,7 +151,7 @@ export class MatchEvents {
    * each pellet (and keeps the strongest kind), one sound and a heavy thump, instead of ten tiny ticks.
    * n: pellets already added up (your own copy's guess counts a blast's pellets at once).
    */
-  #marker(kind, { head, code, n = 1 }) {
+  #marker(kind, { head, code, n = 1, weak = false }) {
     const { sound, feedback } = this.game
     const life = MARKER.life[kind]
     const hit = feedback.hit
@@ -160,10 +161,10 @@ export class MatchEvents {
       const up = MARKER_RANK[kind] > MARKER_RANK[hit.kind]
       const total = hit.n + n
       showMarker(feedback, { ...hit, kind: up ? kind : hit.kind, head: hit.head || head, n: total, size: sizeOf(total), t: up ? life : hit.t })
-      if (up) sound.play('marker', { kind, head }) // only a stronger kind gets its own sound
+      if (up) sound.play('marker', { kind, head, weak }) // only a stronger kind gets its own sound
     } else {
       showMarker(feedback, { kind, head, t: life, age: 0, code, n, size: code === 'scattergun' ? sizeOf(n) : 1 })
-      sound.play('marker', { kind, head })
+      sound.play('marker', { kind, head, weak })
       if (code === 'scattergun') sound.play('blastHit', {})
     }
   }
@@ -172,14 +173,14 @@ export class MatchEvents {
    * Their shield is down and they are open: say so at once, in your hands, ears and eyes (owner's ask,
    * 2026-12-06). A shorter beat than a kill's, so a break that is also the kill isn't doubled.
    */
-  #pop(to, chest, kill, point) {
+  #pop(to, chest, kill, point, dir) {
     const { world, sound, feedback, controls, player } = this.game
     if (!kill) {
       feedback.hitStop(POP_STOP)
       player.fovPunch = Math.max(player.fovPunch, 0.016)
       controls.rumble(0.5, 0.65, 70)
     }
-    world.flashSoldier(to, 'pop', point)
+    world.flashSoldier(to, 'pop', point, undefined, dir)
     if (chest || point) {
       world.shieldPop(chest ?? point, point)
       sound.play('shieldBreak', { pos: chest ?? point, mine: true })
@@ -196,16 +197,16 @@ export class MatchEvents {
     const { sound, feedback, controls, player, match } = this.game
     player.wasHit()
     feedback.hitFlash = 0.08
-    if (feedback.incomingCue(data.hp > 0, data.broke)) {
-      sound.play(data.hp > 0 ? 'hitHealth' : 'hitShield')
-      controls.rumble(data.broke ? 0.9 : data.hp > 0 ? 0.6 : 0.3, data.broke ? 0.7 : 0.4, data.broke ? 220 : 90)
-    }
     // The arc points where the damage came from: the blast for a frag or a rocket (your own too), else whoever shot.
     const by = match.view.p?.[data.by]
     const src = data.at ? { x: data.at[0], z: data.at[2] } : by && data.by !== this.#myId ? by : null
     const fromSomeone = !!src && Math.hypot(src.x - player.body.x, src.z - player.body.z) > 0.3
     const bearing = fromSomeone ? Math.atan2(src.x - player.body.x, src.z - player.body.z) : 0
     const angle = fromSomeone ? bearing - player.body.yaw : 0
+    if (feedback.incomingCue(data.hp > 0, data.broke)) {
+      sound.play(data.hp > 0 ? 'hitHealth' : 'hitShield', { pan: 0.78 * Math.sin(angle) })
+      controls.rumble(data.broke ? 0.9 : data.hp > 0 ? 0.6 : 0.3, data.broke ? 0.7 : 0.4, data.broke ? 220 : 90)
+    }
     if (fromSomeone) feedback.incomingArc(data.at ? null : data.by, bearing, data.hp > 0 ? 'health' : 'shield')
     if (data.hp > 0) feedback.fb.health = 1
     else {
@@ -229,7 +230,11 @@ export class MatchEvents {
     const chain = tally.kill({ by: data.by, to: data.to, head: data.head, code: data.code, t: this.game.time })
     const by = match.view.p?.[data.by]
     const to = match.view.p?.[data.to]
-    if (data.by === me && chain) feedback.elimination = { chain, head: data.head, t: 1.35 }
+    if (data.by === me && chain) {
+      feedback.elimination = { chain, medal: tally.lastMedal(me), victim: to?.n, head: data.head, t: 1.35 }
+      // A grenade can settle several kills in the same frame.
+      if (chain > 1) feedback.multiCue = Math.max(feedback.multiCue, chain)
+    }
     feedback.feed.push({ by: data.by === me ? 'You' : by?.n ?? '', to: data.to === me ? 'You' : to?.n ?? '', byTeam: by?.t, toTeam: to?.t, head: data.head, code: data.code, mine: data.by === me || data.to === me, t: FEED_TIME })
     if (to) sound.play('death', { pos: [to.x, to.y + 1, to.z] })
     if (data.to === me && by && data.by !== me) feedback.killer = { id: data.by, name: by.n, t: 3 }
