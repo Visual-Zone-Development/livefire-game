@@ -2,6 +2,7 @@
 // toward whoever hit you, the kill feed, splashes, the visor reacting to your shield, your killer's
 // marker, and the shake from shots and blasts. MatchEvents and LocalPlayer set these; tick() fades them.
 
+import { MotionTracker } from '../hud/tracker.js'
 import { HitPredictor } from './hit-predict.js'
 
 /** Which hit marker wins when several land at once (a Scattergun blast). */
@@ -19,6 +20,7 @@ export class Feedback {
 
   /** A clean slate for a new match. */
   reset() {
+    this.tracker = new MotionTracker()
     this.hit = null // your latest hit marker: { kind, head, t, age, code, n, size }
     this.hitTail = null // outer break shards or kill ring displaced by a newer shot
     this.predict = new HitPredictor() // your hits as you fire them, awaiting the host's word (hit-predict.js)

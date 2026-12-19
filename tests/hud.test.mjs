@@ -101,50 +101,6 @@ test('the score puts Red left of the clock and Blue right, helmets counted outwa
   }
 })
 
-test('the compass centres what is ahead, drops what is behind, and rests a teammate behind you at the nearer end', async () => {
-  const { compassPoint, COMPASS } = await import('../src/hud/compass.js')
-  const { CX } = await import('../src/hud/canvas.js')
-  const ahead = compassPoint(1.2, 1.2)
-  assert.equal(ahead.x, CX)
-  assert.equal(ahead.y, COMPASS.cy - COMPASS.r, 'at the top of the arc')
-  assert.ok(compassPoint(1.2 + 0.5, 1.2).x > CX, 'clockwise of your heading is to the right')
-  assert.ok(compassPoint(0.1, Math.PI * 2 - 0.1).x > CX, 'across north')
-  assert.equal(compassPoint(Math.PI, 0), null, 'behind you: not on the strip')
-  const end = COMPASS.r * Math.sin(COMPASS.arc)
-  assert.ok(Math.abs(compassPoint(-2.5, 0, true).x - (CX - end)) < 1e-9, 'clamped to the left end')
-  assert.ok(Math.abs(compassPoint(2.5, 0, true).x - (CX + end)) < 1e-9)
-  assert.ok(compassPoint(2.5, 0, true).y > ahead.y, 'the ends hang lower than the middle')
-})
-
-test('the shield arch fills from the left a segment at a time and stays inside the screen', async () => {
-  const { ARC, arcSegments, segmentFill } = await import('../src/hud/vitals.js')
-  const { H } = await import('../src/hud/canvas.js')
-  const segs = arcSegments(ARC.half, ARC.n, ARC.gap)
-  assert.equal(segs.length, ARC.n)
-  assert.ok(segs[0][0] > -ARC.half && segs.at(-1)[1] < ARC.half, 'inside the arch, end to end')
-  assert.ok(Math.abs(segs[0][0] + segs.at(-1)[1]) < 1e-9, 'the same on both sides')
-  const step = (ARC.half * 2) / ARC.n
-  for (let i = 1; i < segs.length; i++) assert.ok(Math.abs(segs[i][0] - segs[i - 1][1] - step * ARC.gap) < 1e-9, 'a gap between each')
-  assert.deepEqual(segmentFill(0.5, 4), [1, 1, 0, 0])
-  assert.deepEqual(segmentFill(0, 3), [0, 0, 0])
-  assert.deepEqual(segmentFill(1, 3), [1, 1, 1])
-  assert.ok(Math.abs(segmentFill(0.375, 4)[1] - 0.5) < 1e-9, 'the last one part lit')
-  // the ends of the arch are its lowest points
-  assert.ok(ARC.cy - ARC.r * Math.cos(ARC.half) < H - 48, 'above the safe margin')
-})
-
-test('your shield breaking throws shards up from the arch, the same way every time', async () => {
-  const { ARC, BREAK, breakShards } = await import('../src/hud/vitals.js')
-  const start = breakShards(0), mid = breakShards(0.5), end = breakShards(1)
-  assert.equal(start.length, BREAK.n)
-  assert.deepEqual(breakShards(0.5), mid, 'seeded: no flicker between frames')
-  const archTop = ARC.cy - ARC.r - ARC.thick
-  for (const s of start) assert.ok(s.y >= archTop - 1 && s.alpha > 0, 'they start on the arch, visible')
-  assert.ok(mid.every((s, i) => s.y < start[i].y), 'every shard has risen by half way')
-  assert.ok(end.every((s) => s.alpha === 0), 'all gone at the end')
-  assert.ok(end.every((s) => s.y > 48), 'none leaves the top of the screen')
-})
-
 test('a live grenade warns only inside its blast radius, nearest first, with its bearing from your view', async () => {
   const { WARN, nadeWarnings } = await import('../src/hud/nade-warn.js')
   const me = { x: 0, y: 0, z: 0 }
@@ -161,18 +117,17 @@ test('a live grenade warns only inside its blast radius, nearest first, with its
   assert.deepEqual(nadeWarnings(me, 0, undefined, 5), [])
 })
 
-test('the HUD follows the window: its space grows from 1280 × 800, and the arch stays above the bottom edge', async () => {
+test('the HUD follows the window: its space grows from 1280 × 800, and scores stay above the bottom edge', async () => {
   const canvas = await import('../src/hud/canvas.js')
-  const { ARC } = await import('../src/hud/vitals.js')
+  const { SCORE } = await import('../src/hud/scoreboard.js')
   const { RESULTS } = await import('../src/screens/results.js')
-  const archBottom = () => ARC.cy - ARC.r * Math.cos(ARC.half)
-  const gap = canvas.H - archBottom()
+  const gap = canvas.H - SCORE.y
   try {
     canvas.setSpace(1422, 800) // a 16:9 window
     assert.deepEqual([canvas.W, canvas.H, canvas.CX, canvas.CY], [1422, 800, 711, 400])
     assert.equal(RESULTS.right, 1422 - 96, "the results' right column follows the right edge")
     canvas.setSpace(1280, 960) // a 4:3 window
-    assert.equal(canvas.H - archBottom(), gap, 'the arch keeps its distance from the bottom edge')
+    assert.equal(canvas.H - SCORE.y, gap, 'the score keeps its distance from the bottom edge')
     canvas.setSpace(900, 500)
     assert.deepEqual([canvas.W, canvas.H], [1280, 800], 'never smaller than the design size')
   } finally {
@@ -276,4 +231,60 @@ test('multikill labels leave room for grenade distances at every text size', asy
     assert.ok(right - width > 32)
     assert.ok(right < CX - distance - 40 * ts)
   }
+})
+
+test('tracker turns with the player and drops dead, distant, still and crouching contacts', async () => {
+  const { MotionTracker } = await import('../src/hud/tracker.js')
+  const tracker = new MotionTracker()
+  const origin = { x: 1, z: 1, yaw: 0 }
+  const enemy = { x: 1, z: 8, al: 1, t: 'red' }
+  const players = {
+    self: { ...origin, t: 'blue', al: 1 }, enemy,
+    friend: { x: 19, z: 1, t: 'blue', al: 1 },
+    distant: { ...enemy, z: 20, sp: 1 }
+  }
+  const scan = t => tracker.update(players, 'self', origin, t)
+  assert.equal(scan(0).length, 1)
+  enemy.z++
+  const [ahead, right] = scan(0.1)
+  assert.ok(!ahead.mate && ahead.y < 0 && right.mate && right.x === 1)
+  origin.yaw = Math.PI / 2
+  assert.ok(scan(0.14)[0].x < 0)
+  assert.equal(scan(0.32).length, 1)
+  enemy.cr = 1
+  enemy.z++
+  assert.equal(scan(0.43).length, 1)
+  enemy.sl = 1
+  assert.equal(scan(0.54).length, 2)
+  enemy.al = 0
+  assert.equal(scan(0.65).length, 1)
+})
+
+test('the continuous shield sheds fading fragments below its top edge', async () => {
+  const { BAR, BREAK, breakShards } = await import('../src/hud/vitals.js')
+  const { CX } = await import('../src/hud/canvas.js')
+  const start = breakShards(0), mid = breakShards(0.5), end = breakShards(1)
+  assert.equal(start.length, BREAK.n)
+  assert.deepEqual(breakShards(0.5), mid)
+  for (const s of start) assert.ok(Math.abs(s.x - CX) < BAR.width / 2 && s.y === BAR.y + BAR.height / 2 && s.alpha > 0)
+  assert.ok(mid.every((s, i) => s.y > start[i].y))
+  assert.ok(end.every(s => s.alpha === 0 && s.y < 240))
+})
+
+test('team scores flank the timer, fill to the kill limit and disappear on the range', async () => {
+  const { drawScoreboard, SCORE } = await import('../src/hud/scoreboard.js')
+  const { CX } = await import('../src/hud/canvas.js')
+  const labels = [], bars = []
+  const ctx = {
+    save() {}, restore() {}, strokeText() {},
+    fillText(s, x, y) { labels.push([s, x, y]) },
+    fillRect(x, y, w, h) { if (h === 10 && this.globalAlpha === 1) bars.push(w) }
+  }
+  const m = { ph: 'live', md: 'tdm', sc: [10, 20], lim: 40, t: 268 }
+  drawScoreboard(ctx, { m })
+  assert.deepEqual(labels[0], ['4:28', CX, SCORE.y])
+  assert.ok(labels[1][1] < CX && labels[2][1] > CX)
+  assert.deepEqual(bars, [28, -56])
+  drawScoreboard(ctx, { m: { range: 1 } })
+  assert.equal(labels.length, 3)
 })

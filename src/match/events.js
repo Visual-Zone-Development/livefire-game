@@ -88,8 +88,11 @@ export class MatchEvents {
       if (data.broke) {
         world.shieldPop(chest)
         sound.play('shieldBreak', { pos: chest })
-      } else world.impact(chest, data.hp > 0 ? 'health' : 'shield')
-      world.flashSoldier(data.to, data.broke ? 'pop' : data.hp > 0 ? 'health' : 'shield')
+      }
+      const kind = data.broke ? 'pop' : data.hp > 0 ? (data.head ? 'head' : 'health') : 'shield'
+      const contact = kind === 'head' ? [target.x, target.y + (target.cr || target.sl ? TUNING.body.crouchEye : TUNING.body.eye), target.z] : chest
+      if (!data.broke) world.impact(contact, kind)
+      world.flashSoldier(data.to, kind, contact)
     }
   }
 
@@ -97,12 +100,15 @@ export class MatchEvents {
    * Your shot just landed on someone, by your own copy's trace (LocalPlayer #fire, hit-predict.js): show it
    * now, a round trip before the host confirms it. guess: { marker, flash }.
    */
-  yourHitNow(id, guess, { code, n = 1, point }) {
+  yourHitNow(id, guess, { code, n = 1, point, dir, remaining }) {
     const { world, sound } = this.game
     const chest = this.#chestOf(id)
-    world.flashSoldier(id, guess.flash, point)
-    this.#marker(guess.marker, { head: false, code, n })
-    if (guess.marker === 'pop') this.#pop(id, chest, false)
+    if (guess.marker !== 'pop') {
+      world.flashSoldier(id, guess.flash, point, remaining)
+      if (point && dir) world.impact(point, guess.flash === 'health' ? 'flesh' : guess.flash, null, dir)
+    }
+    this.#marker(guess.marker, { head: guess.flash === 'head', code, n })
+    if (guess.marker === 'pop') this.#pop(id, chest, false, point)
     else if (chest) sound.play(guess.marker === 'shield' ? 'shieldHit' : 'fleshHit', { pos: chest }) // you hear it land on them
   }
 
@@ -166,17 +172,17 @@ export class MatchEvents {
    * Their shield is down and they are open: say so at once, in your hands, ears and eyes (owner's ask,
    * 2026-12-06). A shorter beat than a kill's, so a break that is also the kill isn't doubled.
    */
-  #pop(to, chest, kill) {
+  #pop(to, chest, kill, point) {
     const { world, sound, feedback, controls, player } = this.game
     if (!kill) {
       feedback.hitStop(POP_STOP)
       player.fovPunch = Math.max(player.fovPunch, 0.016)
       controls.rumble(0.5, 0.65, 70)
     }
-    if (chest) {
-      world.shieldPop(chest)
-      world.flashSoldier(to, 'pop')
-      sound.play('shieldBreak', { pos: chest, mine: true })
+    world.flashSoldier(to, 'pop', point)
+    if (chest || point) {
+      world.shieldPop(chest ?? point, point)
+      sound.play('shieldBreak', { pos: chest ?? point, mine: true })
     }
   }
 

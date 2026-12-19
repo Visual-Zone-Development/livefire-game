@@ -13,6 +13,13 @@ import { gunStretch, zoomedFov } from '../render/view-fov.js'
 const DEG = Math.PI / 180
 const DEATH_CAM_TURNS = [0, 1, -1, 2, -2, Math.PI] // sides to try when the view behind the body is blocked
 
+// A brief compression after impact. Peak at 60 ms, capped at 4 cm.
+// Only the render camera moves. Scoped aim and reduced shake stay steady.
+export function landingDip(speed, age) {
+  const u = age / 0.06
+  return Math.min(0.04, speed * 0.0035) * u * Math.exp(1 - u)
+}
+
 export class CameraDirector {
   constructor(game) {
     this.game = game
@@ -23,6 +30,8 @@ export class CameraDirector {
     this.fov = 0 // radians, eased
     this.gunFov = 0 // radians, eased: the view the gun in your hands is drawn in (fixed, but for the zoom)
     this.prevReload = -1
+    this.landAge = 1
+    this.landSpeed = 0
   }
 
   frame(dt) {
@@ -35,17 +44,24 @@ export class CameraDirector {
     const { cam, eyeHeight, deathCam, spectating } = this.#pickCamera(dt, v, mine, down)
 
     const zoom = !spectating && player.zoom > 1 ? player.zoom : 0
-    const ease = 1 - Math.exp(-dt * 13)
+    const ease = 1 - Math.exp(-dt * FEEL.zoomRate)
     const wantFov = this.#targetFov(zoom, deathCam)
     this.fov = this.fov ? this.fov + (wantFov - this.fov) * ease : wantFov
     // the gun's own view: never the setting, a sprint, a slide or a punch; it zooms in step with the world
     const wantGunFov = zoomedFov(FEEL.viewFov * DEG, zoom)
     this.gunFov = this.gunFov ? this.gunFov + (wantGunFov - this.gunFov) * ease : wantGunFov
     const calm = settings.data.reducedShake
+    if (player.landedNow) {
+      this.landAge = 0
+      this.landSpeed = player.landedNow
+    }
+    if (calm || zoom || !mine?.al || v.m?.ph !== 'live') this.landAge = 1
+    this.landAge += dt
+    const dip = this.landAge < 0.55 ? landingDip(this.landSpeed, this.landAge) : 0
     const shake = calm ? 0 : feedback.kick * 0.012
     const shove = calm || spectating ? [0, 0] : player.shove // a blast's jolt (FEEL.blastShove)
     const t = this.game.time
-    world.setView({ x: cam.x, y: cam.y + eyeHeight, z: cam.z, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
+    world.setView({ x: cam.x, y: cam.y + eyeHeight - dip, z: cam.z, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
     sound.listen(cam.x, cam.y + eyeHeight, cam.z, cam.yaw, match.map)
 
     const shown = { ...v.p }

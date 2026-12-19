@@ -107,7 +107,10 @@ export class SoldierView {
   /** Their row from the host (wire.js) this frame. */
   sync(p) {
     this.wave.sync(this.sh, p.sh, this.al && p.al)
-    if (this.model && this.wave.mode === 2) this.#shellReady()
+    if (this.model && this.wave.mode === 2) {
+      this.wave.stress = 0
+      this.#shellReady()
+    }
     this.sh = p.sh
     this.al = p.al
     if (this.model) {
@@ -135,12 +138,15 @@ export class SoldierView {
    * shield all over them, faint-ish on a full shield and blazing near empty; a break bursts it white;
    * once it's down, hits show on the body itself (warm, with a flinch) and no shield at all.
    */
-  flash(kind, point) {
+  flash(kind, point, remaining) {
     if (!this.model) return this.#shellHit(kind === 'pop' ? 'break' : kind === 'shield' ? 'hit' : 'none')
     const S = TUNING.hitFeel.shell
     if (!this.dead) this.impact.hit(kind, point, this.root.position, this.root.rotation.y)
-    this.wave.hit(kind === 'shield' ? point : null, this.root.position)
-    const left = clamp01((this.sh ?? TUNING.vitals.shield) / TUNING.vitals.shield)
+    const shield = kind === 'shield'
+    const left = clamp01((remaining ?? this.sh ?? TUNING.vitals.shield) / TUNING.vitals.shield)
+    this.wave.hit(shield ? point : null, this.root.position, this.root.rotation.y)
+    if (kind === 'pop') this.wave.breakAt(point, this.root.position, this.root.rotation.y)
+    if (shield) this.wave.stress = 1 - left
     if ((kind === 'shield' || kind === 'pop') && this.#shellReady()) {
       if (kind === 'pop') {
         this.popT = S.popTime
@@ -442,7 +448,7 @@ export class SoldierView {
     if (this.shieldShell && this.world.look?.tier !== 'light') {
       this.shellK = Math.max(0, this.shellK - dt / S.hitTime)
       let level = this.al ? Math.max(this.shellK, flicker) : 0
-      if (this.wave.mode === 1) level = Math.max(level, 0.7 * (1 - this.wave.phase))
+      if (this.wave.mode === 1) level = Math.max(level, (0.46 + 0.42 * this.wave.stress) * (1 - this.wave.phase))
       if (this.wave.mode === 2) level = Math.max(level, 0.54 * Math.sin(Math.PI * this.wave.phase))
       let swell = 0
       let colour = SHIELD_GLOW
@@ -555,8 +561,8 @@ export class SoldierRoster {
     this.views.clear()
   }
 
-  flash(id, kind, point) {
-    this.views.get(id)?.flash(kind, point)
+  flash(id, kind, point, remaining) {
+    this.views.get(id)?.flash(kind, point, remaining)
   }
 
   /**

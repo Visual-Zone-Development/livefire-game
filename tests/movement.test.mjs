@@ -156,3 +156,61 @@ test('full-stick strafes brake promptly and reverse consistently across frame ra
     assert.equal(b.vx, TUNING.move.walk * 0.4)
   }
 })
+
+const floor = { collides: () => false, surfaceUnder: () => 0 }
+
+test('sprint jumps keep their speed and apex across frame rates', () => {
+  for (const fps of [30, 50, 60, 90, 120]) {
+    const b = new Body()
+    b.vz = TUNING.move.sprint
+    let peak = 0
+    for (let i = 0; i < fps; i++) {
+      b.step({ jump: i === 0, jumpHeld: true, mz: 1 }, 1 / fps, floor)
+      peak = Math.max(peak, b.y)
+      if (b.ground) {
+        assert.ok(b.events.landed > 6)
+        assert.ok(Math.abs((i + 1) / fps - 0.8375) <= 1 / fps)
+        break
+      }
+      assert.equal(b.vz, TUNING.move.sprint)
+    }
+    assert.ok(b.ground && Math.abs(peak - 1.403) < 0.003)
+  }
+})
+
+test('ledge grace is single use and cannot cancel blast knockback', () => {
+  const ledge = { ...floor, surfaceUnder: () => -4 }
+  const b = new Body()
+  b.step({}, DT, ledge)
+  b.step({ jump: true }, DT, ledge)
+  assert.ok(b.events.jumped)
+  b.step({ jump: true }, DT, ledge)
+  assert.ok(!b.events.jumped)
+  const late = run(new Body(), ledge, 0.15, {})
+  late.step({ jump: true }, DT, ledge)
+  assert.ok(!late.events.jumped)
+  const pushed = new Body().step({}, DT, ledge).push(0, 2, 0)
+  pushed.step({ jump: true }, DT, ledge)
+  assert.ok(!pushed.events.jumped)
+})
+
+test('landing accepts a tapped jump or a held slide and discards released crouch', () => {
+  for (const action of ['jump', 'slide', 'cancel']) {
+    const b = new Body(0, 0.24)
+    b.ground = false
+    b.vy = -6
+    b.vz = 9
+    b.step({ jump: action === 'jump', crouchPressed: action !== 'jump', crouch: action !== 'jump' }, DT, floor)
+    for (let i = 0; i < 3; i++) b.step({ crouch: action === 'slide' }, DT, floor)
+    assert.equal(!!b.events.jumped, action === 'jump')
+    assert.equal(!!b.events.slid, action === 'slide')
+  }
+})
+
+test('landing dip scales with impact and settles without overshoot', async () => {
+  const { landingDip } = await import('../src/match/camera.js')
+  assert.equal(landingDip(7, 0), 0)
+  assert.ok(landingDip(7, 0.06) < landingDip(10, 0.06))
+  assert.equal(landingDip(30, 0.06), 0.04)
+  assert.ok(landingDip(30, 0.5) < 0.0003)
+})

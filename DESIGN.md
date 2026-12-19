@@ -169,9 +169,9 @@ Fast and fluid, with Halo's weight in the air. These are starting values, kept i
 |---|---|
 | Walk | 7.0 m/s, 105 m/s² acceleration and 150 m/s² braking (about 113 ms to reverse at full speed) |
 | Sprint | 9.1 m/s (1.3x walk, Halo 5's gap). Toggle or hold, set in Settings. Can't fire while sprinting. Holds your shield recharge |
-| Jump | about 1.4 m high, a floaty Halo arc (gravity 16 m/s², about 0.84 s in the air), with moderate air control. Grenades and ragdolls fall at 22 m/s² |
+| Jump | about 1.4 m high, a floaty Halo arc (gravity 16 m/s², about 0.84 s in the air), with stronger lateral steering and retained sprint momentum. Players can jump for 75 ms after walking off a ledge or queue a jump 100 ms before landing. Grenades and ragdolls fall at 22 m/s² |
 | Crouch | 3.2 m/s, lower profile, steadier aim |
-| Slide | crouch while sprinting, or within 0.35 s of letting go of sprint: a boost to about 12.5 m/s that decays over about 0.8 s. You can shoot, and you can jump out of it. 1 s cooldown. Kicks the camera FOV |
+| Slide | crouch while sprinting, or within 0.35 s of letting go of sprint: a boost to about 12.5 m/s that decays over about 0.8 s. You can shoot, and you can jump out of it. 1 s cooldown. Holding crouch from the final 120 ms of a fast jump queues a landing slide. Kicks the camera FOV |
 | Clamber | jump at a ledge up to 2.2 m above your feet to pull up onto it in 0.3 s |
 | Zoom | no aim-down-sights slowdown. Every gun but the SMG and Scattergun zooms (Sidearm 2×, Carbine 2×, Longshot 5×; let go and zoom again within 0.3 s for 10×). The gun rises to your eye. Damage knocks you out of zoom |
 
@@ -185,6 +185,8 @@ Everyone starts with the **SMG** and **Sidearm** and **2 frags**. The pickups si
 | **Carbine** | Pickup, best mid-range | 3-round burst, 0.30 s between bursts | 8 per bullet, headshot kills unshielded | 36 / 72 | 2× | Relay: the north gallery · Bastion: each tunnel roof · Grid: corner towers |
 | **Scattergun** | Pickup, close quarters | pump, 0.7 s | 10 pellets × 15, full to 4 m, 15% by 9 m, none past 20 m (owner's call, 2026-11-20: it one-shot from too far) | 6 / 6 | none | Relay: the south trench · Bastion: one, in the underpass under the Core · Grid: the north and south arms of the sunken cross · Atrium: none (the Hammer took its place, owner, 2026-12-08) |
 | **Longshot** | Power pickup, sniper | bolt, 0.8 s | 80, any headshot kills | 4 / 4 | 5× / 10× | Relay: the centre doorway between mid and north · Bastion: each tower's alcove · Grid: none. On its pad from the start of the round, like the others (owner's call, 2026-12-06; it used to wait 30 s) |
+
+The sidearm draws in 250 ms, SMG in 280 ms, Carbine in 300 ms, Scattergun in 320 ms and Longshot and Hammer in 350 ms. Swaps and reloads lower the optic. Holding zoom brings it back when ready. Recoil follows a repeatable visual pattern without steering shots. The first round of an automatic or three-round burst pushes harder, then the support hand steadies the weapon.
 
 You carry two weapons. Hold Reload over a weapon on a pad to swap it with the one in your hand.
 
@@ -406,7 +408,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 ## Open questions / assumptions
 - **Decided 17 Nov 2026:**
   - **Health doesn't regenerate** within a round.
-  - **No motion tracker:** footsteps, gunfire, death pings and team pings do that job.
+  - **Motion tracker** — Within 18 m, footsteps and pings are supplemented by contacts for teammates and moving enemies. See HUD.md.
 - **Sidearm vs Carbine:** settled in 0.12.0 (owner's call): the Carbine is a four-burst kill (8 per bullet, 0.30 s between bursts, ~0.90 s), so the pickup beats the Sidearm (five shots, ~0.96 s).
 - **Ragdolls are cosmetic:** each copy simulates its own, so a body can land in a slightly different spot on each screen. Nothing in the rules reads them.
 - **Team Deathmatch's numbers** (40 kills, 8:00, 5 s respawn, 2.5 s spawn shield, pickups back after 30 s / 90 s) are a starting point from bot matches; to be checked in playtests with people.

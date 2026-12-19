@@ -79,7 +79,8 @@ export function drawMatchHud(game) {
     elimination: feedback.elimination,
     feed: feedback.feed,
     markers: markers(game, v),
-    compass: compass(game, v, mine),
+    contacts: live ? feedback.tracker.update(v.p, String(match.myId), player.body, game.time) : null,
+    location: m.range ? 'RANGE' : (MAP_NAMES[m.map] ?? m.map ?? '').toUpperCase(),
     prompt: near ? `Hold ${controls.label('x')} to take ${WEAPONS[near.weapon].name}` : mine.al && mine.iv ? 'Spawn shield · shooting drops it' : null,
     fb: feedback.fb,
     roster: game.state.screen === 'playing' && m.ph !== 'pre' && input.held('select'),
@@ -129,23 +130,6 @@ function scopeRange(game) {
   const b = player.body
   const hit = traceShot(b.eye(), aimDir(b.yaw, b.pitch), player.arsenal.current.def.range, [...player.enemies(), ...player.mates()], match.map)
   return hit.id || hit.wall ? Math.round(hit.t) : null
-}
-
-/** The compass: which way your view faces, a mark per teammate still up, and your killer for a few seconds. */
-function compass(game, v, mine) {
-  const { match, camera, feedback, player } = game
-  // while you watch a teammate, the compass is theirs
-  const eye = camera.spectatingId ? v.p[camera.spectatingId] : null
-  const from = eye ?? { x: player.body.x, z: player.body.z, yw: player.body.yaw }
-  const bearing = (p) => Math.atan2(p.x - from.x, p.z - from.z)
-  const marks = []
-  for (const [id, p] of Object.entries(v.p)) {
-    if (id === match.myId || id === camera.spectatingId || p.t !== mine.t || !p.al) continue
-    marks.push({ kind: 'mate', team: p.t, bearing: bearing(p) })
-  }
-  const k = feedback.killer?.t > 0 && v.p[feedback.killer.id]
-  if (k) marks.push({ kind: 'ping', bearing: bearing(k) })
-  return { yaw: from.yw ?? 0, marks }
 }
 
 /**

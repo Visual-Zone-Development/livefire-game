@@ -10,6 +10,13 @@ import { TUNING, AIM } from './tuning.js'
 import { wrapAngle, clamp01 } from './math.js'
 import { hitboxes, assistRange } from './weapons.js'
 
+// Integral of smoothstep, including the full-speed portion after the ramp.
+function turnArea(t, A) {
+  const elapsed = Math.max(0, t - A.accelDelay)
+  const u = Math.min(1, elapsed / A.accelTime)
+  return A.accelTime * u ** 3 * (1 - u / 2) + Math.max(0, elapsed - A.accelTime)
+}
+
 /** The stick, shaped: radial dead zone, response curve, and acceleration at full turn. */
 export function stickLook(state, sx, sy, dt, A = AIM) {
   const mag = Math.hypot(sx, sy)
@@ -18,7 +25,8 @@ export function stickLook(state, sx, sy, dt, A = AIM) {
     return { x: 0, y: 0 }
   }
   const n = Math.min(1, (mag - A.deadzone) / (1 - A.deadzone))
-  const shaped = n ** A.curve
+  // A little linear response just outside the dead zone for small corrections.
+  const shaped = n ** A.curve + 0.12 * n * (1 - n) ** 3
   const x = (sx / mag) * shaped
   const y = (sy / mag) * shaped
   // A small release margin keeps stick noise from repeatedly restarting a turn.
@@ -28,9 +36,10 @@ export function stickLook(state, sx, sy, dt, A = AIM) {
   const turning = held ? n > 0.90 && Math.abs(sx) > 0.74 : n > 0.95 && Math.abs(sx) > 0.8
   state.full = turning ? (held ? state.full : 0) + dt : 0
   state.dir = dir
-  const u = clamp01((state.full - A.accelDelay) / A.accelTime)
+  const mean = turning && dt > 0
+    ? (turnArea(state.full, A) - turnArea(state.full - dt, A)) / dt : 0
   const release = Math.min(clamp01((n - 0.90) / 0.05), clamp01((Math.abs(sx) - 0.74) / 0.06))
-  const ramp = u * u * (3 - 2 * u) * release
+  const ramp = mean * release
   return { x: x * (1 + A.accelBoost * ramp), y }
 }
 
@@ -71,11 +80,16 @@ export function aimAssist({ mode, enabled = true, eye, yaw, pitch, targets, map,
     if (!best || err < best.err) best = { err, ey, ep, size, dist }
   }
   if (!best) return none
-  const over = best.err <= best.size * A.frictionScale
-  const res = { friction: over ? A.friction : 1, pull: [0, 0], target: best }
+  // Blend out inside the existing assist boundary so crossing a silhouette
+  // while strafing doesn't switch the stick speed in a single frame.
+  const edge = best.size * A.frictionScale
+  const u = clamp01((best.err / edge - 0.65) / 0.35)
+  const friction = A.friction + (1 - A.friction) * u * u * (3 - 2 * u)
+  const res = { friction, pull: [0, 0], target: best }
   // Magnetism only while something is moving: it helps you track, it never aims for you.
   if (moving && best.err > best.size * 0.25) {
-    const k = Math.min(1, A.magnetRate / Math.max(best.err * 8, 1e-6))
+    const fade = clamp01((edge + A.magnetCone - best.err) / Math.max(A.magnetCone, 1e-6))
+    const k = fade * Math.min(1, A.magnetRate / Math.max(best.err * 8, 1e-6))
     res.pull = [best.ey * 8 * k, best.ep * 8 * k]
   }
   return res

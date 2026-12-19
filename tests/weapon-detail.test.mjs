@@ -44,3 +44,17 @@ test('rear counters align with the bore and clear the sight including the housin
     assert.ok(top < GRIPS[code].sight[1] * 1000, code)
   }
 })
+
+test('a slow frame still shows the bolt fully open once per burst round', () => {
+  for (const code of ['smg', 'carbine']) {
+    for (const fps of [20, 30, 50, 60, 90, 120]) {
+      const dt = 1 / fps
+      const samples = []
+      for (let i = 1; i * dt < INSTRUMENTS[code].cycle; i++) {
+        samples.push(actionTravel(code, i * dt, 10, -1, dt))
+      }
+      assert.equal(samples.filter(x => x === 1).length, 1)
+      assert.equal(actionTravel(code, 0.2, 10, -1, dt), 0)
+    }
+  }
+})

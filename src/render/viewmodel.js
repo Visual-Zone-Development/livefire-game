@@ -26,7 +26,9 @@
 // __vm.freeze = { reload: 0.4 } to hold any of update's state still (null to let go).
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Quaternion, Vector3, Matrix } from '@babylonjs/core/Maths/math.vector'
-import { GRIPS, FEEL, TUNING, WEAPONS } from '../core/tuning.js'
+import { GRIPS, FEEL, WEAPONS } from '../core/tuning.js'
+import { Recoil } from './recoil.js'
+import { drawTime } from '../core/weapons.js'
 import { clamp } from '../core/math.js'
 import { CarryInertia, sprintPose, firingBrace, breathing, stepWeight, weaponCarry, wristBrace, swapPose, EXCHANGE, reverseSwap } from './first-person-feel.js'
 import { spring, wobble } from './spring.js'
@@ -91,8 +93,8 @@ export class Viewmodel {
     this.bob = 0
     this.inertia = new CarryInertia()
     this.stride = 0
-    this.kick = [0, 0, 0, 0, 0, 0] // view pitch, view yaw, gun push back, gun pitch, gun roll, gun side
-    this.kickV = [0, 0, 0, 0, 0, 0]
+    this.recoil = new Recoil()
+    this.kick = this.recoil.offset
     this.sway = [0, 0]
     this.swayV = [0, 0]
     this.dip = 0
@@ -110,7 +112,7 @@ export class Viewmodel {
 
   /** The view's visual kick [pitch, yaw]: the view kicks, your aim doesn't. */
   get viewKick() {
-    return [this.kick[0], this.kick[1]]
+    return [this.kick[0] * (this.cameraScale ?? 1), this.kick[1] * (this.cameraScale ?? 1)]
   }
 
   setWeapon(code) {
@@ -132,17 +134,10 @@ export class Viewmodel {
   }
 
   fire(code) {
-    const r = FEEL.recoil[code] ?? FEEL.recoil.smg
-    const jitter = () => Math.random() * 2 - 1
-    this.kickV[0] += r.kick[0] * 60
-    this.kickV[1] += jitter() * r.kick[1] * 60
-    this.kickV[2] += r.kick[2] * 60
-    this.kickV[3] += r.kick[3] * 60
-    this.kickV[4] += jitter() * (r.roll ?? 0) * 60
-    this.kickV[5] += jitter() * (r.side ?? 0) * 60
+    const shake = this.recoil.fire(code, this.fireT)
     this.squeeze = 1
     if (code === this.code) this.fireT = 0
-    return r.shake
+    return shake
   }
 
   update(dt, s) {
@@ -171,11 +166,11 @@ export class Viewmodel {
     if (!shown) return
     this.armour.pulse(s.shieldFx, s.reducedShake)
     // During the outgoing half of a swap the ammo belongs to the incoming gun.
-    if (!this.pending) this.hardware?.update(s.ammo, s.reload, this.fireT)
+    if (!this.pending) this.hardware?.update(s.ammo, s.reload, this.fireT, dt)
     const rounds = this.pending ? this.hardware?.ammo : s.ammo
     const slide = INSTRUMENTS[this.code]?.slide
     if (slide) {
-      const offset = -slide * actionTravel(this.code, this.fireT, rounds, s.reload)
+      const offset = -slide * actionTravel(this.code, this.fireT, rounds, s.reload, dt)
       rl.parts.bolt = { pos: [0, 0, offset] }
       if (this.code === 'sidearm' && this.hardware) this.hardware.setSlideOffset(offset)
     }
@@ -199,17 +194,15 @@ export class Viewmodel {
   /** The swap (lower, switch, raise), the recoil, the sway behind your look, the landing dip, and the pose. */
   #settleSprings(dt, s) {
     const K = FEEL.springs
-    this.swapProgress = Math.min(1, this.swapProgress + dt / TUNING.weapons.swapTime)
+    this.swapProgress = Math.min(1, this.swapProgress + dt / drawTime(this.pending || this.code))
     this.swap = swapPose(this.swapProgress)
     if (this.pending && this.swap.draw) {
       this.code = this.pending
       this.pending = ''
       this.#build(this.code)
     }
-    // The view and the push settle smoothly; the gun's pitch, roll and side overshoot a touch.
-    for (let i = 0; i < 3; i++) [this.kick[i], this.kickV[i]] = spring(this.kick[i], this.kickV[i], 0, i < 2 ? K.view : K.push, dt)
-    const gunSpring = FEEL.recoil[this.code]?.gunSpring ?? K.gun
-    for (let i = 3; i < 6; i++) [this.kick[i], this.kickV[i]] = wobble(this.kick[i], this.kickV[i], 0, gunSpring, FEEL.gunWobble, dt)
+    this.recoil.step(dt, this.code)
+    this.cameraScale = s.reducedShake ? 0.15 : 1 - (s.zoom ?? 0) * 0.55
     const lv = s.lookVel ?? [0, 0]
     this.brace = firingBrace(this.fireT)
     const sway = 0.01 * (1 - 0.5 * this.brace)
@@ -219,7 +212,8 @@ export class Viewmodel {
     ;[this.dip, this.dipV] = wobble(this.dip, this.dipV, 0, K.dip, 0.62, dt)
     ;[this.pose[0], this.poseV[0]] = sprintPose(this.pose[0], this.poseV[0], dt, s.sprinting, s.zoom, this.fireT)
     ;[this.pose[1], this.poseV[1]] = spring(this.pose[1], this.poseV[1], s.sliding ? 1 : 0, K.pose, dt)
-    ;[this.pose[2], this.poseV[2]] = spring(this.pose[2], this.poseV[2], s.zoom ?? 0, K.zoom, dt)
+    // Already eased alongside the scope and field of view.
+    this.pose[2] = s.zoom ?? 0
     this.stride = stepWeight(this.stride, dt, s, FEEL.bob.fullAt)
     if (s.ground) this.bob += dt * (FEEL.bob.rate + (s.speed ?? 0) * FEEL.bob.perSpeed)
   }
@@ -353,6 +347,8 @@ export class Viewmodel {
   #build(code) {
     const { armR, armL, leftHold, points, scene } = this
     this.fireT = -1
+    this.recoil.exchange()
+    this.squeeze = 0
     armR.parent = null
     leftHold.parent = null
     // Anything hung on the old gun's points (your pooled muzzle flash) goes back to the scene

@@ -18,6 +18,7 @@ import { TUNING } from '../core/tuning.js'
 class InflatePlugin extends MaterialPluginBase {
   constructor(material) {
     super(material, 'ShellInflate', 210, { SHELL_INFLATE: false })
+    this.stress = 0
     this.inflate = 0
     this.origin = [0, 0, 0, 0]
     this.wave = [0, 0, 0, 0]
@@ -30,10 +31,11 @@ class InflatePlugin extends MaterialPluginBase {
     return 'InflatePlugin'
   }
   getUniforms() {
-    return { ubo: [{ name: 'shellInflate', size: 1, type: 'float' }, { name: 'shellOrigin', size: 4, type: 'vec4' }, { name: 'shellWave', size: 4, type: 'vec4' }],
-      fragment: 'uniform vec4 shellOrigin;\nuniform vec4 shellWave;\n', vertex: '#ifdef SHELL_INFLATE\nuniform float shellInflate;\n#endif\n' }
+    return { ubo: [{ name: 'shellStress', size: 1, type: 'float' }, { name: 'shellInflate', size: 1, type: 'float' }, { name: 'shellOrigin', size: 4, type: 'vec4' }, { name: 'shellWave', size: 4, type: 'vec4' }],
+      fragment: 'uniform float shellStress;\nuniform vec4 shellOrigin;\nuniform vec4 shellWave;\n', vertex: '#ifdef SHELL_INFLATE\nuniform float shellInflate;\n#endif\n' }
   }
   bindForSubMesh(ubo) {
+    ubo.updateFloat('shellStress', this.stress)
     ubo.updateFloat('shellInflate', this.inflate)
     ubo.updateFloat4('shellOrigin', ...this.origin)
     ubo.updateFloat4('shellWave', ...this.wave)
@@ -57,12 +59,13 @@ class InflatePlugin extends MaterialPluginBase {
       if (shellOrigin.w > 0.0) {
         // Light the whole silhouette briefly, then expose the individual cells.
         color.rgb += vec3(1.8, 1.95, 2.1) * (1.0 - smoothstep(0.02, 0.52, shellOrigin.w));
-        // Break from the breastplate out, losing individual cells along the front.
-        float arrival = abs(idHex.y / 12.0 - 1.14) * 0.52 + rnd * 0.28;
+        // The last strike tears through nearby cells first, then the far side.
+        float radius = distance(vPositionW, shellWave.xyz);
+        float arrival = radius * 0.34 + rnd * 0.19;
         float age = shellOrigin.w - arrival;
         energy = 1.0 - smoothstep(0.0, 0.24, abs(age));
         spark = seam * (0.35 + energy);
-        float arc = abs(localPos.y - 1.14) - shellOrigin.w * 1.65 + 0.045 * sin(grid.x * 3.6) + 0.035 * sin(grid.x * 7.0);
+        float arc = radius - shellOrigin.w * 2.55 + 0.045 * sin(grid.x * 3.6) + 0.035 * sin(grid.x * 7.0);
         spark += 1.5 * (1.0 - smoothstep(0.004, 0.03, abs(arc)));
         color.a *= 1.0 - smoothstep(0.01, 0.15, age);
       } else if (shellWave.w != 0.0) {
@@ -72,9 +75,18 @@ class InflatePlugin extends MaterialPluginBase {
         d += 0.065 * (rnd - 0.5);
         energy = 1.0 - smoothstep(0.015, 0.12, abs(d));
         spark = seam * (1.0 - smoothstep(0.02, 0.36, abs(d + 0.1)));
-        // Keep the silhouette lit briefly as the impact wave moves away.
-        if (shellWave.w > 0.0) color.rgb += vec3(0.22, 0.74, 1.0) * (1.0 - t);
+        if (shellWave.w > 0.0) {
+          // Hot contact core, followed by a dimmer return ripple. Light more
+          // cell boundaries as the charge falls without adding a second shell.
+          float contact = 1.0 - smoothstep(0.035, 0.24, d + 0.07 + 1.05*t);
+          float echo = 1.0 - smoothstep(0.0, 0.09, abs(d + 0.23));
+          energy += echo * 0.48 * (1.0 - t);
+          spark += contact * 1.55 * (1.0 - smoothstep(0.0, 0.54, t));
+          color.rgb += vec3(0.22, 0.74, 1.0) * (1.0 - t);
+        }
       }
+      if (shellOrigin.w == 0.0 && shellWave.w >= 0.0)
+        spark += seam * shellStress * smoothstep(0.15, 0.95, shellStress + 0.42 * rnd) * 0.72;
       color.rgb = color.rgb * 0.46 + vec3(0.24, 1.05, 1.75) * energy
                   + vec3(0.86, 1.65, 2.1) * spark;
     ` }
@@ -128,11 +140,17 @@ export class ShieldShell {
     origin[3] = swell
     const v = this.inflate.wave
     v[3] = 0
-    if (wave?.mode === 1) {
-      v[0] = p.x + wave.offset[0]
-      v[1] = p.y + wave.offset[1]
-      v[2] = p.z + wave.offset[2]
-      v[3] = wave.phase
+    this.inflate.stress = wave?.stress ?? 0
+    if (swell > 0) {
+      if (wave?.breakOffset) wave.writeOrigin(v, p, this.root.rotation.y, true)
+      else {
+        v[0] = p.x
+        v[1] = p.y + 1.14
+        v[2] = p.z
+      }
+    } else if (wave?.mode === 1) {
+      wave.writeOrigin(v, p, this.root.rotation.y, false)
+      v[3] = Math.max(0.001, wave.phase)
     } else if (wave?.mode === 2) {
       v[1] = p.y
       v[3] = -wave.phase

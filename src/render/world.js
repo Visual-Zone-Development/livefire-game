@@ -318,8 +318,8 @@ export class World {
   impact(pos, kind, normal, incoming) {
     this.effects.impact(pos, kind, normal, incoming)
   }
-  shieldPop(pos) {
-    this.effects.shieldPop(pos)
+  shieldPop(pos, point) {
+    this.effects.shieldPop(pos, point)
   }
   clearDecals() {
     this.effects.clearDecals()
@@ -337,8 +337,8 @@ export class World {
 
   // ---- soldiers -----------------------------------------------------------------------------------
 
-  flashSoldier(id, kind, point) {
-    this.soldiers.flash(id, kind, point)
+  flashSoldier(id, kind, point, remaining) {
+    this.soldiers.flash(id, kind, point, remaining)
   }
   /** How a soldier was last hit, for their ragdoll if it kills: { dir (unit vector), power, lift?, spin? } (soldiers.js). */
   knock(id, k) {

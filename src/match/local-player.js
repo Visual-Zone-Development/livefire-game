@@ -16,7 +16,7 @@ import { rowView, inputRow } from '../core/wire.js'
 import { pingAim } from '../core/pings.js'
 
 /** How much each shot blooms the reticle (decays over about half a second). */
-const BLOOM = { smg: 0.12, sidearm: 0.45, carbine: 0.25, scattergun: 0.9, longshot: 1, hammer: 1 }
+const BLOOM = { smg: 0.21, sidearm: 0.45, carbine: 0.25, scattergun: 0.9, longshot: 1, hammer: 1 }
 /** Controller rumble per shot: [strong motor, weak motor, ms]. */
 const RUMBLE = { smg: [0.1, 0.28, 40], sidearm: [0.45, 0.35, 70], carbine: [0.22, 0.35, 50], scattergun: [0.85, 0.6, 130], longshot: [1, 0.6, 160], hammer: [0.9, 0.8, 220] }
 /** How much heavier each gun's muzzle flash and light are than the SMG's. */
@@ -84,7 +84,7 @@ export class LocalPlayer {
 
   /** The zoom in use right now (1 = none): the weapon's zoom, or the Longshot's second level. */
   get zoom() {
-    if (!this.zoomHeld || this.zoomBlocked) return 1
+    if (!this.zoomHeld || this.zoomBlocked || this.arsenal.swapT > 0 || this.arsenal.current.reloading) return 1
     const d = this.arsenal.current.def
     return (this.zoomStep === 2 && d.zoom2) || d.zoom || 1
   }
@@ -174,9 +174,12 @@ export class LocalPlayer {
     this.shove[0] *= settle
     this.shove[1] *= settle
     this.recoil = Math.max(0, this.recoil - dt * 10)
-    this.bloom = Math.max(0, this.bloom - dt * 2.4)
+    // Retain some expansion between automatic rounds. A pause closes the
+    // ring smoothly, independent of how many frames elapsed between shots.
+    this.bloom *= Math.exp(-dt * 6)
+    if (this.bloom < 0.001) this.bloom = 0
     this.nadeT = Math.max(0, this.nadeT - dt)
-    this.adsT += ((this.zoom > 1 ? 1 : 0) - this.adsT) * Math.min(1, dt * 14)
+    this.adsT += ((this.zoom > 1 ? 1 : 0) - this.adsT) * (1 - Math.exp(-dt * FEEL.zoomRate))
   }
 
   /**
@@ -306,8 +309,8 @@ export class LocalPlayer {
     const trigger = (input.held('rt') || controls.fire) && !swinging
     if (trigger) this.sprintOn = false
     this.#move(dt, { lunge, firing: trigger })
-    const zoomLevel = this.#updateZoom(dt)
-    this.#guns(dt, trigger, swinging, zoomLevel)
+    this.#updateZoom(dt)
+    this.#guns(dt, trigger, swinging)
     this.#grenade(input, mine)
     this.#recharge(dt, mine)
   }
@@ -416,6 +419,9 @@ export class LocalPlayer {
     if (ev.landed) {
       sound.play('land', { own: true, hard: ev.landed > 10 })
       this.landedNow = ev.landed
+      // The impact takes the place of the first footfall.
+      this.stepT = STRIDE.walk * 0.65
+      if (!firing) this.game.controls.rumble(Math.min(0.46, ev.landed * 0.032), 0.08, 65)
     }
     this.#footsteps(dt)
   }
@@ -431,7 +437,7 @@ export class LocalPlayer {
 
   /**
    * Zoom (right mouse, LT, K): damage knocks you out until you press it again. The Longshot: let go
-   * and zoom again within ZOOM_TAP seconds for its second level (10x). Returns the zoom for this frame's shots.
+   * and zoom again within ZOOM_TAP seconds for its second level (10x).
    */
   #updateZoom(dt) {
     const { input, controls, sound } = this.game
@@ -445,11 +451,10 @@ export class LocalPlayer {
     const now = this.zoom
     if (now !== zoomLevel && now >= 4) sound.play('zoom', { level: this.zoomStep })
     else if (now !== zoomLevel && zoomLevel >= 4) sound.play('zoom', { out: true })
-    return zoomLevel
   }
 
   /** Pick up (hold Reload at a pad or over a dropped gun), reload (tap it), swap, and fire. */
-  #guns(dt, trigger, swinging, zoomLevel) {
+  #guns(dt, trigger, swinging) {
     const { input, controls, sound, match } = this.game
     const near = this.nearPickup()
     let reload = false
@@ -470,12 +475,16 @@ export class LocalPlayer {
     const swap = input.pressed('y') || this.wheeled
     const shots = this.arsenal.tick(dt, { trigger, triggerPressed: pressed, reload, swap })
     this.mouseWasDown = controls.fire
-    if (swap) sound.play('swap')
+    if (before !== this.arsenal.current) {
+      this.bloom = 0
+      this.zoomStep = 1
+      sound.play('swap')
+    }
     if (this.arsenal.current.reloading && hadMag === before.mag && reload) sound.play('reload', {})
     if ((input.pressed('rt') || (controls.fire && !this.mouseWasDownDry)) && before.mag === 0 && before.reserve === 0) sound.play('dry')
     this.mouseWasDownDry = controls.fire
     if (shots) {
-      this.#fire(shots, zoomLevel)
+      this.#fire(shots, this.zoom)
       this.body.sprinting = false
     }
   }
@@ -522,18 +531,31 @@ export class LocalPlayer {
         if (k === 0 || k % 3 === 0) world.tracer(muzzle, end, '#fff2c4', { speed: 400, length: 2.6, width: 0.03 })
         if (hit.id) {
           const dmg = d.dmg * falloffAt(w.code, hit.t)
-          // Sparks where it landed right away (favour the shooter): blue on a shield, dark and heavy on a body.
-          world.impact(end, feedback.predict.shieldLeft(hit.id, match.view.p[hit.id], this.game.time) > 0 ? 'shield' : hit.head ? 'head' : 'flesh')
           match.session.event('shot', { to: hit.id, dmg, head: hit.head, code: w.code })
-          const l = landed.get(hit.id) ?? { dmg: 0, n: 0, head: false }
-          landed.set(hit.id, { dmg: l.dmg + dmg, n: l.n + 1, head: l.head || hit.head, point: l.point ?? end })
+          // Keep one real contact per target. Prefer a helmet strike over a
+          // body strike so the head flash and the sparks share their origin.
+          let l = landed.get(hit.id)
+          if (!l) {
+            l = { dmg: 0, n: 0, head: false, point: end, dir }
+            landed.set(hit.id, l)
+          }
+          if (hit.head && !l.head) {
+            l.head = true
+            l.point = end
+            l.dir = dir
+          }
+          l.dmg += dmg
+          l.n++
         } else if (hit.wall) world.impact(end, 'wall', map?.surfaceNormal(end, dir) ?? [-dir[0], -dir[1], -dir[2]], dir)
       }
       // Your hit, shown now: the marker, its sound, the flash on their body and a shield's pop. The host's
       // confirmation only upgrades it (a kill).
       for (const [id, l] of landed) {
         const guess = feedback.predict.shot(id, match.view.p[id], l.dmg, { code: w.code, shieldMult: d.shieldMult ?? 1, head: l.head, n: l.n, now: this.game.time })
-        if (guess) this.game.events.yourHitNow(id, guess, { code: w.code, n: l.n, point: l.point })
+        if (guess) {
+          const remaining = feedback.predict.shieldLeft(id, match.view.p[id], this.game.time)
+          this.game.events.yourHitNow(id, guess, { code: w.code, n: l.n, point: l.point, dir: l.dir, remaining })
+        }
       }
     }
   }

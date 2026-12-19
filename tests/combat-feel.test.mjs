@@ -50,14 +50,16 @@ test('one sweep per recharge, interrupted by damage and suppressed on respawn', 
 })
 
 test('predicted shots send the actual strike to the renderer and keep one marker per blast', async () => {
-  const flashes = []
+  const flashes = [], impacts = []
   const game = {
-    world: { chestOf: () => [1, 1, 1], flashSoldier: (...args) => flashes.push(args) },
+    world: { chestOf: () => [1, 1, 1], flashSoldier: (...args) => flashes.push(args), impact: (...args) => impacts.push(args) },
     match: { view: {} }, feedback: {}, sound: { play() {} }
   }
   const point = [1.2, 1.55, 0.8]
-  new MatchEvents(game).yourHitNow('target', { marker: 'shield', flash: 'shield' }, { code: 'scattergun', n: 6, point })
-  assert.deepEqual(flashes, [['target', 'shield', point]])
+  const dir = [0, 0, 1]
+  new MatchEvents(game).yourHitNow('target', { marker: 'shield', flash: 'shield' }, { code: 'scattergun', n: 6, point, dir, remaining: 12 })
+  assert.deepEqual(flashes, [['target', 'shield', point, 12]])
+  assert.deepEqual(impacts, [[point, 'shield', null, dir]])
   assert.equal(game.feedback.hit.n, 6)
 })
 
@@ -242,4 +244,51 @@ test('automatic hits sustain the arm wave while the visor follows the newest hit
   feedback.tick(0.36)
   assert.equal(armEnergy(feedback.fb, true), 0)
   assert.equal(armEnergy(feedback.fb, false), 0)
+})
+
+test('a strike rotates with its wearer and a later armour hit leaves the fracture in place', () => {
+  const wave = new ShieldWave()
+  const root = { x: 4, y: 2, z: -1 }
+  const point = [4.25, 3.5, -1]
+  const out = []
+  wave.hit(point, root, 0)
+  wave.writeOrigin(out, { x: 7, y: 0, z: 3 }, Math.PI / 2, false)
+  assert.deepEqual(out, [7, 1.5, 2.75])
+  wave.breakAt(point, root, 0)
+  wave.hit(null, root)
+  wave.writeOrigin(out, { x: 7, y: 0, z: 3 }, Math.PI / 2, true)
+  assert.deepEqual(out, [7, 1.5, 2.75])
+})
+
+test('a local break produces one directional flinch and one discharge through confirmation', () => {
+  const point = [1.2, 1.45, 1], chest = [1, 1, 1]
+  const bursts = [], flashes = []
+  const world = {
+    flashSoldier: (...args) => flashes.push(args), shieldPop: (...args) => bursts.push(args),
+    chestOf: () => chest, setEffectsTime() {}
+  }
+  const feedback = new Feedback(world)
+  const events = new MatchEvents({
+    feedback, world, time: 0, match: { session: true, myId: 'me', view: {} },
+    player: { fovPunch: 0 }, controls: { rumble() {} }, sound: { play() {} }
+  })
+  const guess = feedback.predict.shot('enemy', { sh: 4 }, 8, { code: 'carbine' })
+  events.yourHitNow('enemy', guess, { code: 'carbine', point, dir: [0, 0, 1] })
+  events.handle({ name: 'hit', data: { by: 'me', to: 'enemy', code: 'carbine', broke: true } })
+  assert.deepEqual(flashes, [['enemy', 'pop', point]])
+  assert.deepEqual(bursts, [[chest, point]])
+})
+
+test('exposed helmet and body hits use different debris and marker shapes', () => {
+  const impacts = []
+  const game = {
+    world: { chestOf: () => null, flashSoldier() {}, impact: (p, kind) => impacts.push(kind) },
+    match: { view: {} }, feedback: {}, sound: { play() {} }
+  }
+  const events = new MatchEvents(game)
+  for (const flash of ['health', 'head']) {
+    events.yourHitNow('target', { marker: 'health', flash }, { code: 'smg', point: [0, 1, 2], dir: [0, 0, 1] })
+    assert.equal(game.feedback.hit.head, flash === 'head')
+  }
+  assert.deepEqual(impacts, ['flesh', 'head'])
 })

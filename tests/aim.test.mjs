@@ -198,3 +198,26 @@ test('a full turn tolerates small stick fluctuations but reversing starts fresh'
   assert.equal(stickLook(state, -1, 0, 1 / 60).x, -1)
   assert.deepEqual(stickLook(state, 0, 0, 1 / 60, { ...AIM, deadzone: 0 }), { x: 0, y: 0 })
 })
+
+test('a sustained stick turn covers the same angle with irregular frame times', () => {
+  function turn(steps) {
+    const state = {}
+    let angle = 0
+    for (const dt of steps) angle += stickLook(state, 1, 0, dt).x * dt
+    return angle
+  }
+  const expected = 1 + AIM.accelBoost * (1 - AIM.accelDelay - AIM.accelTime / 2)
+  for (const fps of [30, 50, 60, 90, 120]) {
+    assert.ok(Math.abs(turn(Array(fps).fill(1 / fps)) - expected) < 1e-9)
+  }
+  assert.ok(Math.abs(turn(Array(20).fill([0.012, 0.038]).flat()) - expected) < 1e-9)
+})
+
+test('friction eases back to full speed at the edge of a target', () => {
+  const edge = Math.atan(AIM.targetRadius / 10) * AIM.frictionScale
+  const sample = k => aimAssist({ mode: 'gamepad', eye, yaw: YAW_X + edge * k, pitch: 0, targets: [ahead] }).friction
+  assert.equal(sample(0.5), AIM.friction)
+  assert.ok(sample(0.8) > AIM.friction && sample(0.8) < sample(0.95))
+  assert.ok(sample(0.999) > 0.999)
+  assert.equal(sample(1.01), 1)
+})

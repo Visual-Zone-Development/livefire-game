@@ -33,6 +33,7 @@ export class Body {
     this.yaw = yaw
     this.pitch = 0
     this.vx = this.vy = this.vz = 0
+    this.#clearInputs()
     this.ground = true
     this.crouch = false
     this.sprinting = false
@@ -77,6 +78,7 @@ export class Body {
 
   /** Bring a body to rest where it stands (the round is over, or you're out): no speed, no sprint or slide. */
   stop() {
+    this.#clearInputs()
     this.vx = this.vz = 0
     this.sprinting = false
     this.sprintAgo = Infinity
@@ -94,6 +96,7 @@ export class Body {
    */
   push(vx, vy, vz) {
     if (this.clamber) return this
+    this.#clearInputs()
     this.lungeT = 0
     this.vx += vx
     this.vy = Math.max(this.vy, 0) + vy
@@ -103,6 +106,10 @@ export class Body {
     this.sprinting = false
     this.knockT = TUNING.move.knockTime
     return this
+  }
+
+  #clearInputs() {
+    this.ledgeT = this.jumpT = this.slidePressT = 0
   }
 
   step(c, dt, map) {
@@ -130,14 +137,23 @@ export class Body {
     this.sprinting = !!c.sprint && (c.mz ?? 0) > 0.3 && this.ground && !c.firing && this.slideT <= 0 && !this.crouch
     this.sprintAgo = this.sprinting ? 0 : this.sprintAgo + dt
 
-    if (c.crouchPressed) this.#tryStartSlide([fx, fz])
-    if (c.jump) this.#tryJump(map)
+    const M = TUNING.move
+    this.ledgeT = Math.max(0, this.ledgeT - dt)
+    // Buffer edges, never a held jump. A slide also needs crouch held at touchdown.
+    this.jumpT = c.jump && !c.bot ? M.jumpBuffer : Math.max(0, this.jumpT - dt)
+    this.slidePressT = c.crouchPressed && !c.bot && !this.ground
+      ? M.slideBuffer : c.crouch ? Math.max(0, this.slidePressT - dt) : 0
+    if (c.crouchPressed || (this.ground && this.slidePressT > 0 && !this.jumpT)) this.#tryStartSlide([fx, fz])
+    if (this.ground) this.slidePressT = 0
+    if (c.jump || this.jumpT > 0) this.#tryJump(map)
 
     if (this.slideT > 0) this.#stepSlide(dt)
     else this.#stepRun(c, dt, map, wish, wlen > 0.1)
 
     this.#moveHorizontal(c, dt, map, wish)
+    const supported = this.ground
     if (!this.clamber) this.#settleVertical(dt, map)
+    if (supported && !this.ground && !c.bot && !this.knockT) this.ledgeT = M.ledgeGrace
     if (this.sprinting) this.fromSprint = true
     else if (c.firing || (this.ground && this.slideT <= 0)) this.fromSprint = false
     return this
@@ -149,9 +165,10 @@ export class Body {
     k.t += dt
     const p = Math.min(1, k.t / TUNING.move.clamberTime)
     const rise = Math.min(1, p / 0.7)
-    this.y = k.y0 + (k.y1 - k.y0) * (1 - (1 - rise) ** 2)
+    this.y = k.y0 + (k.y1 - k.y0) * rise * rise * (3 - 2 * rise)
     if (p > 0.7) {
-      const f = (p - 0.7) / 0.3
+      const u = Math.min(1, (p - 0.7) / 0.3)
+      const f = u * u * (2 - u)
       this.x = k.x0 + (k.x1 - k.x0) * f
       this.z = k.z0 + (k.z1 - k.z0) * f
     }
@@ -169,6 +186,7 @@ export class Body {
 
   /** A melee lunge (melee.js): straight at the target for a moment, stopping short of them. */
   #startLunge(lunge) {
+    this.#clearInputs()
     this.lungeT = Math.min(TUNING.melee.lungeMaxTime, Math.max(0, lunge.dist) / TUNING.melee.lungeSpeed)
     this.lungeDir = lunge.dir
     this.slideT = 0
@@ -212,7 +230,8 @@ export class Body {
 
   /** Jump (also out of a slide), unless crouched under something. */
   #tryJump(map) {
-    if (!this.ground || (this.crouch && map.collides(this.x, this.y, this.z, TUNING.body.radius, TUNING.body.height))) return
+    if ((!this.ground && !this.ledgeT) || (this.low && map.collides(this.x, this.y, this.z, TUNING.body.radius, TUNING.body.height))) return
+    this.#clearInputs()
     this.vy = TUNING.move.jumpVel
     this.ground = false
     if (this.slideT > 0) this.#endSlide()
@@ -264,9 +283,14 @@ export class Body {
       }
     } else if (moving) {
       // Air control: steer, but don't build speed past what you jumped with (or a walk).
-      const cap = Math.max(this.speed, M.walk)
-      this.vx += wx * M.accelAir * dt
-      this.vz += wz * M.accelAir * dt
+      const speed = this.speed
+      const cap = Math.max(speed, M.walk)
+      // Help steer across the current trajectory without a forward speed boost.
+      const turn = !c.bot && !this.knockT && speed > 1
+        ? (this.vz * wx - this.vx * wz) / speed : 0
+      const accel = M.accelAir + M.airSteer * Math.abs(turn)
+      this.vx += wx * accel * dt
+      this.vz += wz * accel * dt
       const s = this.speed
       if (s > cap) {
         this.vx *= cap / s
@@ -325,6 +349,7 @@ export class Body {
     if (!(top > this.y + stepHeight) || top > reachTop) return false
     if (map.collides(px, top, pz, radius, height)) return false
     if (map.collides(this.x, top, this.z, radius, height)) return false // no headroom to rise
+    this.#clearInputs()
     this.clamber = { t: 0, y0: this.y, y1: top, x0: this.x, z0: this.z, x1: px, z1: pz, dir: [sx, sz] }
     this.vx = this.vz = this.vy = 0
     this.slideT = 0
@@ -345,9 +370,11 @@ export class Body {
       }
       this.ground = false
     }
+    // Integrate constant gravity over the frame using mean vertical velocity.
+    const vy = this.vy
     this.vy -= TUNING.move.gravity * dt
-    const ny = this.y + this.vy * dt
-    if (this.vy > 0 && map.collides(this.x, ny, this.z, radius, this.height)) {
+    const ny = this.y + (vy + this.vy) * 0.5 * dt
+    if (ny > this.y && map.collides(this.x, ny, this.z, radius, this.height)) {
       this.vy = 0
       return
     }

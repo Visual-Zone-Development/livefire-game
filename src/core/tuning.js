@@ -24,6 +24,10 @@ export const TUNING = {
     brakeGround: 150, // m/s² when shedding speed or reversing direction
     botAccel: 70, // navigation and waypoint braking are tuned for the original run-up
     accelAir: 18,
+    airSteer: 5, // extra lateral acceleration during a running jump
+    ledgeGrace: 0.075, // jump just after walking off an edge
+    jumpBuffer: 0.10, // accept a press just before touchdown
+    slideBuffer: 0.12, // crouch into a landing slide while still holding the button
     gravity: 16, // on players; grenades and ragdolls fall at objectGravity
     objectGravity: 22,
     jumpVel: 6.7, // about 1.4 m high, about 0.84 s in the air
@@ -114,7 +118,8 @@ export const TUNING = {
 
   // Guns in general (each gun's own numbers are in WEAPONS below).
   weapons: {
-    swapTime: 0.35, // seconds to swap guns or take one from a pad
+    swapTime: 0.35, // seconds to ready a heavy weapon
+    drawTime: { sidearm: 0.25, smg: 0.28, carbine: 0.30, scattergun: 0.32 },
     sprintSpread: 2, // × a gun's spread for a shot fired while sprinting
     pressBuffer: 0.12 // seconds a semi-auto press made while the gun is still cycling is kept, to fire the moment it's ready
   },
@@ -308,8 +313,8 @@ export const TUNING = {
 export const AIM = {
   deadzone: 0.07, // radial: below this the stick does nothing (a Controls setting changes it)
   curve: 1.85, // response exponent: fine control near the centre, speed at the edge
-  accelDelay: 0.22, // hold the stick fully over this long…
-  accelTime: 0.3, // …then turn speed ramps up over this long…
+  accelDelay: 0.15, // hold the stick fully over this long…
+  accelTime: 0.25, // …then turn speed ramps up over this long…
   accelBoost: 0.65, // …to this much faster (horizontal only), for quick 180s
   // The Look acceleration setting: × accelBoost (Normal is the numbers above).
   accelLevels: { off: 0, low: 0.5, normal: 1, high: 1.6 },
@@ -401,8 +406,8 @@ export const GRIPS = {
 /**
  * First-person feel: where the gun sits, and how it and the view kick. Recoil is visual: the
  * camera kicks and springs back, but your aim (and where shots go) doesn't move.
- * kick: [view pitch up (rad), random yaw (rad), gun push back (m), gun pitch up (rad)], shake: camera shake 0..1
- * roll: random gun roll (rad), side: random gun shove sideways (m). The gun's pitch, roll and side
+ * kick: [view pitch up (rad), yaw torque (rad), gun push back (m), gun pitch up (rad)], shake: camera shake 0..1
+ * roll: gun roll (rad), side: gun shove sideways (m). The gun's pitch, roll and side
  * spring back with a little overshoot (spring.js wobble), so each shot has weight.
  */
 export const FEEL = {
@@ -420,6 +425,7 @@ export const FEEL = {
   hip: [0.17, -0.21, 0.5], // where the right hand holds the grip, relative to the eye (rig units)
   // Zoomed (Sidearm, Carbine, Longshot): the gun drops a little and is hidden past this much zoom,
   // as in Halo, so the optic never blocks the view; the HUD draws the zoomed reticle.
+  zoomRate: 16, // shared by the lens, scope overlay and gun raise
   adsHide: 0.55,
   // Halo-style zoom (hud.js drawScope): a clear circle of radius r (px at 1280×800), everything
   // outside dimmed to `dim` (0..1 black). The 2× guns keep the scene readable around the circle; the
@@ -449,14 +455,14 @@ export const FEEL = {
   throwGun: { drop: 0.04, pitch: 0.1 }, // how far the gun dips (rig units) and tips (rad) while you throw: it stays up, only the left hand leaves it
   heldNadeBloom: 0.15, // the band of the grenade in your hand in the glow pass (1 in the world): right by the eye, a full glow floods the screen
   // How stiff each of the viewmodel's springs is (spring.js; higher settles faster).
-  springs: { view: 352, push: 510, gun: 470, sway: 90, dip: 195, zoom: 300, pose: 110, sprintExit: 320, ready: 2304 },
+  springs: { view: 352, push: 510, gun: 470, sway: 90, dip: 195, pose: 110, sprintExit: 320, ready: 2304 },
   gunWobble: 0.57, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
   // Stride clock in radians per second. Weapon-specific amplitudes live in first-person-feel.js.
   bob: { rate: 6, perSpeed: 0.9, fullAt: 9.5 },
   recoil: {
-    smg: { gunSpring: 1050, kick: [0.006, 0.004, 0.036, 0.062], roll: 0.017, side: 0.0025, shake: 0.05 },
-    sidearm: { gunSpring: 850, kick: [0.028, 0.006, 0.082, 0.34], roll: 0.056, side: 0.01, shake: 0.35 },
-    carbine: { gunSpring: 940, kick: [0.006, 0.002, 0.026, 0.05], roll: 0.012, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
+    smg: { gunSpring: 1050, pushSpring: 1450, kick: [0.006, 0.004, 0.052, 0.073], roll: 0.017, side: 0.0025, shake: 0.05 },
+    sidearm: { gunSpring: 950, pushSpring: 920, kick: [0.023, 0.006, 0.102, 0.36], roll: 0.056, side: 0.01, shake: 0.35 },
+    carbine: { gunSpring: 940, pushSpring: 1250, kick: [0.006, 0.002, 0.038, 0.053], roll: 0.012, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
     scattergun: { kick: [0.05, 0.01, 0.145, 0.42], roll: 0.079, side: 0.018, shake: 0.7 },
     longshot: { kick: [0.06, 0.008, 0.162, 0.37], roll: 0.055, side: 0.014, shake: 0.8 },
     // the gun's own kick is its firing clip (fp-clips.js HAMMER_FIRE); the springs add the view's jolt and a little shake on top

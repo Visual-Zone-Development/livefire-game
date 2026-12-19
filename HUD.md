@@ -1,50 +1,16 @@
-# Livefire: visor HUD
+# Livefire visor HUD
 
-The HUD is projected onto the inside of your helmet visor. It should feel like part of the soldier, not like a web page laid over the game. It's meant to be a big step up from Vantage's HUD, which draws flat, rounded 2D panels with drop shadows on a canvas.
+## Layout A
 
-| | Vantage today | Livefire |
-|---|---|---|
-| Look | Flat rounded rectangles, drop-shadow text | The cover-art look, shared with the menus: white marks and type, the cover's orange-red as the accent, a few frosted-glass plates with angled edges (top band, vitals, ammo), angled shield and health segments |
-| Motion | Static | Sways a little with your look and movement. Reacts to damage, shield breaks and round events |
-| Shields | A bar | One continuous bar at the top centre, as in Halo 5 and Infinite, with a light that runs along it while the recharge waits, a recharge glint, a break blink and a visible hold while you sprint; the visor edge itself crackles, warns and flashes |
-| Team info | Scores | Halo 5 Breakout's scoreboard, bottom left: a helmet per player (an ✕ once dead) and each team's rounds won in a solid square. No teammate names or health (decided, owner, 2026-11-17) |
-| Hit feedback | One hit marker | Four markers (shield, health, shield break, kill) and damage-direction arcs with a second stroke for health damage; the hit also shows on the soldier you shot. No damage numbers (owner, 2026-11-18) |
-| States | Mid-match only | Pre-round splash, last one standing, spectating, round won / lost, match point |
+The HUD uses a minimum 1280 × 800 drawing space and expands to fit the window. The reticle stays on the aim axis. Impact and look sway affect the outer instruments. Damage tint and cracks draw behind them.
 
-The mockups in `concept/hud/` (an HTML file for each state, and the PNG it renders to over `concept/fp-view.png`) show the earlier arc-and-cards direction; the layout below, Direction C, replaced it. The game itself (`src/hud/`) is the reference until they're redrawn.
+- **Top centre** — One continuous shield bar with a slim health line. Recharge sweeps across the bar. Low shields turn amber, a break turns the bar red and throws fragments down. Reduced shake hides the fragments and waiting sweep.
+- **Lower left** — The circular tracker rotates with the player and shows the map name. Gold contacts are nearby teammates. Red contacts are moving opponents within 18 horizontal metres, including behind cover. Standing still or crouch-walking conceals opponents. Sliding reveals them. Only living players in a live round have radar.
+- **Bottom centre** — Team scores flank the timer, Red left and Blue right. Bars show progress toward the score limit. A short underline identifies your team. Breakout adds the round and remaining helmets. The range omits scores.
+- **Lower right** — The current weapon silhouette, magazine and reserve float above a divider with grenade icons and the backup weapon below. Weapon names appear briefly on a switch. Reload and empty prompts replace the counts.
 
-## Layout (1280×800 reference, safe area 48 px)
-**The game fills the window** (owner, 2026-12-06; no bars at the sides). The drawing space is at least 1280 × 800 and grows to the window's shape: 1422 × 800 at 16:9, 1280 × 960 at 4:3. Everything is placed from the edge or centre it belongs to (`W`, `H`, `CX`, `CY` in `src/hud/canvas.js`, which are live): the score, compass and arch from the centre line, the ammo plate and kill feed from the right edge, the arch, ammo and rim from the bottom, menus from the left. The Tab scoreboard and the round splashes stay a 1280 × 800 block in the middle. Sizes never stretch. The positions below are for 1280 × 800.
+## Combat feedback
 
-
-Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu design canvas (https://claude.ai/artifact/NH46C1yS2Hvpemi6x8uKnU), drawn from the concept art. It replaces the 2026-11-20 layout (shield bar top centre, scoreboard bottom left). The compass and the score sit on the visor's brow, the shield is an arch of segments low in the middle, and the middle of the screen holds only the reticle. Thin visor lines frame the corners.
-
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│ ╭──                         N    ◆                                 ──╮  ⏸  │
-│ │              ╶─┴──┴──┴──┴──▾──┴──┴──┴──┴─╴  compass                │      │
-│           ✕ ⛑ ⛑ ⛑ [2]    1:54    [1] ⛑ ⛑ ✕ ✕          kill feed ▸         │
-│                         ROUND 4                                            │
-│                                                                            │
-│                              ( ◆ )   reticle                               │
-│                                                                            │
-│                  [prompt: Hold (X) to take Carbine]                        │
-│                          SHIELD LOW                                        │
-│ │                  ▁▂▃▄▅▆▇▇▇▇▇▇▇▆▅▄▃▂▁  shield arch       ║║║║║  144  31    │
-│ ╰──                   ▬▬▬  ▬▬▬  ▬▬▬   health        ──╯ ◉◉  ▸sidearm SMG  │
-└────────────────────────────────────────────────────────────────────────────┘
-```
-
-## Elements
-- **Vitals** (low centre; `drawVitals` in `src/hud/vitals.js`, sizes in `ARC`), drawn as on the design canvas:
-  - **Shield:** an arch of 20 segments about 440 px wide and 16 px tall, its top 680 px down, under a pale-cyan hairline. Lit segments are pale cyan-white (`#c9f1ff`) with a soft glow and a fine dark outline, and fill from the left; spent ones are faint. A light shade sits behind the arch so it reads over a white floor (the canvas has none). The last lit segments flash white where you're hit.
-  - **Recharge waiting** (Halo 5's cue): a soft light runs along the lit segments from the full end to the empty end, over and over, until the recharge starts.
-  - **Recharging:** the leading segment is white with a stronger glow as it fills.
-  - **While sprinting:** the segments dim to 50% and "RECHARGE HELD" appears under the arch.
-  - **Low shield (≤ 30%):** the segments turn amber and pulse; "SHIELD LOW" under the arch.
-  - **Shield break:** the empty segments blink red twice and 34 pale shards fly up from the arch, tumbling and fading over 0.9 s (`breakShards`, sizes in `BREAK`; the same every time, so it reads as drawn). Then "SHIELD DOWN", with red segments and two amber warning triangles either side of the word, until it recharges.
-  - **Health:** three thin amber segments inside the arch (7 px tall), always shown since 0.30.2, as on the canvas (they used to appear only once you were hurt). What's lost stays as a faint amber ghost. At a third or less they turn red and pulse, with "HEALTH LOW", which takes the status line over the shield's words, because health is what kills you.
-  - **Status words** are white, 24 px, on a dark chip outlined in the status colour, tucked under the middle of the arch.
 - **Visor feedback** (full screen, Halo's language; `drawVisorFx` in `src/hud/visor.js`):
   - **Shield hit:** a cyan glow and an electric crackle on the visor edge, on the side the shot came from (0.35 s).
   - **First-person arms** show a cyan cell pattern running from fingers to cuffs on impact and back toward the fingers at full charge. Rapid hits sustain the pulse while the visor reacts to each new direction. Reduced shake lowers the arm effect to 35% strength.
@@ -54,24 +20,11 @@ Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu d
   - **Health hit:** red edges close in and the picture darkens a little (0.6 s).
   - **Shield full again:** one cyan pulse around the visor frame.
   - The sounds that go with each are in [SOUND.md](SOUND.md).
-  - **Ready:** solid visor cyan.
-  - **Recharging:** outlined, with a bar filling over the 3 s cooldown.
-  - **Ready again:** a soft tick ([SOUND.md](SOUND.md)).
-- **No motion tracker** (decided): you find enemies by sound, death pings and team pings. Nothing on the HUD shows enemies you can't see.
-- **Scoreboard** (top centre, under the compass; `drawScoreboard` in `src/hud/scoreboard.js`, sizes in `SCORE`), at the design canvas's sizes and colours (owner, 2026-12-07: "make it match the sizing, color, etc"). No plate behind it: each mark has its own fine dark halo.
-  - **Clock** in the middle, 36 px, 93 px down: the time left, amber at 0:30 and red at 0:10; the countdown in the pre-round. "ROUND 4" under it in 20 px spaced capitals at 72% white, or "FIRST TO 5" in the pre-round. That label is the one piece of HUD text under the 26 px floor, as on the canvas; it still grows with the text-size setting.
-  - **Red on the left, Blue on the right**, always, so a side means a team: the team's rounds won as a number in a solid 34 px square of its colour, then a 20 px helmet per player counted outward, which turns into an ✕ when they die. Your team has a thin line under its helmets.
-  - On the Shooting Range it shows "SHOOTING RANGE" and nothing else.
-  - A mode that scores differently (kills to a limit, a bomb timer) draws its numbers in the same three places.
-  - **No teammate cards** (decided, owner, 2026-11-17): the HUD doesn't show teammates' names, shields or health.
-- **Compass** (on the brow; `src/hud/compass.js`, sizes in `COMPASS`): a hairline arc in pale cyan (`#a8ecff`) whose top is 44 px down, showing 60° either side of where you face, with a tick every 6° (taller every 30°) and N, E, S and W above it in 20 px (north is +z on the map plans). A cyan diamond under the arc marks each teammate still up, and a larger red one your killer's position while the death ping lasts; one behind you rests at the nearer end. It never shows an enemy you haven't been killed by (no motion tracker). While you spectate, it is the compass of whoever you are watching. It sits above the safe margin, as on the canvas; the score under it is inside.
-- **Visor frame** (`src/hud/frame.js`): a thin pale-cyan curve in each corner with two short ticks beside it, with a soft glow, and the helmet's lower rim: a dark sliver along the bottom edge that dips in the middle. Decoration only, so it sits outside the safe margin.
-- **Core marker:** *removed with the Core* (DESIGN.md, owner's call 2026-11-20). It was a diamond in the world with its distance, coloured by who held it, clamped to the screen edge when off-screen.
 - **Reticles:** one per weapon, so you can tell what's in your hands without looking down. The shapes are the Concept set (owner's pick, 2026-12-06): brackets round a diamond, in pale cyan (`reticle`). Since 0.21.1 (owner, 2026-12-05: like the concept HUD) each is thin and small: 1.8 px lines over a 1 px dark halo so it still reads on the white walls, about 60% of its old size. It opens up with spread (bloom) and turns red over an enemy in range: since 0.41.0, as in Halo, only within the gun's aim-assist range (`reticleRange` in `src/core/weapons.js`; the Hammer, with no assist, within `AIM.redRange`). Since 0.29.0 it also turns green (`friend`) over a teammate, opens wide and fades to 40% while you sprint (you can't fire), and two red chevrons close in from the sides when a melee would lunge; it eases between these over 0.09 s (`STATES`). Sizes and line weights are `RETICLE` and `SHAPES` at the top of `src/hud/reticles.js`.
 
   | Weapon | Reticle | Why |
   |---|---|---|
-  | SMG | two brackets round a solid diamond | an area weapon: the brackets are where the spray goes |
+  | SMG | four arcs around a small centre point | an area weapon: the brackets are where the spray goes |
   | Sidearm | an open diamond and four ticks | precision: the ticks kick apart on each shot and close as you settle |
   | Carbine | tighter brackets, a solid diamond, a tick above and a chevron below | precision bursts, battle-rifle style |
   | Scattergun | four wide arcs round an open diamond | anything inside them gets hit |
@@ -91,12 +44,6 @@ Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu d
   - **Shown as you fire** (2026-12-09, owner: "hard to tell you are hitting them, compared to a game like halo"): your own aim decides the marker, its tick and any shield break at once (`src/match/hit-predict.js`, which keeps each target's shield as your shots take it off); the host's reply only upgrades it, to a kill or to a break it saw that you didn't. Nothing shows on a target under a spawn shield. The guess never says kill.
 - **No damage numbers** (removed 2026-11-18, owner's call): the hit markers and the hit on the soldier's body say what happened.
 - **Damage direction** uses a red arc 122 px from the sight. It points toward the incoming shot as you turn and fades over one second. Health damage adds a second amber stroke. The arcs narrow when fire comes from multiple directions.
-- **Ammo** (bottom right; `src/hud/ammo.js`): a compact two-row plate, about 270 × 122 px (it was 360 × 194; owner, 2026-12-02: it took up too much space).
-  - **Row 1:** the rounds in the magazine as one big 62 px number (the canvas's size, since 0.31.0: it is the number you read most), the reserve at 28 px and dimmer beside it, and the magazine on the left as ticks, one per round (bursts grouped in threes); a magazine of more than 24 rounds is a level gauge in quarters instead, because 48 ticks were a grey smear.
-  - **Row 2:** your grenades, the other weapon as a small dim silhouette, and the gun in your hands as its silhouette (rendered from the real model by `tools/blender/icons.py`). On a switch the new one slides in from the right over 0.22 s.
-  - **The gun's name** is not on the plate: it shows above it for 1.8 s after a switch, when you need it.
-  - The number turns amber at 25% and red when empty. An empty magazine reloads by itself when you pull the trigger, so there is no reload prompt; while reloading the row reads "RELOADING", and with nothing left in reserve, "NO AMMO".
-  - The plate grows only as far as its numbers need at a large text size.
 - **Grenades:** 2 grenade shapes in white (orange dots read as Red team), outlined once thrown.
 - **Prompts** (centred, above the bottom band):
   - These show the real button for the input you're using right now, from the kit's `prompts.js` glyphs. They never hard-code a button name.
@@ -114,9 +61,10 @@ Layout A, "Visor arc", chosen by the owner on 2026-12-06 from the HUD and menu d
 - **Full scoreboard** (hold Tab / Select; `drawRoster` in `src/hud/roster.js`): a near-opaque glass panel with the accent edge, every player by team then kills. Its foot shows the round, each team's rounds won and the time left. It follows the text size. While it is held, the corner scoreboard, the ammo plate and the kill feed give way to it. The pause screen hides the match HUD altogether.
 
 ## On the soldier you hit (src/render/soldiers.js, src/render/shield-shell.js)
-- **Shield hit:** a shell lights over the soldier's whole body, just outside it, in their shield's colour: bright at its edges, faint across its face, so the soldier shows through. It is faint on a full shield and brighter the lower the shield, and fades over 0.3 s; the soldier glows in the same colour, which reads across the map. Under 30% shield it flickers until the shield recharges. Blue sparks fly where the shot landed, and a crackling zip is heard there.
-- **Shield break:** the shell flashes white, swells out and fades over 0.35 s, with shards and arcs flung from the chest (bigger the farther away, so a break across the map still reads) and a burst of light. A glass pop is heard loud at the target.
-- **No shield:** no shell at all. Hits throw dark red-orange sparks and a dark puff, heavy and falling, with a dull thud: a broken shield is plain at a glance. A flinch plays: the soldier's own hit reaction on the upper body, over their running legs.
+- **Shield hit** — A bright contact and a fading secondary ripple follow the soldier through movement and turns. As charge drops, more cell edges light up. Below 30% the shield flickers between hits.
+- **Shield break** — A brief white silhouette fractures outward from the final strike over 0.28 seconds. The torso anchors the main shower of shards. Arcs start at the strike when known.
+- **Exposed armour** — Body hits throw falling red-orange sparks, helmet hits throw bright gold sparks and add a thin ring to the marker. The upper body flinches while the legs keep moving.
+- **Crossfire** — Local Scattergun pellets share one visual impact per target, prioritizing a helmet contact. Compact graphics skip the extra armour smoke and delayed break fragments.
 - **Without a GPU** (the light tier), the body itself takes the tint and an outline (thicker far away) in place of the shell and glow, as before. Numbers in `TUNING.hitFeel`.
 
 ## Full-screen states
@@ -150,7 +98,7 @@ Drawn by `src/hud/ui.js` over the kit's menus (which still handle every input), 
 | `visor` | `#f4f6fa` | default HUD lines, text and reticles (white; it was cyan `#7fe9ff` until the cover-art pass) |
 | `visor-dim` | `#f4f6fa` at 50% | inactive / background lines, labels |
 | `accent` | `#ff5a3c` | grenades, RELOADING, your kill-feed lines, prompt edges (the menus' accent) |
-| `glass` | `#0a0f18` at 55%, 1.5 px white 16% edge | the plates under the top band, vitals and ammo; kill-feed and prompt chips |
+| `glass` | `#0a0f18` at 55%, 1.5 px white 16% edge | prompts; kill-feed and prompt chips |
 | `shield` | `#dbe9ff` | shield segments, shield hit markers; the visor's shield crackle and flash stay cyan-blue (the shield is blue energy on the cover) |
 | `health` | `#ffb347` | health bars, low shield, health hit markers |
 | `danger` | `#ff4d5e` | low ammo, timer ≤ 10 s, enemy marker |
@@ -158,7 +106,7 @@ Drawn by `src/hud/ui.js` over the kit's menus (which still handle every input), 
 | `reticle` | `#d9f6ff` | the reticle at rest |
 | `energy` | `#9fe4ff` | lit shield segments |
 | `frame` | `#a8ecff` at 70% | the visor frame |
-| `line2` | `#a8ecff` | the compass's arc, ticks, letters and teammate diamonds |
+| `line2` | `#a8ecff` | pale visor accents |
 | `team-red` | `#ff5a3c` | Red team (brighter) |
 | `team-blue` | `#2f6bff` (text `#5f8dff`) | Blue team (darker) |
 | `pickup-gold` | `#ffc845` | pickup prompts and pads |

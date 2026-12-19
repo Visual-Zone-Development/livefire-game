@@ -148,13 +148,17 @@ export class Effects {
   impact(p, kind, normal = null, incoming = null) {
     const pos = toVector(p)
     const n = normal ? toVector(normal) : null
-    if (kind === 'shield') this.#burst('shield', pos, 18, { speed: [1.5, 4.5], size: [0.03, 0.07], life: [0.15, 0.3], spread: 0.9 })
+    // Bias debris out of the struck surface, with a little lift. Compact
+    // mode keeps the streaks but skips the overlapping smoke sheets.
+    const sprayOut = incoming && kind !== 'wall'
+      ? new Vector3(-incoming[0] * 0.65, 0.36 - incoming[1] * 0.65, -incoming[2] * 0.65) : null
+    if (kind === 'shield') this.#burst('shield', pos, 14, { speed: [1.8, 4.6], size: [0.025, 0.056], life: [0.075, 0.18], dir: sprayOut, spread: 0.78, streak: true })
     else if (kind === 'flesh') {
-      this.#burst('flesh', pos, 16, { speed: [2.5, 6.5], size: [0.045, 0.08], life: [0.12, 0.28], gravity: 14, spread: 0.9, streak: true })
-      this.#puffs('smoke', pos, 2, { life: [0.35, 0.6], size: [0.25, 0.4], speed: [0.4, 0.9], spread: 0.5, tint: 0.22, pool: 'flesh-puff' })
+      this.#burst('flesh', pos, 13, { dir: sprayOut, speed: [2.5, 6.5], size: [0.045, 0.08], life: [0.12, 0.28], gravity: 14, spread: 0.9, streak: true })
+      if (!this.compact()) this.#puffs('smoke', pos, 2, { life: [0.35, 0.6], size: [0.25, 0.4], speed: [0.4, 0.9], spread: 0.5, tint: 0.22, pool: 'flesh-puff' })
     }
     else if (kind === 'health') this.#burst('health', pos, 12, { speed: [3, 7], size: [0.04, 0.07], life: [0.1, 0.22], gravity: 9, spread: 0.8, streak: true })
-    else if (kind === 'head') this.#burst('head', pos, 18, { speed: [3, 8], size: [0.05, 0.08], life: [0.12, 0.26], gravity: 6, spread: 1, streak: true })
+    else if (kind === 'head') this.#burst('head', pos, 18, { dir: sprayOut, speed: [3, 8], size: [0.05, 0.08], life: [0.12, 0.26], gravity: 6, spread: 1, streak: true })
     else {
       // Hot streaks bounce out first, heavier chips drop through the lingering dust.
       if (!this.compact()) this.#burst('dust', pos, 5, { speed: [1.3, 3.2], size: [0.025, 0.058], life: [0.24, 0.46], gravity: 13, dir: n, spread: 0.52, pool: 'wall-chip' })
@@ -170,7 +174,7 @@ export class Effects {
    * A shield breaking: shards and arcs flung out and a burst of light; the body itself flashes
    * (soldiers.js 'pop', then crackles). No ring and no glowing ball around it (issue #5: like Halo).
    */
-  shieldPop(p) {
+  shieldPop(p, point) {
     const pos = toVector(p)
     // Far away the shards are drawn bigger, so a pop across the map still reads as one.
     const cam = this.scene.activeCamera?.globalPosition
@@ -180,8 +184,8 @@ export class Effects {
     const shards = this.#burst('shard', pos, 34, { speed: [2, 6], size: [0.04, 0.11], life: [0.3, 0.65], gravity: 6, dir: new Vector3(0, 0.2, 0), spread: 1, colors: [new Color4(0.9, 1, 1, 1), new Color4(0.35, 0.8, 1, 1)], pool: 'pop-shard' })
     shards.minSize = 0.04 * far
     shards.maxSize = 0.11 * far
-    this.#burst('shard', pos, 26, { speed: [4, 9], size: [0.03, 0.05], life: [0.25, 0.45], gravity: 2, spread: 1, streak: true, colors: [new Color4(1, 1, 1, 1), new Color4(0.5, 0.9, 1, 1)], pool: 'pop-arc' })
-    this.#timeline.after(0.085, () => {
+    this.#burst('shard', point ? toVector(point) : pos, 26, { speed: [4, 9], size: [0.03, 0.05], life: [0.25, 0.45], gravity: 2, spread: 1, streak: true, colors: [new Color4(1, 1, 1, 1), new Color4(0.5, 0.9, 1, 1)], pool: 'pop-arc' })
+    if (!this.compact()) this.#timeline.after(0.085, () => {
       for (const side of [-1, 1]) {
         const shoulder = pos.add(new Vector3(0, side * 0.34, 0))
         this.#burst('shield', shoulder, 14, { speed: [2, 5], size: [0.025 * far, 0.057 * far], life: [0.15, 0.34], dir: new Vector3(0, side * 0.35, 0), gravity: 4, spread: 0.95, streak: true, pool: 'pop-split' })

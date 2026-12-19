@@ -28,6 +28,7 @@ export class ShieldWave {
   mode = 0
   phase = 0
   rising = false
+  stress = 0
 
   sync(before, after, alive) {
     if (!alive || after < before) {
@@ -40,10 +41,27 @@ export class ShieldWave {
     }
   }
 
-  hit(point, root) {
+  hit(point, root, yaw = 0) {
+    this.yaw = yaw
     this.mode = point ? 1 : 0
     this.phase = 0
     if (point) this.offset = [point[0] - root.x, point[1] - root.y, point[2] - root.z]
+  }
+
+  // Store the break separately. A follow-up armour hit can arrive before
+  // the last cells have detached and must not move the fracture origin.
+  breakAt(point, root, yaw = 0) {
+    this.breakYaw = yaw
+    this.breakOffset = point ? [point[0] - root.x, point[1] - root.y, point[2] - root.z] : [0, 1.14, 0]
+  }
+
+  writeOrigin(out, root, yaw, breaking) {
+    const offset = breaking ? this.breakOffset : this.offset
+    const angle = yaw - (breaking ? this.breakYaw : this.yaw)
+    const c = Math.cos(angle), s = Math.sin(angle)
+    out[0] = root.x + offset[0] * c + offset[2] * s
+    out[1] = root.y + offset[1]
+    out[2] = root.z + offset[2] * c - offset[0] * s
   }
 
   advance(dt) {

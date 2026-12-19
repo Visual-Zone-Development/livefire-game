@@ -182,8 +182,8 @@ export class WeaponHardware {
     this.screen.position.z = INSTRUMENTS[this.code].at[2] / 1000 + offset
   }
 
-  update(ammo, reload, age) {
-    if (this.bolt) this.bolt.position.z = 0.019 - 0.038 * actionTravel(this.code, age, ammo, reload)
+  update(ammo, reload, age, dt) {
+    if (this.bolt) this.bolt.position.z = 0.019 - 0.038 * actionTravel(this.code, age, ammo, reload, dt)
     if (this.painted && ammo === this.ammo) return
     this.painted = true
     this.ammo = ammo

@@ -6,6 +6,9 @@
 //   traceShot(origin, dir, range, targets, map)     → { id, t, head } | null
 import { WEAPONS, LOADOUT, TUNING, AIM } from './tuning.js'
 
+// Gameplay and the hands share a draw clock, including weapons taken from pads.
+export const drawTime = code => TUNING.weapons.drawTime[code] ?? TUNING.weapons.swapTime
+
 /** One gun you carry: its ammo and where it is in its fire / burst / reload cycle. */
 export class Weapon {
   constructor(code) {
@@ -132,17 +135,17 @@ export class Arsenal {
       w.reserve = Math.max(0, Math.min(w.def.reserve, ammo.reserve ?? w.def.reserve))
     }
     this.slots[this.active] = w
-    this.swapT = TUNING.weapons.swapTime
+    this.swapT = drawTime(this.current.code)
     return dropped
   }
 
   /** One tick: swap if asked, then run the gun in hand. Returns how many shots left the barrel. */
   tick(dt, controls = {}) {
-    this.swapT = Math.max(0, this.swapT - dt)
+    this.swapT = this.swapT - dt < 1e-9 ? 0 : this.swapT - dt
     if (controls.swap && this.swapT <= 0) {
       this.current.holster()
       this.active = 1 - this.active
-      this.swapT = TUNING.weapons.swapTime
+      this.swapT = drawTime(this.current.code)
     }
     return this.current.tick(dt, controls, this.swapT <= 0)
   }

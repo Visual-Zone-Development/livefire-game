@@ -21,6 +21,7 @@
 // A track is a list of keys [t, value], eased (smoothstep) from one key to the next and held before the
 // first and after the last. A value is a number or a list of numbers; a `show` track steps instead.
 import { reloadPose as sharedReload, RELOAD_BEATS } from './fpanim.js'
+import { WEAPONS } from '../core/tuning.js'
 import { clamp01 } from '../core/math.js'
 
 const smooth = (t) => {
@@ -267,6 +268,13 @@ export function firePose(t, code) {
   return out
 }
 
+// Receiver movement follows the same contact times as the reload sounds.
+// Use seconds for the mechanical impacts so a long reload still clicks shut.
+function impulse(age) {
+  if (age <= 0 || age >= 0.105) return 0
+  return age < 0.03 ? smooth(age / 0.03) : smooth((0.105 - age) / 0.075)
+}
+
 const REST = { yaw: 0, pitch: 0, roll: 0, drop: 0, side: 0, push: 0, toMag: 0, grab: ZERO, handOff: ZERO, handTurn: ZERO, handFlat: 0, handTwist: 0 }
 
 export function reloadPose(r, code) {
@@ -280,14 +288,20 @@ export function reloadPose(r, code) {
     parts[name] = { pos: p.pos ? sampleTrack(p.pos, r) : ZERO, rot: p.rot ? sampleTrack(p.rot, r) : ZERO, show: p.show ? stepTrack(p.show, r) : null }
   }
   const toMag = sampleTrack(clip.hand.toMag, r)
+  // The launcher already has a separate latch and two-handed shove.
+  const duration = code === 'hammer' ? 0 : WEAPONS[code].reload
+  const release = impulse((r - clip.beats[0][1]) * duration)
+  const seat = impulse((r - clip.beats[1][1]) * duration)
+  const lock = impulse((r - clip.beats[2][1]) * duration)
+  const weight = code === 'sidearm' ? 1.2 : code === 'longshot' ? 0.72 : 1
   const off = clip.hand.off ? sampleTrack(clip.hand.off, r) : ZERO
   return {
     yaw: sampleTrack(g.yaw, r),
-    pitch: sampleTrack(g.pitch, r),
-    roll: sampleTrack(g.roll, r),
+    pitch: sampleTrack(g.pitch, r) + weight * (0.024 * release - 0.018 * seat + 0.015 * lock),
+    roll: sampleTrack(g.roll, r) + weight * (0.035 * release - 0.028 * seat),
     drop: sampleTrack(g.drop, r),
     side: sampleTrack(g.side, r),
-    push: sampleTrack(g.push, r),
+    push: sampleTrack(g.push, r) + weight * (0.009 * seat - 0.012 * lock),
     toMag,
     grab: sampleTrack(clip.hand.grab, r),
     // the hand holds the clip: it goes where the clip goes, plus its own moves

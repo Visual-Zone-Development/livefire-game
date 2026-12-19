@@ -20,7 +20,7 @@ export function counterState(code, ammo) {
 
 // Short rearward stroke, then a slower return. Longshot opens on the
 // chamber sound. An empty action stays open until the reload's chamber beat.
-export function actionTravel(code, age, ammo, reload) {
+export function actionTravel(code, age, ammo, reload, dt = 0) {
   const duration = INSTRUMENTS[code].cycle
   if (!duration) return 0
   if (reload >= 0) {
@@ -29,6 +29,9 @@ export function actionTravel(code, age, ammo, reload) {
     return pull * Math.max(0, Math.min(1, (close - reload) / 0.05))
   }
   const t = (age - (code === 'longshot' ? 0.19 : 0)) / duration
+  // A phone frame can span the entire rearward stroke. Show its peak once
+  // when crossed, then resume the normal return on the next frame.
+  if (t >= 0.28 && t - dt / duration < 0.28) return 1
   if (age < 0 || t >= 1) return ammo === 0 ? 1 : 0
   if (t <= 0) return 0
   if (t < 0.28) return Math.sin(t / 0.28 * Math.PI / 2)

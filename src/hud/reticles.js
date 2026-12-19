@@ -14,7 +14,7 @@ export const RETICLE = { line: 1.8, halo: 1, haloColour: 'rgba(5,10,18,0.55)', d
  * radius, half: half the angle each bracket spans (degrees), d: the centre diamond's half-size.
  */
 export const SHAPES = {
-  smg: { r: 14, open: 10, half: 42, d: 2.2 }, // two brackets and a solid diamond
+  smg: { r: 20, open: 10, half: 34, d: 1.8 }, // broken ring and a fine centre point
   sidearm: { d: 6, from: 10, to: 15, open: 12 }, // an open diamond and four ticks
   carbine: { r: 12, open: 9, half: 30, d: 2.2, tick: 5, chevron: 5 }, // tighter brackets, a top tick and a burst chevron
   scattergun: { r: 27, open: 8, half: 25, d: 3 }, // four wide arcs round an open diamond
@@ -200,7 +200,7 @@ export function drawReticle(ctx, code, bloom, zoomed) {
     both(ticks(g, g + S.low, [90]))
     dot(R.dot * 0.85)
   } else {
-    both(arcs(S.r + bloom * S.open, S.half, [0, 180]))
+    both(arcs(S.r + bloom * S.open, S.half, [0, 90, 180, 270]))
     diamond(S.d, true)
   }
   if (zoomed) {

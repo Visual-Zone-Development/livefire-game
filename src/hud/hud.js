@@ -1,12 +1,6 @@
-// The visor HUD (HUD.md, layout A), drawn on the 2D canvas over the 3D world at 1280×800: the
-// compass and the score on the brow, the shield arch low in the middle, ammo bottom right, the kill
-// feed top right. Thin glowing visor lines; every label ≥ 26 px (scaled by Settings text size).
-// Each piece is its own file in src/hud/; this one draws them in order.
-//
-//   drawHud(ctx, d)   d is assembled by game.js each frame (see the fields each piece reads)
+// Livefire visor. Keep the centre clear for sights and combat feedback.
 import { drawAmmo } from './ammo.js'
-import { drawCompass } from './compass.js'
-import { drawFrame } from './frame.js'
+import { drawTracker } from './tracker.js'
 import { CX, H, HUD, font, slant, text } from './canvas.js'
 import { drawFeed } from './feed.js'
 import { drawMarkers } from './markers.js'
@@ -19,6 +13,8 @@ import { drawVitals } from './vitals.js'
 
 export function drawHud(ctx, d) {
   const ts = d.ts ?? 1
+  // Keep readouts legible through damage tint and fractured glass.
+  if (d.me?.al) drawVisorFx(ctx, d)
   ctx.save()
   // Only the visor moves. Keep sights and world-space indicators on the aim axis.
   if (!d.reduced) {
@@ -27,8 +23,7 @@ export function drawHud(ctx, d) {
     ctx.translate(x, y + 3 * impact * impact)
   }
 
-  drawFrame(ctx)
-  if (!d.roster) drawCompass(ctx, d)
+  if (!d.roster && d.contacts) drawTracker(ctx, d)
   if (d.me?.al) {
     drawVitals(ctx, d)
     if (!d.roster) drawAmmo(ctx, d)
@@ -59,7 +54,6 @@ export function drawHud(ctx, d) {
   ctx.restore()
 
   // Full-screen moments (not swayed).
-  if (d.me?.al) drawVisorFx(ctx, d)
   if (d.splash) drawSplash(ctx, d)
   if (d.spectating) drawSpectating(ctx, d)
 }
