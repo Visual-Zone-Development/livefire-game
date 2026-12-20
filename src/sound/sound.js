@@ -13,6 +13,7 @@
 
 import { Announcer } from '../core/announcer.js'
 import { AudioClock } from './keep-alive.js'
+import { guardOutput } from './master.js'
 import { Mixer } from './mixer.js'
 import { EVENTS, LOOPS } from './events.js'
 
@@ -38,6 +39,7 @@ export class Sound {
   constructor(audio, phone = false) {
     this.clock = phone ? new AudioClock() : null
     this.ctx = audio.ctx
+    this.output = guardOutput(audio) // the limiter before the speakers: a close blast never goes past full scale
     this.mixer = new Mixer(audio, SAMPLES, phone)
     this.voices = {}
     // Announcer takes load in the background; a line that isn't ready yet is skipped and takes no time.

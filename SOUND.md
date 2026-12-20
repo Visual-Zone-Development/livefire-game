@@ -107,7 +107,7 @@ flowchart LR
   - Close explosions add a low armour impact. Two delayed metal impacts follow the blast from its original direction.
   - The announcer ducks weapons by 4 dB.
   - Combat ducks the music by 6 dB.
-- **Loudness:** the master is aimed at about −16 LUFS integrated with a true-peak ceiling of −1 dBTP. A light compressor and limiter go on the master bus.
+- **Loudness:** the master is aimed at about −16 LUFS integrated with a true-peak ceiling of −1 dBTP. **Built (0.58.1, `src/sound/master.js`, numbers in `MASTER`):** the kit's master bus feeds the speakers through a 30 Hz high-pass (sub no small speaker plays, which only eats headroom) and a limiter at −2 dBFS (ratio 20, 1 ms attack, 0.12 s release), with the compressor's own make-up gain taken back off so anything under the limit plays at its old level. Before it, a close grenade over gunfire peaked at 1.1 to 1.5 times full scale, and handhelds and laptops answered by clamping all of the sound for a while (a muffle, a cut, then the sound coming back). Measured offline, the worst case (a rocket and two grenades on top of you in a firefight) now peaks at about 0.9. The kit's volume slider and mute act on the master gain before it, as before.
 
 ## Music (adaptive)
 One theme with stems. The game crossfades layers on the beat (120 bpm), so changes always land musically.
