@@ -325,7 +325,7 @@ export class ModelLibrary {
       }
       if (m.name === 'stripe') m.emissiveColor.set(0, 0, 0)
       m.environmentIntensity = GUN_FINISH.environment
-      const finish = addGunFinish(m, { mask: m.name === 'stripe' ? 1 : 0, accent: hexRgb(look.accent), glow: look.glow, tint: GUN_FINISH.tint, rim: GUN_FINISH.rim })
+      const finish = addGunFinish(m, { mask: m.name === 'stripe' ? 1 : 0, accent: hexRgb(look.accent), glow: look.glow, tint: surface?.tint ?? GUN_FINISH.tint, rim: GUN_FINISH.rim })
       finish.rimOn = this.#rimOn
       this.#finishes.push(finish)
     }

@@ -61,9 +61,11 @@ export function buildPlates(detailed) {
       }
       previous = next
     }
-    band(1,-25,paint,0.72)
-    band(0.78,-4,paint,0.93)
-    band(0.71,0,paint,1.10,panel.edge)
+    // A dark gasket at the base separates overlapping plates. Keep the
+    // team colour on the broad bevel and the bright wear at its lip.
+    band(1,-24,joint,0.76)
+    band(0.81,-5,paint,0.83)
+    band(0.75,0,paint,1.12,panel.edge)
     const width = Math.max(...outline.map(([x]) => Math.abs(x)))
     const height = Math.max(...outline.map(([,y]) => Math.abs(y)))
     face(previous,paint,1,mask,outline.map(([x,y]) => [0.5+x/(2*width),0.5-y/(2*height)]))
@@ -103,9 +105,9 @@ export function buildPlates(detailed) {
     const shoulder = sign > 0 ? 12 : 20
     // Paint the number directly on the shoulder. The whole cap follows
     // the same shoulder/arm blend through recoil and overhead poses.
-    const cap = frame([sign*317,1487,-27],[sign,0.53,0.09],[shoulder,shoulder+1,0.58])
-    shell(cap,[[-37,-77],[37,-77],[76,-42],[93,24],[66,68],[30,82],
-      [-30,82],[-66,68],[-93,24],[-76,-42]],detailed ? panel.series : panel.shell)
+    const cap = frame([sign*314,1499,-27],[sign,0.50,0.09],[shoulder,shoulder+1,0.58])
+    shell(cap,[[-32,-74],[32,-74],[69,-42],[91,19],[67,63],[33,76],
+      [-33,76],[-67,63],[-91,19],[-69,-42]],detailed ? panel.series : panel.shell)
     // The vambrace sits along the outside of the sloped forearm, clear of
     // the wrist seam and the elbow hinge.
     const cuff = frame([sign*451,1120,-48],[sign,0.39,-0.06],[shoulder+2])
@@ -124,8 +126,8 @@ export function buildPlates(detailed) {
     // Keep the side skirts rigid on the thigh. Stop above the kneecap
     // and below the belt so neither end bridges a moving joint.
     const guard = frame([sign*238,761,80],[sign*0.81,-0.022,0.59],[thigh])
-    shell(guard,[[-27,-106],[27,-106],[52,-69],[71,66],[49,104],
-      [-49,104],[-71,66],[-52,-69]],panel.shin)
+    shell(guard,[[-23,-100],[23,-100],[46,-68],[68,56],[44,105],
+      [-44,105],[-68,56],[-46,-68]],panel.shin)
 
     // Keep the knee cap between the rotating thigh and shin. The greave
     // stays on the lower leg so its upper edge slides under the cap.
@@ -133,8 +135,8 @@ export function buildPlates(detailed) {
     shell(knee,[[-20,-60],[20,-60],[48,-28],[53,23],[34,57],
       [-34,57],[-53,23],[-48,-28]],panel.knee)
     const shin = frame([sign*218,345,33],[sign*0.11,-0.30,1],[thigh+1])
-    shell(shin,[[-23,-103],[23,-103],[39,-79],[61,73],[42,104],
-      [-42,104],[-61,73],[-39,-79]],panel.shin)
+    shell(shin,[[-18,-108],[18,-108],[35,-78],[55,62],[38,98],
+      [-38,98],[-55,62],[-35,-78]],panel.shin)
 
     // The two feet have different toe pivots. Follow the donor boot's
     // foot/toe weighting, with a softer bend near the ball of the foot.
@@ -182,7 +184,7 @@ function creaseTint({ positions, normals, indices }) {
 }
 
 // Reshape the shared rest mesh, including the plates, before it is skinned.
-// Fade out at the collar, belt and wrists so joint positions stay unchanged.
+// Fade out at the collar, wrists, knees and ankles to preserve the hinges.
 function ramp(t) {
   const k = Math.max(0, Math.min(1, t))
   return k*k*(3-2*k)
@@ -191,13 +193,26 @@ function ramp(t) {
 function shapeArmour({ positions }) {
   for (let i=0; i<positions.length; i+=3) {
     const x = positions[i], y = positions[i+1], z = positions[i+2]
-    if (y <= 0.98 || y >= 1.58) continue
+    if (y <= 0.20 || y >= 1.58) continue
     const width = Math.abs(x)
+    // Each leg slopes out from the hip in the bind pose. Contract around
+    // its own axis so the knee stays over the boot. Exclude the hands.
+    if (y < 0.95) {
+      if (width > 0.33) continue
+      const calf = ramp((y-0.20)/0.14)*ramp((0.52-y)/0.11)
+      const thigh = ramp((y-0.57)/0.11)*ramp((0.95-y)/0.13)
+      const taper = 0.14*calf + 0.10*thigh
+      const centre = Math.sign(x)*(0.30-0.20*y)
+      positions[i] -= (x-centre)*taper*ramp(width/0.10)
+      positions[i+2] -= (z+0.064*calf)*taper
+      continue
+    }
+    const waist = ramp((y-0.95)/0.10)*ramp((1.32-y)/0.18)*(1-ramp((width-0.22)/0.05))
     const torso = ramp((y-1.06)/0.29)*ramp((1.58-y)/0.085)
     const forearm = ramp((width-0.235)/0.06)*ramp((y-0.98)/0.08)*ramp((1.23-y)/0.08)
     const axis = 0.38 - (y-1.11)*0.46
-    positions[i] += x*0.045*torso + Math.sign(x)*(width-axis)*0.075*forearm
-    positions[i+2] += z*0.035*torso + (z+0.04)*0.075*forearm
+    positions[i] += x*(0.045*torso-0.084*waist) + Math.sign(x)*(width-axis)*0.075*forearm
+    positions[i+2] += z*(0.035*torso-0.065*waist) + (z+0.04)*0.075*forearm
   }
 }
 

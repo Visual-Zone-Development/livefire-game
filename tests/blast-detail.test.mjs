@@ -11,6 +11,33 @@ const { Scene } = await import('@babylonjs/core/scene')
 const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
 const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
 const { BlastDetail } = await import('../src/render/blast-detail.js')
+const { Effects } = await import('../src/render/fx.js')
+
+test('brass inherits the initial strafe and clears the sight when the player reverses', t => {
+  const engine = new NullEngine()
+  t.after(() => engine.dispose())
+  engine.createCanvas = () => ({
+    getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} })
+  })
+  const scene = new Scene(engine)
+  const eye = new FreeCamera('eye', Vector3.Zero(), scene)
+  const fx = new Effects(scene)
+  const motion = { vx: -7.45, vy: 0, vz: 0 }
+  const dt = 1 / 30
+  fx.casing([0.15, 0, 0.6], [1, 0, 0], 'smg', [0, 0, 1], motion)
+  const brass = scene.getMeshByName('spent-case')
+  const start = brass.position.x
+  fx.update(dt)
+  assert.equal(brass.position.x, start)
+  eye.position.x += motion.vx * dt
+  fx.update(dt)
+  assert.ok(brass.position.x < start && brass.position.x - eye.position.x > start)
+  assert.ok(brass.isEnabled())
+  motion.vx *= -1
+  eye.position.x += motion.vx * dt
+  fx.update(dt)
+  assert.equal(brass.isEnabled(), false)
+})
 
 for (const frames of [16, 32]) test(`Babylon plays each blast sheet through all ${frames} cells`, () => {
   const system = {}

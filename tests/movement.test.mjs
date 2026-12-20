@@ -48,7 +48,7 @@ test('sprinting covers more ground than walking', () => {
   const map = loadMap('bastion')
   const walk = run(new Body(-13.5, 0, -7, FORWARD_Z), map, 1, { mz: 1 })
   const sprint = run(new Body(-13.5, 0, -7, FORWARD_Z), map, 1, { mz: 1, sprint: true })
-  // sprint is 1.3x walk (Halo 5's gap): about 2 m more in the first second, after the run-up
+  // A sprint still buys at least 1.5 m in the first second.
   assert.ok(sprint.z - walk.z > 1.5, `sprint ${sprint.z.toFixed(2)} vs walk ${walk.z.toFixed(2)}`)
 })
 
@@ -147,7 +147,9 @@ test('full-stick strafes brake promptly and reverse consistently across frame ra
     for (let i = 0; i < fps / 5; i++) step(1)
     assert.equal(b.vx, TUNING.move.walk)
     for (let i = 0; i < fps / 10; i++) step(-1)
-    assert.ok(Math.abs(b.vx + 5.6) < 0.001, `${fps} fps reversal at 100 ms: ${b.vx}`)
+    const { walk, brakeGround, accelGround } = TUNING.move
+    const expected = (0.1 - walk / brakeGround) * accelGround
+    assert.ok(expected > walk * 0.97 && Math.abs(b.vx + expected) < 0.001, `${fps} fps reversal at 100 ms: ${b.vx}`)
     for (let i = 0; i < fps / 30; i++) step(-1)
     assert.equal(b.vx, -TUNING.move.walk)
     for (let i = 0; i < Math.ceil(fps / 20); i++) step(0)

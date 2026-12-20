@@ -84,12 +84,16 @@ export class CarryInertia {
   z = 0
   dx = 0
   dz = 0
+  barrelX = 0
+  barrelZ = 0
+  barrelDX = 0
+  barrelDZ = 0
   air = 0
   airRate = 0
   brace = 0
   braceRate = 0
 
-  step(dt, s, [sprintRate, slideRate], zoom, heft = 1) {
+  step(dt, s, [sprintRate, slideRate], zoom, heft = 1, firing = 0) {
     const { walk, jumpVel } = TUNING.move
     const vx = s.vx ?? 0, vz = s.vz ?? 0
     const scale = Math.max(walk, Math.hypot(vx, vz))
@@ -98,6 +102,11 @@ export class CarryInertia {
     const stiffness = 260 / heft
     ;[this.x, this.dx] = spring(this.x, this.dx, vx / scale, stiffness, dt)
     ;[this.z, this.dz] = spring(this.z, this.dz, vz / scale, stiffness, dt)
+    // The grip leads the barrel when planting a foot. Drive both springs
+    // from the same world velocity so a turn in place adds no strafe.
+    const barrel = 132 / (heft * heft)
+    ;[this.barrelX, this.barrelDX] = spring(this.barrelX, this.barrelDX, vx / scale, barrel, dt)
+    ;[this.barrelZ, this.barrelDZ] = spring(this.barrelZ, this.barrelDZ, vz / scale, barrel, dt)
     const climb = s.ground ? 0 : unit((s.vy ?? 0) / jumpVel)
     ;[this.air, this.airRate] = spring(this.air, this.airRate, climb, s.ground ? 900 : 320, dt)
 
@@ -112,16 +121,18 @@ export class CarryInertia {
     // Pose rates peak near 4/s. Entry braces the stock, exit brings
     // the muzzle back through a shallower arc.
     const run = unit(sprintRate / 4), slide = unit(slideRate / 4)
-    const turn = unit(pull - strafe * 0.45)
+    const trail = (this.x-this.barrelX)*cos - (this.z-this.barrelZ)*sin
+    const plant = Math.abs(trail)
     const vault = s.clamber >= 0 ? Math.sin(Math.PI * s.clamber) : 0
     const weight = (s.reducedShake ? 0.2 : 1) * (1 - Math.min(1, zoom))
+    const grip = weight * (1 - 0.54 * firing)
     return {
-      side: weight * (-0.021 * pull - 0.011 * strafe + 0.016 * run + 0.045 * vault),
-      push: weight * (-0.028 * surge - 0.023 * slide - 0.022 * this.brace),
-      lift: weight * (-0.033 * this.air - 0.019 * this.brace - 0.025 * slide - 0.014 * Math.abs(run)),
-      pitch: weight * (0.07 * this.air - 0.029 * this.brace + 0.044 * surge + 0.072 * slide),
-      yaw: weight * (-0.036 * pull + 0.036 * run),
-      roll: weight * (0.067 * strafe + 0.039 * pull - 0.16 * vault + 0.082 * slide - 0.05 * run)
+      side: grip * (-0.021 * pull - 0.011 * strafe + 0.016 * run + 0.045 * vault),
+      push: grip * (-0.028 * surge - 0.023 * slide - 0.025 * this.brace - 0.026 * plant),
+      lift: grip * (-0.033 * this.air - 0.021 * this.brace - 0.025 * slide - 0.014 * Math.abs(run) - 0.023 * plant),
+      pitch: grip * (0.07 * this.air - 0.037 * this.brace + 0.044 * surge + 0.072 * slide),
+      yaw: grip * (-0.024 * pull - 0.085 * trail + 0.036 * run),
+      roll: grip * (0.058 * strafe + 0.032 * pull + 0.076 * trail - 0.16 * vault + 0.082 * slide - 0.05 * run)
     }
   }
 }
@@ -150,15 +161,21 @@ export function weaponCarry(code, phase, stride, sprint, slide, dip, reduced, br
   const weight = (reduced ? 0.25 : 1) * (1 - zoom * 0.85)
   const step = stride * weight * h.swing
   const swing = Math.sin(phase - h.delay) * step
-  const rise = Math.cos(phase * 2 - h.delay - 0.17) * step
+  // Fast compression under the leading foot, slower recovery. Keep the
+  // second harmonic small so a sprint still reads at phone frame rates.
+  const contact = phase * 2 - h.delay - 0.17
+  const rise = (0.82 * Math.cos(contact) + 0.18 * Math.cos(2 * contact)) * step
   const transition = unit(sprintRate / 4) * weight
+  // Coming out of a sprint, pull the stock inward as the muzzle rises.
+  // Fade the tuck before the weapon reaches its firing pose.
+  const tuck = Math.max(0, -transition) * Math.min(1, sprint * 3)
   return {
-    side: swing * (0.012 + 0.017 * sprint) - sprint * 0.046 - 0.032 * slide,
+    side: swing * (0.012 + 0.017 * sprint) - sprint * 0.046 - 0.032 * slide - 0.016 * tuck,
     lift: -(step + rise) * 0.007 - sprint * h.lower - 0.036 * slide + 0.55 * impact,
-    push: 0.012 * rise + breath.lift * 0.9 - sprint * h.tuck - 0.024 * transition - 0.042 * slide + 0.26 * impact,
+    push: 0.012 * rise + breath.lift * 0.9 - sprint * h.tuck - 0.024 * Math.max(0, transition) - 0.018 * tuck - 0.042 * slide + 0.26 * impact,
     pitch: 0.018 * rise - breath.lift * 1.55 + sprint * h.pitch + 0.048 * transition - 0.78 * impact - 0.055 * slide,
     yaw: swing * (0.022 + 0.043 * sprint) - sprint * h.yaw - 0.06 * slide,
-    roll: Math.cos(phase) * step * (0.027 + 0.036 * sprint) + sprint * h.roll + 0.28 * impact
+    roll: Math.cos(phase) * step * (0.027 + 0.036 * sprint) + sprint * h.roll + 0.28 * impact + 0.066 * tuck
   }
 }
 

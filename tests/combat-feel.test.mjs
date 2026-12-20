@@ -3,7 +3,7 @@ import { Feedback } from '../src/match/feedback.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { TUNING, WEAPONS } from '../src/core/tuning.js'
-import { breakProgress, ImpactLean, ShieldWave, muzzleProfiles, discharge, sparkDirection } from '../src/render/combat-feel.js'
+import { breakProgress, ImpactLean, ShieldWave, muzzleProfiles, discharge, shieldDirection, sparkDirection } from '../src/render/combat-feel.js'
 
 test('each gun has a flash that clears before its next round', () => {
   for (const [name, weapon] of Object.entries(WEAPONS)) {
@@ -59,7 +59,7 @@ test('predicted shots send the actual strike to the renderer and keep one marker
   const dir = [0, 0, 1]
   new MatchEvents(game).yourHitNow('target', { marker: 'shield', flash: 'shield' }, { code: 'scattergun', n: 6, point, dir, remaining: 12 })
   assert.deepEqual(flashes, [['target', 'shield', point, 12, dir]])
-  assert.deepEqual(impacts, [[point, 'shield', null, dir]])
+  assert.deepEqual(impacts, [[point, 'shield', shieldDirection(point, [1, 1, 1]), dir]])
   assert.equal(game.feedback.hit.n, 6)
 })
 
@@ -105,6 +105,27 @@ test('the chest settles after a burst and stays within the pose limits', () => {
     for (let i = 0; i < fps; i++) pose.step(1 / fps)
     assert.deepEqual(pose, new ImpactLean())
   }
+})
+
+test('opposite shoulder hits twist the torso in opposite directions and send sparks outward', () => {
+  const root = { x: 3, y: 0, z: 1 }, chest = [3, 1.2, 1]
+  for (const side of [-1, 0, 1]) {
+    const pose = new ImpactLean()
+    const point = [3 + 0.25 * side, 1.45, 1.1]
+    const spray = shieldDirection(point, chest)
+    assert.equal(Math.sign(spray[0]), side)
+    assert.ok(Math.abs(Math.hypot(...spray) - 1) < 1e-9)
+    for (let i = 0; i < 10; i++) {
+      pose.hit('pop', point, root, 0, [0, 0, -1])
+      pose.step(1 / 30)
+      assert.equal(Math.sign(pose.turn), side)
+      assert.ok(Math.abs(pose.turn) <= 0.095)
+    }
+    pose.step(1)
+    assert.deepEqual(pose, new ImpactLean())
+  }
+  assert.equal(shieldDirection(chest, chest), null)
+  assert.equal(shieldDirection(null, chest), null)
 })
 
 test('each ballistic gun ejects a case and uses translucent barrel smoke', () => {

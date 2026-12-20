@@ -328,8 +328,8 @@ export class World {
   setEffectsTime(k) {
     this.effects.setTimeScale(k)
   }
-  casing(pos, right, code, aim) {
-    this.effects.casing(pos, right, code, aim)
+  casing(pos, right, code, aim, motion) {
+    this.effects.casing(pos, right, code, aim, motion)
   }
   muzzleLight(pos, strength) {
     this.effects.muzzleLight(pos, strength)

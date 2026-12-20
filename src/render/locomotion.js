@@ -30,7 +30,7 @@ export const GAIT = {
   // whichever diagonal back-run (back_left / back_right, measured direction in strides.json dirs)
   // is on the side you're moving to, with the legs turned to line it up.
   clips: { run: 'sprint', sprint: 'sprint', back: ['back_left', 'back_right'], strafe: ['strafe_left', 'strafe_right'], crouch: 'crouch_walk' },
-  backRate: 2.9, // backpedals may step faster: they're shorter strides
+  backRate: 3.05, // backpedals may step faster: they're shorter strides
   // Standing: the chest takes the aim and the feet stay put, until the aim goes past `reach`, or stays
   // past `settle` for `settleAfter` seconds; then the legs step round to it, `stepTime` seconds for a
   // quarter turn (within stepMin..stepMax), on the idle: the feet stay planted and step round by the
@@ -78,7 +78,11 @@ export function gait({ vx = 0, vz = 0, aimYaw = 0, crouch = false, sprint = fals
     // the back-run that travels to the side you're moving to; turn the legs so its line is yours
     const [a, b] = GAIT.clips.back
     const da = ((dirs[a] ?? 135) * Math.PI) / 180, db = ((dirs[b] ?? -135) * Math.PI) / 180
-    const useA = Math.abs(wrapAngle(rel - da)) <= Math.abs(wrapAngle(rel - db))
+    // Near straight back, a tiny correction used to flip both the clip
+    // and the leg target by 90 degrees. Keep the planted side until the
+    // opposite diagonal is clearly closer.
+    const bias = was.clip === a ? 18 * DEG : was.clip === b ? -18 * DEG : 0
+    const useA = Math.abs(wrapAngle(rel - da)) <= Math.abs(wrapAngle(rel - db)) + bias
     clip = useA ? a : b
     legRel = wrapAngle(rel - (useA ? da : db))
   }
@@ -120,6 +124,7 @@ export class Legs {
   /** Stand the legs facing `yaw` at once (a new soldier, or after a slide, jump or death). */
   place(yaw) {
     this.legYaw = yaw
+    this.clip = null
     this.moving = false
     this.lateral = this.short = false
     this.back = false
@@ -141,6 +146,7 @@ export class Legs {
     const g = gait({ vx, vz, aimYaw, crouch, sprint }, strides, dirs, this)
     const stopped = this.moving && !g.moving
     this.moving = g.moving
+    this.clip = g.clip
     this.back = g.back
     this.lateral = g.lateral
     this.short = g.short

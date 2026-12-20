@@ -131,6 +131,8 @@ const impulse = { shield: 0.95, pop: 3.6, health: 2.3, head: 3.1 }
 export class ImpactLean {
   back = 0
   side = 0
+  turn = 0
+  turnRate = 0
   helmet = 0
   helmetRate = 0
   backRate = 0
@@ -149,11 +151,23 @@ export class ImpactLean {
     // shoulder deflection for off-centre hits, even from straight ahead.
     const back = dir ? -(dir[0] * sin + dir[2] * cos) : 1
     const side = dir ? 0.8 * (dir[0] * cos - dir[2] * sin) - 0.32 * offset : -offset
+    // A glancing shot rolls one shoulder back. Use the horizontal
+    // moment about the spine so a straight centre hit has no twist.
+    if (point) {
+      const dx = point[0] - root.x, dz = point[2] - root.z
+      const moment = dir ? (dz * dir[0] - dx * dir[2]) / 0.23 : offset
+      this.turnRate = Math.max(-4, Math.min(4, this.turnRate + force * Math.max(-1, Math.min(1, moment))))
+    }
     this.backRate = Math.max(-4, Math.min(4, this.backRate + force * back))
     this.sideRate = Math.max(-3, Math.min(3, this.sideRate + force * side))
   }
 
   step(dt) {
+    if (this.turn || this.turnRate) {
+      ;[this.turn, this.turnRate] = spring(this.turn, this.turnRate, 0, 256, dt)
+      this.turn = Math.max(-0.095, Math.min(0.095, this.turn))
+      if (Math.abs(this.turn) + Math.abs(this.turnRate) < 0.0001) this.turn = this.turnRate = 0
+    }
     if (this.helmet || this.helmetRate) {
       ;[this.helmet, this.helmetRate] = spring(this.helmet, this.helmetRate, 0, 484, dt)
       this.helmet = Math.min(0.11, this.helmet)
@@ -177,6 +191,15 @@ export const discharge = {
   carbine:    { back: 0.53, length: 0.041, diameter: 0.011, smoke: 0.14, opacity: 0.19 },
   scattergun: { back: 0.47, length: 0.056, diameter: 0.019, smoke: 0.23, opacity: 0.38 },
   longshot:   { back: 0.86, length: 0.059, diameter: 0.014, smoke: 0.21, opacity: 0.34 }
+}
+
+// Estimate the shield's outward normal from the contact on the torso.
+// Compress the vertical axis so a shoulder hit still throws sparks sideways.
+export function shieldDirection(point, chest) {
+  if (!point || !chest) return null
+  const x = point[0] - chest[0], y = (point[1] - chest[1]) * 0.32, z = point[2] - chest[2]
+  const length = Math.hypot(x, y, z)
+  return length > 0.01 ? [x / length, y / length, z / length] : null
 }
 
 // Bias sparks along the surface at grazing angles, away from it at normal incidence.

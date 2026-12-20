@@ -7,7 +7,7 @@ import { TUNING, WEAPONS } from '../core/tuning.js'
 import { nearMiss } from '../sound/cues.js'
 
 const TRACER_RANGE = 120 // metres a tracer is drawn out to when it hits nothing
-const STRIDE = { walk: 1.7, run: 2.2 } // metres between footsteps
+const STRIDE = TUNING.move.stepLength
 const TRACER_COLOUR = { red: '#ffb39e', blue: '#b8ccff' }
 const LAUNCHER = 1.1 // metres from a launcher's muzzle back to its tube's rear, where the backblast leaves
 const GUARD_PULSE = 0.35 // seconds between the shield flashes that show someone is under a spawn shield

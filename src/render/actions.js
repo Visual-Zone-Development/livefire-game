@@ -11,6 +11,7 @@
 // tw counts throws wound up (tn the grenades let go), ml melee swings, w is the gun in hand, al is 1 while alive.
 
 import { WEAPONS } from '../core/tuning.js'
+import { drawTime } from '../core/weapons.js'
 
 /** Higher wins: an action only replaces one of the same or lower rank. */
 export const RANK = { fire: 1, flinch: 2, draw: 3, reload: 4, throw: 5, melee: 6 }
@@ -35,7 +36,7 @@ export function actionFor(name, code = 'smg') {
       // the combat stance under it; models.js drives the swing itself (chest, lean and gun) from FEEL.melee
       return { clip: 'up_aim', seg: [0, 0.2], dur: 0.35, fadeIn: 0.04, fadeOut: 0.1, weight: 1, loop: false, hold: 0 }
     case 'draw':
-      return { clip: 'up_draw', seg: [0, 0.3], dur: 0.6, fadeIn: 0.05, fadeOut: 0.2, weight: 0.9, loop: false, hold: 0 }
+      return { clip: 'up_draw', seg: [0, 0.3], dur: drawTime(code), fadeIn: 0.045, fadeOut: 0.1, weight: 0.9, loop: false, hold: 0 }
     default:
       return null
   }
@@ -48,8 +49,9 @@ export function triggers(prev, p) {
   if ((p.ml ?? 0) > (prev.ml ?? 0)) out.push('melee')
   // the throw starts as the arm goes back (tw); a copy that doesn't report wind-ups throws on the release (tn)
   if (p.tw !== undefined ? p.tw > (prev.tw ?? 0) : (p.tn ?? 0) > (prev.tn ?? 0)) out.push('throw')
-  if (p.rl && !prev.rl) out.push('reload')
-  if (p.w !== prev.w) out.push('draw')
+  // A single snapshot can already show the incoming weapon reloading.
+  if (p.rl && (!prev.rl || p.w !== prev.w)) out.push('reload')
+  else if (p.w !== prev.w) out.push('draw')
   if ((p.fs ?? 0) > (prev.fs ?? 0)) out.push('fire')
   return out
 }
@@ -69,6 +71,10 @@ export function envelope(t, a) {
 /** Whether a new action may replace the one playing (same or higher rank, or nothing left of it). */
 export function replaces(next, playing, t) {
   if (!playing) return true
+  // A new weapon cancels the old reload. Keep taking impacts through
+  // ImpactLean without rewinding the flinch clip for every SMG round.
+  if (next === 'draw' && playing.name === 'reload') return true
+  if (next === 'flinch' && playing.name === 'flinch' && t < 0.24) return false
   const a = actionFor(playing.name, playing.code)
   if (!a || t >= a.dur + (a.hold ?? 0)) return true
   return RANK[next] >= RANK[playing.name]

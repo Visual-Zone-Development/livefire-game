@@ -6,6 +6,7 @@ import { TUNING } from '../core/tuning.js'
 import { clamp01 } from '../core/math.js'
 import { teamIndex } from '../core/teams.js'
 import { blastFling } from '../render/ragdoll-plan.js'
+import { shieldDirection } from '../render/combat-feel.js'
 import { HUD } from '../hud/canvas.js'
 import { MARKER } from '../hud/reticles.js'
 import { MARKER_RANK, FEED_TIME, POP_STOP } from './feedback.js'
@@ -105,7 +106,10 @@ export class MatchEvents {
     const chest = this.#chestOf(id)
     if (guess.marker !== 'pop') {
       world.flashSoldier(id, guess.flash, point, remaining, dir)
-      if (point && dir) world.impact(point, guess.flash === 'health' ? 'flesh' : guess.flash, null, dir)
+      if (point && dir) {
+        const normal = guess.flash === 'shield' ? shieldDirection(point, chest) : null
+        world.impact(point, guess.flash === 'health' ? 'flesh' : guess.flash, normal, dir)
+      }
     }
     const weak = remaining > 0 && remaining <= TUNING.vitals.shield * TUNING.vitals.lowShield
     this.#marker(guess.marker, { weak, head: guess.flash === 'head', code, n })

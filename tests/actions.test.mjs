@@ -9,6 +9,8 @@ test('starting a reload, throwing, swapping and firing each start their action',
   assert.deepEqual(triggers(base, { ...base, rl: 1 }), ['reload'])
   assert.deepEqual(triggers(base, { ...base, tn: 1 }), ['throw'])
   assert.deepEqual(triggers(base, { ...base, w: 'sidearm' }), ['draw'])
+  assert.deepEqual(triggers(base, { ...base, w: 'sidearm', rl: 1 }), ['reload'])
+  assert.deepEqual(triggers({ ...base, rl: 1 }, { ...base, w: 'sidearm', rl: 1 }), ['reload'])
   assert.deepEqual(triggers(base, { ...base, fs: 4 }), ['fire'])
   assert.deepEqual(triggers(base, base), [])
 })
@@ -74,4 +76,12 @@ test('a dead soldier keeps none of the aim, under the death clip or a ragdoll (i
   assert.deepEqual(posed({ alive: false }), none)
   assert.deepEqual(posed({ alive: false, limp: true }), none)
   assert.deepEqual(posed({ alive: true, limp: true }), none, 'a ragdoll has the bones whatever the state says')
+})
+
+test('draws match the fire gate, interrupted reloads yield and automatic hits let the flinch play', async () => {
+  const { drawTime } = await import('../src/core/weapons.js')
+  for (const code of Object.keys(WEAPONS)) assert.equal(actionFor('draw', code).dur, drawTime(code))
+  assert.ok(replaces('draw', { name: 'reload', code: 'smg' }, 0.3))
+  assert.equal(replaces('flinch', { name: 'flinch' }, 1 / 15), false)
+  assert.ok(replaces('flinch', { name: 'flinch' }, 0.32))
 })

@@ -84,13 +84,22 @@ class GunFinishPlugin extends MaterialPluginBase {
         #ifdef GUN_FINISH
         finalEmissive += gunAccent.rgb * gunAccent.a * gunMask;
         float edge = 1.0 - clamp(dot(normalW, viewDirectionW), 0.0, 1.0);
-        finalEmissive += gunRim.rgb * pow(edge, gunRim.a);
         #if defined(FP_FINISH) && defined(METALLICWORKFLOW)
-        // Broad studio reflection on the metal paint. Leave polymer and the
-        // illuminated stripe alone, including on the shared third-person model.
-        float satin = reflectivityOut.metallic * (1.0 - gunMask);
-        float sky = clamp(normalW.y * 0.5 + 0.5, 0.0, 1.0);
-        finalEmissive += gunRim.rgb * satin * (0.1 + sky * sky * 0.94 + edge * edge * 1.35);
+        // A strip of overhead light travels across the receiver on turns
+        // and reloads. Use the baked bevel wear to keep recessed seams dark.
+        float metal = reflectivityOut.metallic * (1.0 - gunMask);
+        float sky = clamp(0.5 + normalW.y * 0.5, 0.0, 1.0);
+        float strip = 1.0 - smoothstep(0.04, 0.34, abs(reflect(-viewDirectionW, normalW).y - 0.56));
+        float wear = 0.0;
+        #ifdef VERTEXCOLOR
+        wear = smoothstep(0.59, 0.94, vColor.r);
+        metal *= smoothstep(0.06, 0.51, vColor.r);
+        #endif
+        finalEmissive += vec3(0.075, 0.095, 0.122) * metal *
+          (0.46 * sky * sky + strip * (0.9 + wear) + wear * 1.4 + edge * edge * 0.48);
+        finalEmissive += gunRim.rgb * edge * edge * edge * 0.55;
+        #else
+        finalEmissive += gunRim.rgb * pow(edge, gunRim.a);
         #endif
         #endif
       `

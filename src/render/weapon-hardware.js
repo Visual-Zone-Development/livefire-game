@@ -189,13 +189,22 @@ export class WeaponHardware {
     this.ammo = ammo
     const { digits, low, bars } = counterState(this.code, ammo)
     const ctx = this.texture.getContext()
-    ctx.fillStyle = '#05101a'
+    // Tinted LCD under the sight. The coating is fixed, even as the
+    // magazine changes, and the digits stay legible on a small mip level.
+    if (!this.glass) {
+      this.glass = ctx.createLinearGradient(0, 0, 48, 160)
+      this.glass.addColorStop(0, '#26516a')
+      this.glass.addColorStop(0.42, '#102834')
+      this.glass.addColorStop(0.43, '#081721')
+      this.glass.addColorStop(1, '#040a12')
+    }
+    ctx.fillStyle = this.glass
     ctx.fillRect(0, 0, 256, 160)
     const ink = low ? '#ff5635' : GUN_LOOKS[this.code].accent
-    ctx.fillStyle = ink
+    ctx.fillStyle = low ? '#ff7650' : this.code === 'smg' || this.code === 'sidearm' ? '#98ffe1' : '#ffe18b'
     ctx.textAlign = 'center'
-    ctx.font = 'bold 140px monospace'
-    ctx.fillText(digits, 128, 117)
+    ctx.font = '700 158px Rajdhani, monospace'
+    ctx.fillText(digits, 128, 119, 190)
     for (let i=0;i<8;i++) {
       ctx.fillStyle = i < bars ? ink : '#293742'
       ctx.fillRect(20+i*27, 132, 22, 11)

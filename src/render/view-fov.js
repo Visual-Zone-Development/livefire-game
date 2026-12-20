@@ -6,6 +6,20 @@
 // Zooming narrows both views together, so a zoom still magnifies the gun as it does the world.
 //
 // Pure: no Babylon, no DOM.
+import { TUNING } from '../core/tuning.js'
+
+/** Extra degrees from running speed. Keep the view open through a running
+ * jump and let it narrow as a slide loses momentum, before the slide ends. */
+export function movementFov(body) {
+  const slide = body.slideT > 0
+  if (!slide && !body.sprinting && (body.ground || !body.fromSprint)) return 0
+  const { walk, sprint, slideSpeed } = TUNING.move
+  const { sprintFov, slideFov } = TUNING.look
+  const speed = body.speed
+  if (speed <= sprint) return sprintFov * Math.max(0, (speed - walk) / (sprint - walk))
+  if (!slide) return sprintFov
+  return sprintFov + (slideFov - sprintFov) * Math.min(1, (speed - sprint) / (slideSpeed - sprint))
+}
 
 /** A field of view (radians) narrowed by a zoom (2 = 2×; 1 or less leaves it alone). */
 export function zoomedFov(fov, zoom) {

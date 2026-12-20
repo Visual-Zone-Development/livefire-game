@@ -84,6 +84,30 @@ test('slide entry compresses the carry and full aim suppresses the extra motion'
   assert.ok(Object.values(pose(1, false)).every(x => x === 0))
 })
 
+test('a reversal tucks the stock while the muzzle trails, with less travel during a burst', () => {
+  function reverse(fps, vx, heft, firing) {
+    const a = new CarryInertia()
+    a.step(3, { vx, ground: true }, [0, 0], 0, heft)
+    let pose
+    for (let i = 0; i < fps / 5; i++) {
+      pose = a.step(1 / fps, { vx: -vx, ground: true }, [0, 0], 0, heft, firing)
+    }
+    return pose
+  }
+  const reference = reverse(30, 8, 1.2, 0)
+  for (const fps of [20, 30, 60, 120]) {
+    const moving = reverse(fps, 8, 1.2, 0)
+    const mirror = reverse(fps, -8, 1.2, 0)
+    const braced = reverse(fps, 8, 1.2, 1)
+    assert.ok(moving.yaw > reverse(fps, 8, 0.8, 0).yaw)
+    assert.ok(moving.lift < 0 && moving.push < 0)
+    assert.equal(moving.lift, mirror.lift)
+    assert.equal(moving.yaw, -mirror.yaw)
+    assert.ok(braced.yaw < 0.5 * moving.yaw)
+    assert.ok(Math.abs(moving.yaw - reference.yaw) < 1e-9)
+  }
+})
+
 test('jump and landing follow vertical speed and settle consistently across frame rates', () => {
   const jump = vy => new CarryInertia().step(0.1, { vy }, [0, 0], 0)
   assert.ok(jump(6).lift < 0 && jump(-6).lift > 0)

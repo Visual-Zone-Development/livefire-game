@@ -1,6 +1,6 @@
 """HUD weapon icons: a flat white side silhouette of each real gun model, muzzle to the right.
 
-  python -I tools/blender/icons.py [code …]   (reads assets/models/weapon_*.glb, and the Hammer's gun_hammer.glb)
+  python -I tools/blender/icons.py [code …]   (reads assets/models/gun_*.glb)
 
 Renders each gun orthographically from its left side with Cycles (CPU), every surface a flat
 white emitter on a transparent background, and writes assets/hud/icon_<code>.png (trimmed to the
@@ -20,13 +20,11 @@ import bpy
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets/hud')
 CODES = sys.argv[1:] or ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'hammer']
-# A gun built from parts (tools/blender/gun_build.py) is gun_<code>.glb; the Meshy guns are weapon_<code>.glb.
-MODEL = {'hammer': 'gun_hammer.glb'}
 os.makedirs(OUT, exist_ok=True)
 
 for code in CODES:
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets/models', MODEL.get(code, f'weapon_{code}.glb')))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, 'assets/models', f'gun_{code}.glb'))
     meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
     white = bpy.data.materials.new('white')
     white.use_nodes = True
@@ -57,6 +55,7 @@ for code in CODES:
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
     sc.cycles.samples = 8
+    sc.cycles.use_denoising = False  # flat emission, edge coverage only
     sc.render.film_transparent = True
     sc.render.resolution_x, sc.render.resolution_y = 768, 256
     sc.render.image_settings.file_format = 'PNG'

@@ -161,7 +161,7 @@ export class Viewmodel {
     const fk = firePose(this.fireT, this.code)
     const fw = 1 - rl.toMag
     for (const k in fk) rl[k] += fk[k] * fw
-    const motion = this.inertia.step(dt, s, this.poseV, zoom, HEFT[this.code])
+    const motion = this.inertia.step(dt, s, this.poseV, zoom, HEFT[this.code], this.brace)
     this.#placeGun(s, g, { motion, sprint, tilt, zoom, rl, th, ml })
     const scoped = !!FEEL.scope[this.code]
     const shown = !!this.gun && !s.hidden && !(scoped && zoom >= FEEL.adsHide)
@@ -225,7 +225,8 @@ export class Viewmodel {
     // Already eased alongside the scope and field of view.
     this.pose[2] = s.zoom ?? 0
     this.stride = stepWeight(this.stride, dt, s, FEEL.bob.fullAt)
-    if (s.ground) this.bob += dt * (FEEL.bob.rate + (s.speed ?? 0) * FEEL.bob.perSpeed)
+    // The next footfall is half a swing away, even when speed changes.
+    this.bob = s.stepPhase ?? 0
   }
 
   /**

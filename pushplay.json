@@ -3,8 +3,9 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.58.1",
+  "version": "0.59.0",
   "whatsNew": {
+    "0.59.0": "Strafe and change direction faster. Aiming ends your sprint. Tap the trigger just before a reload or swap finishes to queue a semi-auto shot. Try the redesigned SMG and Carbine, slimmer armour and clearer shield impacts.",
     "0.58.1": "Close grenades and rockets no longer make the sound cut out on a Steam Deck or a laptop: the game now keeps its loudest moments under what the speakers can take.",
     "0.58.0": "Throw grenades farther and follow their bounces. Try updated Atrium, steadier reloads, controller feedback and directional hit reactions. Live medals and a respawn countdown join the HUD. Audio recovery after explosions has been improved.",
     "0.57.0": "Clamber onto ledges, track nearby movement on the new HUD and try the updated aiming and recoil. Shield breaks now start where your shot lands, and Scattergun hits create less visual clutter.",
@@ -23,8 +24,7 @@
     "0.46.0": "The soldiers wear their old armour again: the rounded helmet with the gold and cyan visor is back, with every animation since",
     "0.45.0": "A controls card for the device in your hands: it opens before your first match, and How to play on the title and pause menus brings it back. The mouse and keys get their own up and down speed on the Controls page",
     "0.44.2": "Online, everyone in the room sees the mode, map, teams and bots the host has picked, as they pick them. After a match the host can change the setup and rematch the whole room with it",
-    "0.44.1": "Sound no longer goes silent after a quick switch away and back, and comes back by itself after a call or a change of headphones",
-    "0.44.0": "Shields sound like armour taking rounds: a steel strike, a ricochet, a blast when one breaks, and your heartbeat when yours is low or gone. With your shield gone, cracks cross the corners of your visor and the edge pulses red with your heart. The Hammer has its icon in the kill feed"
+    "0.44.1": "Sound no longer goes silent after a quick switch away and back, and comes back by itself after a call or a change of headphones"
   },
   "entry": {
     "web": "index.html"

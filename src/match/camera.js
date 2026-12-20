@@ -8,7 +8,7 @@
 import { TUNING, FEEL } from '../core/tuning.js'
 import { beatsBetween } from '../render/fpanim.js'
 import { reloadBeats } from '../render/fp-clips.js'
-import { gunStretch, zoomedFov } from '../render/view-fov.js'
+import { gunStretch, movementFov, zoomedFov } from '../render/view-fov.js'
 
 const DEG = Math.PI / 180
 const DEATH_CAM_TURNS = [0, 1, -1, 2, -2, Math.PI] // sides to try when the view behind the body is blocked
@@ -141,8 +141,7 @@ export class CameraDirector {
     if (deathCam) return TUNING.deathCam.fov * DEG
     const base = (settings.data.fov ?? TUNING.look.fov) * DEG
     if (zoom > 1) return zoomedFov(base, zoom)
-    const b = player.body
-    return base + (b.sprinting ? TUNING.look.sprintFov * DEG : 0) + (b.slideT > 0 ? TUNING.look.slideFov * DEG : 0) + player.fovPunch // kills punch the view out for a moment
+    return base + movementFov(player.body) * DEG + player.fovPunch
   }
 
   /** The gun in your hands, posed for this frame (viewmodel.js), and your reload's sounds. */
@@ -173,6 +172,7 @@ export class CameraDirector {
       tilt: b.slideT > 0 ? 0.25 : 0,
       // first-person arms (viewmodel.js)
       speed: b.speed,
+      stepPhase: player.steps * Math.PI,
       vx: b.vx, vy: b.vy, vz: b.vz, yaw: b.yaw,
       ground: b.ground,
       clamber: b.clamber ? b.clamber.t / TUNING.move.clamberTime : -1,

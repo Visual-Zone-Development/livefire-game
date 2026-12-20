@@ -13,7 +13,7 @@
 //   fx.trail(pos, dir, n)                 a few puffs of a rocket's smoke trail, drifting back along -dir
 //   fx.decal(pos, normal, size?)          a bullet hole / scorch on a surface (fades after a while)
 //   fx.clearDecals()                      e.g. on a new round or map
-//   fx.casing(pos, right, code, aim)                 brass flying out to the right
+//   fx.casing(pos, right, code, aim, motion)         brass flying out to the right
 //   fx.muzzleLight(pos, strength)
 //   fx.setTimeScale(k)                   slow every effect (hit-stop on a kill; 1 = normal)
 //   fx.update(dt)
@@ -28,7 +28,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { TUNING, FEEL } from '../core/tuning.js'
-import { impactMaterial, animatePuff, BurstTimeline, muzzleProfiles, discharge, sparkDirection } from './combat-feel.js'
+import { impactMaterial, animatePuff, BurstTimeline, muzzleProfiles, discharge, shieldDirection, sparkDirection } from './combat-feel.js'
 import { radialTexture } from './textures.js'
 
 const SHEET = (n) => new URL(`../../assets/textures/vfx_${n}.webp`, import.meta.url).href
@@ -152,8 +152,11 @@ export class Effects {
     // mode keeps one primary spray and skips secondary embers.
     const sprayOut = incoming && kind !== 'wall'
       ? new Vector3(-incoming[0] * 0.65, 0.36 - incoming[1] * 0.65, -incoming[2] * 0.65) : null
-    if (kind === 'shield') this.#burst('shield', pos, 14, { speed: [1.8, 4.6], size: [0.025, 0.056], life: [0.075, 0.18], dir: sprayOut, spread: 0.78, streak: true })
-    else if (kind === 'flesh') {
+    if (kind === 'shield') {
+      const dir = n ? n.scale(0.8) : sprayOut
+      if (n) dir.y += 0.24
+      this.#burst('shield', pos, 12, { speed: [2.4, 5.6], size: [0.028, 0.057], life: [0.085, 0.17], dir, spread: 0.55, gravity: 4, streak: true })
+    } else if (kind === 'flesh') {
       this.#burst('flesh', pos, 13, { dir: sprayOut, speed: [2.5, 6.5], size: [0.045, 0.08], life: [0.12, 0.28], gravity: 14, spread: 0.9, streak: true })
       if (!this.compact()) this.#puffs('smoke', pos, 2, { life: [0.35, 0.6], size: [0.25, 0.4], speed: [0.4, 0.9], spread: 0.5, tint: 0.22, pool: 'flesh-puff' })
     }
@@ -185,7 +188,8 @@ export class Effects {
     const shards = this.#burst('shard', pos, 34, { speed: [2, 6], size: [0.04, 0.11], life: [0.3, 0.65], gravity: 6, dir: new Vector3(0, 0.2, 0), spread: 1, colors: [new Color4(0.9, 1, 1, 1), new Color4(0.35, 0.8, 1, 1)], pool: 'pop-shard' })
     shards.minSize = 0.04 * far
     shards.maxSize = 0.11 * far
-    this.#burst('shard', point ? toVector(point) : pos, 26, { speed: [4, 9], size: [0.03, 0.05], life: [0.25, 0.45], gravity: 2, spread: 1, streak: true, colors: [new Color4(1, 1, 1, 1), new Color4(0.5, 0.9, 1, 1)], pool: 'pop-arc' })
+    const arc = shieldDirection(point, p)
+    this.#burst('shard', point ? toVector(point) : pos, 22, { speed: [4, 9], size: [0.03, 0.05], life: [0.18, 0.32], gravity: 2, dir: arc ? toVector(arc) : null, spread: 0.78, streak: true, colors: [new Color4(1, 1, 1, 1), new Color4(0.5, 0.9, 1, 1)], pool: 'pop-arc' })
     if (!this.compact()) this.#timeline.after(0.085, () => {
       for (const side of [-1, 1]) {
         const shoulder = pos.add(new Vector3(0, side * 0.34, 0))
@@ -315,7 +319,7 @@ export class Effects {
   }
 
   /** Reuse a bounded set of tumbling cases. A rocket has no case. */
-  casing(p, right, code = 'smg', aim = null) {
+  casing(p, right, code = 'smg', aim = null, motion = null) {
     const spec = discharge[code]
     if (!spec) return
     let c = this.#cases[this.#caseIndex]
@@ -332,13 +336,21 @@ export class Effects {
     }
     this.#caseIndex = (this.#caseIndex + 1) % CASES
     const { mesh, velocity } = c
-    mesh.scaling.set(spec.diameter, spec.length, spec.diameter)
+    mesh.scaling.set(spec.diameter, spec.length, spec.diameter).scaleInPlace(FEEL.scale)
     mesh.material.diffuseColor.set(...(code === 'scattergun' ? [0.65, 0.11, 0.05] : [0.85, 0.55, 0.18]))
     mesh.position.copyFrom(toVector(p))
     if (aim) mesh.position.subtractInPlace(toVector(aim).scale(spec.back * FEEL.scale))
     mesh.position.addInPlace(toVector(right).scale(0.035))
     velocity.copyFrom(toVector(right)).scaleInPlace(1.2 + Math.random() * 0.65)
     velocity.y += 1.1 + Math.random() * 0.65
+    // Brass leaves a moving gun. Sample the velocity once so the case
+    // keeps travelling in its original direction through a strafe reversal.
+    if (motion) {
+      velocity.x += motion.vx
+      velocity.y += motion.vy
+      velocity.z += motion.vz
+    }
+    c.fresh = true
     mesh.rotation.set(1.4, Math.random() * Math.PI, 0)
     c.spin = 18 + Math.random() * 20
     c.age = 0
@@ -378,15 +390,25 @@ export class Effects {
     }
     this.#timeline.advance(dt)
     this.detail?.update(dt)
+    const eye = this.scene.activeCamera
+    const yaw = eye?.rotation?.y ?? 0
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw)
     for (const c of this.#cases) {
       const { mesh, velocity, spin } = c
       if (!mesh.isEnabled()) continue
+      // The ejection point already includes this frame's player motion.
+      if (c.fresh) {
+        c.fresh = false
+        continue
+      }
       c.age += dt
       if (c.age >= 0.56) {
         mesh.setEnabled(false)
         continue
       }
       velocity.scaleAndAddToRef(dt, mesh.position)
+      // Retire a case if a sudden reversal carries the sights back over it.
+      if (eye && (mesh.position.x - eye.position.x) * rx + (mesh.position.z - eye.position.z) * rz < 0.075) mesh.setEnabled(false)
       mesh.position.y -= 4.905 * dt * dt
       velocity.y -= 9.81 * dt
       mesh.rotation.x += spin * dt

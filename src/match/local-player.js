@@ -25,7 +25,7 @@ const RUMBLE = {
 /** How much heavier each gun's muzzle flash and light are than the SMG's. */
 const HEAVY = { sidearm: 1.3, scattergun: 1.6, longshot: 1.8, hammer: 2.2 }
 const ZOOM_TAP = 0.3 // seconds: let go and zoom again this fast for the Longshot's 10x
-const STRIDE = { walk: 1.7, run: 2.2 } // metres between footsteps
+const STRIDE = TUNING.move.stepLength
 
 export class LocalPlayer {
   constructor(game) {
@@ -74,7 +74,7 @@ export class LocalPlayer {
     this.pulseT = 0 // seconds to the shield alarm's next beep or crackle
     this.alarm = null // which one is sounding
     // feel
-    this.stepT = 0
+    this.steps = 0 // continuous distance in footfalls, shared with the arms
     this.landedNow = 0
     this.fovPunch = 0
     this.shove = [0, 0] // radians the view is jolted [pitch, yaw] by a blast nearby (FEEL.blastShove), settling back
@@ -156,6 +156,7 @@ export class LocalPlayer {
   respawnAt({ x, y, z, yw, lf }) {
     this.body.place(x, y, z, yw)
     this.arsenal = new Arsenal()
+    this.steps = 0
     this.life = lf
     this.sprintOn = false
     this.spectate = 0
@@ -235,6 +236,7 @@ export class LocalPlayer {
       const { feedback } = this.game
       this.body.place(mine.x, mine.y, mine.z, mine.yw)
       this.arsenal = new Arsenal()
+      this.steps = 0
       this.round = m.rn
       this.placed = true
       this.shotsFired = mine.fs ?? 0
@@ -301,7 +303,7 @@ export class LocalPlayer {
   /** Alive in a live round: everything you can do. */
   #act(dt, mine) {
     const { input, settings, controls, match } = this.game
-    // Sprint: hold Shift on a keyboard; L3 toggles on a controller (until you stop or shoot).
+    // Hold Shift on a keyboard. A controller sprint toggles off on stopping, aiming or firing.
     if (input.mode === 'gamepad' && settings.data.sprintToggle) {
       if (input.pressed('ls')) this.sprintOn = !this.sprintOn
       if (-input.y < 0.3) this.sprintOn = false
@@ -310,7 +312,9 @@ export class LocalPlayer {
     const lunge = this.#melee(dt)
     const swinging = this.meleeT >= 0 && this.meleeT < TUNING.melee.swing
     const trigger = (input.held('rt') || controls.fire) && !swinging
-    if (trigger) this.sprintOn = false
+    // Pulling the optic up must release a latched sprint in the same step.
+    const aiming = (input.held('lt') || controls.zoom) && !this.zoomBlocked && this.arsenal.current.def.zoom > 1
+    if (trigger || aiming) this.sprintOn = false
     this.#move(dt, { lunge, firing: trigger })
     this.#updateZoom(dt)
     this.#guns(dt, trigger, swinging)
@@ -423,7 +427,7 @@ export class LocalPlayer {
       sound.play('land', { own: true, hard: ev.landed > 10 })
       this.landedNow = ev.landed
       // The impact takes the place of the first footfall.
-      this.stepT = STRIDE.walk * 0.65
+      this.steps = Math.floor(this.steps) + 0.35
       if (!firing) this.game.controls.rumble(Math.min(0.46, ev.landed * 0.032), 0.08, 65)
     }
     this.#footsteps(dt)
@@ -431,10 +435,11 @@ export class LocalPlayer {
 
   #footsteps(dt) {
     const b = this.body
-    if (!b.ground || b.slideT > 0 || b.crouch || b.speed < 1) return
-    this.stepT -= b.speed * dt
-    if (this.stepT > 0) return
-    this.stepT = b.sprinting ? STRIDE.run : STRIDE.walk
+    if (!b.ground || b.slideT > 0 || b.speed < 1) return
+    const before = this.steps
+    this.steps += b.speed * dt / (b.sprinting ? STRIDE.run : STRIDE.walk)
+    // Preserve the fraction past contact even on slow frames. Crouching is silent.
+    if (b.crouch || (before > 0 && Math.floor(before) === Math.floor(this.steps))) return
     this.game.sound.play('step', { own: true, run: b.sprinting })
   }
 
@@ -476,6 +481,7 @@ export class LocalPlayer {
     const hadMag = before.mag
     const pressed = (input.pressed('rt') || (controls.fire && !this.mouseWasDown)) && !swinging
     const swap = input.pressed('y') || this.wheeled
+    if (swinging) before.queued = false
     const shots = this.arsenal.tick(dt, { trigger, triggerPressed: pressed, reload, swap })
     this.mouseWasDown = controls.fire
     if (before !== this.arsenal.current) {
@@ -515,7 +521,7 @@ export class LocalPlayer {
       const muzzle = world.fpMuzzleAt(eye, b.yaw, b.pitch) ?? [eye[0] + aim[0] * 0.7 + right[0] * 0.18, eye[1] - 0.17 + aim[1] * 0.7, eye[2] + aim[2] * 0.7 + right[2] * 0.18]
       world.muzzle(muzzle, 0.06 * heavy, true, w.code)
       world.muzzleLight(muzzle, heavy)
-      if (!d.projectile && !(FEEL.scope[w.code] && zoomLevel > 1)) world.casing(muzzle, right, w.code, aim)
+      if (!d.projectile && !(FEEL.scope[w.code] && zoomLevel > 1)) world.casing(muzzle, right, w.code, aim, b)
       // A rocket: the host flies it and works out the blast; it leaves from your eye, straight where you aim.
       if (d.projectile === 'rocket') {
         match.session.event('rocket', { o: eye, d: aim })

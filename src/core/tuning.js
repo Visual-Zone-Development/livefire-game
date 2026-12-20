@@ -14,14 +14,14 @@ export const TUNING = {
     stepHeight: 0.55
   },
 
-  // Movement. Halo-like (owner's call, 2026-11-19): a faster walk and a smaller sprint gap (Halo 5
-  // sprints at 1.3x), and a floatier jump: the same height with a longer hang.
+  // Keep the gun up through more of a crossing. Sprint still wins over distance.
   move: {
-    walk: 7.0,
+    walk: 7.45,
     sprint: 9.1,
     crouchSpeed: 3.2,
-    accelGround: 105,
-    brakeGround: 150, // m/s² when shedding speed or reversing direction
+    accelGround: 125,
+    brakeGround: 180, // m/s² when shedding speed or reversing direction
+    stepLength: { walk: 1.7, run: 2.2 }, // metres per foot contact
     botAccel: 70, // navigation and waypoint braking are tuned for the original run-up
     accelAir: 18,
     airSteer: 5, // extra lateral acceleration during a running jump
@@ -53,8 +53,8 @@ export const TUNING = {
     pitchShare: 0.75, // the stick and arrow keys turn up and down at this share of their side-to-side speed (vertical look speed 5)
     mouseSpeed: 0.0024, // radians per pixel at sensitivity 5
     fov: 82, // degrees across, the base view (Halo Infinite's default is 78); a Controls setting changes it
-    sprintFov: 8,
-    slideFov: 12,
+    sprintFov: 5,
+    slideFov: 8,
     pitchLimit: 1.45,
     wheelGap: 0.15 // seconds: a burst of mouse-wheel events closer together than this is one weapon swap
   },
@@ -121,7 +121,7 @@ export const TUNING = {
     swapTime: 0.35, // seconds to ready a heavy weapon
     drawTime: { sidearm: 0.25, smg: 0.28, carbine: 0.30, scattergun: 0.32 },
     sprintSpread: 2, // × a gun's spread for a shot fired while sprinting
-    pressBuffer: 0.12 // seconds a semi-auto press made while the gun is still cycling is kept, to fire the moment it's ready
+    pressBuffer: 0.12 // seconds a semi-auto press during cycling, draw or reload is kept, to fire the moment it's ready
   },
 
   // What a shot has to hit (weapons.js hitboxes): a capsule for the body and a sphere for the head.
@@ -394,11 +394,11 @@ export const CALLSIGNS = ['Kestrel', 'Vega', 'Rook', 'Ion', 'Nova', 'Talon', 'Ec
  * in place of FEEL.hip.
  */
 export const GRIPS = {
-  smg: { butt: [0, 0.015, -0.31], grip: [0, -0.043, -0.078], fore: [0, -0.039, 0.181], mag: [0, -0.078, 0.053], sight: [0, 0.134, 0.018], muzzle: [0, 0.053, 0.31], handR: { rot: [0.035, 0.19, 0], off: [0.033, -0.006, -0.028] }, handL: { rot: [-0.1, 0.06, 0.15], off: [-0.034, -0.009, -0.022] } },
-  sidearm: { grip: [0, -0.048, -0.1], fore: [-0.03, -0.075, -0.095], mag: [0, -0.13, -0.108], sight: [0, 0.08, -0.115], muzzle: [0, 0.038, 0.15], hip: [0.1, -0.15, 0.42], reloadTilt: 0.92, handR: { rot: [0, 0.16, 0], off: [0.029, -0.002, -0.019] }, handL: { off: [0, 0.012, 0.01] } }, // two-handed: the left hand wraps under the right on the grip
-  carbine: { butt: [0, 0.01, -0.43], grip: [0, -0.079, -0.059], fore: [0, -0.015, 0.267], mag: [0, -0.119, -0.188], sight: [0, 0.178, 0.03], muzzle: [0, 0.054, 0.425], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
+  smg: { hip: [0.171, -0.213, 0.46], butt: [0, 0.015, -0.31], grip: [0, -0.043, -0.078], fore: [0, -0.039, 0.181], mag: [0, -0.078, 0.053], sight: [0, 0.134, 0.018], muzzle: [0, 0.053, 0.31], handR: { rot: [0.035, 0.19, 0], off: [0.033, -0.006, -0.028] }, handL: { rot: [-0.1, 0.06, 0.15], off: [-0.034, -0.009, -0.022] } },
+  sidearm: { grip: [0, -0.048, -0.1], fore: [-0.03, -0.075, -0.095], mag: [0, -0.13, -0.108], sight: [0, 0.08, -0.115], muzzle: [0, 0.038, 0.15], hip: [0.118, -0.16, 0.40], reloadTilt: 0.92, handR: { rot: [0, 0.16, 0], off: [0.029, -0.002, -0.019] }, handL: { off: [0, 0.012, 0.01] } }, // two-handed: the left hand wraps under the right on the grip
+  carbine: { hip: [0.185, -0.252, 0.52], butt: [0, 0.01, -0.43], grip: [0, -0.079, -0.059], fore: [0, -0.015, 0.267], mag: [0, -0.119, -0.188], sight: [0, 0.178, 0.03], muzzle: [0, 0.054, 0.425], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
   scattergun: { butt: [0, 0, -0.41], grip: [0, -0.066, -0.141], fore: [0, -0.01, 0.15], mag: [0, -0.09, 0.047], sight: [0, 0.113, -0.057], muzzle: [0, 0.075, 0.401], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0.06] } },
-  longshot: { butt: [0, -0.02, -0.65], grip: [0, -0.105, -0.329], fore: [0, -0.04, 0.0], mag: [0, -0.105, -0.15], sight: [0, 0.142, -0.164], muzzle: [0, 0.037, 0.635], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.043] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.045, 0] } },
+  longshot: { hip: [0.188, -0.253, 0.529], butt: [0, -0.02, -0.65], grip: [0, -0.105, -0.329], fore: [0, -0.04, 0.0], mag: [0, -0.105, -0.15], sight: [0, 0.142, -0.164], muzzle: [0, 0.037, 0.635], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.043] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.045, 0] } },
   // The Hammer's points are its model's (concept/guns/hammer.json "points", in the game's axes: x, z, -y); tests/gun-build.test.mjs keeps them in step.
   hammer: { hip: [0.3, -0.25, 0.5], butt: [0, 0, -0.49], grip: [0, -0.22, -0.17], fore: [0, -0.19, 0.243], mag: [0, 0, -0.41], sight: [-0.145, 0.115, -0.165], muzzle: [0, 0.05, 0.62], handR: { rot: [0, 0.36, 0], off: [0.032, -0.008, -0.031] } }
 }
@@ -459,8 +459,8 @@ export const FEEL = {
   // How stiff each of the viewmodel's springs is (spring.js; higher settles faster).
   springs: { view: 352, push: 510, gun: 470, sway: 90, dip: 195, pose: 110, sprintExit: 320, ready: 2304 },
   gunWobble: 0.57, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
-  // Stride clock in radians per second. Weapon-specific amplitudes live in first-person-feel.js.
-  bob: { rate: 6, perSpeed: 0.9, fullAt: 9.5 },
+  // Speed for a full stride in m/s. Weapon-specific amplitudes live in first-person-feel.js.
+  bob: { fullAt: 9.5 },
   recoil: {
     smg: { gunSpring: 1050, pushSpring: 1450, kick: [0.006, 0.004, 0.052, 0.073], roll: 0.017, side: 0.0025, shake: 0.05 },
     sidearm: { gunSpring: 950, pushSpring: 920, kick: [0.023, 0.006, 0.102, 0.36], roll: 0.056, side: 0.01, shake: 0.35 },

@@ -19,7 +19,7 @@ export class Weapon {
     this.burstLeft = 0 // rounds still to come in this burst
     this.burstT = 0 // seconds until the burst's next round
     this.reloadT = 0 // seconds of reload left
-    this.queued = 0 // seconds left on a semi-auto press made while the gun was still cycling (pressBuffer)
+    this.queued = false // one semi-auto tap accepted just before the gun is ready
   }
   /** Its stats (WEAPONS in tuning.js). */
   get def() {
@@ -29,36 +29,33 @@ export class Weapon {
     return this.reloadT > 0
   }
 
-  /** One tick of this gun in hand. Returns how many shots left the barrel. */
-  tick(dt, { trigger = false, triggerPressed = false, reload = false }, ready = true) {
+  /** drawT is the draw time remaining after this tick. Returns the number of shots fired. */
+  tick(dt, { trigger = false, triggerPressed = false, reload = false }, drawT = 0) {
     const d = this.def
     // Carry fractional time across a cycling shot only. Banking idle time
     // made the second round of every new burst arrive one frame early.
     this.cd = this.cd > 0 ? this.cd - dt : 0
     if (Math.abs(this.cd) < 1e-9) this.cd = 0
     if (this.reloadT > 0) {
-      this.queued = 0
       this.reloadT -= dt
-      if (this.reloadT <= 0) this.#finishReload()
-      return 0
+      if (this.reloadT <= 1e-9) this.#finishReload()
     }
+    // Check the window at the tap. A slow frame crossing the ready time
+    // must not expire an accepted tap before we can fire it.
+    if (!d.auto && triggerPressed && Math.max(this.cd, drawT, this.reloadT) <= TUNING.weapons.pressBuffer + 1e-9) this.queued = true
+    if (this.reloading) return 0
     if (reload && this.mag < d.mag && this.reserve > 0) {
       this.reloadT = d.reload
       this.burstLeft = 0
-      this.queued = 0
+      this.queued = false
       return 0
     }
-    if (!ready) return 0
+    if (drawT > 0) return 0
 
     let shots = this.#continueBurst(dt)
-    // A semi-auto press that comes a moment early is kept and fires as soon as the gun is ready,
-    // rather than being lost (pressBuffer); a press much earlier than that still does nothing.
-    const cycling = this.cd > 0 || this.burstLeft > 0
-    if (!d.auto && triggerPressed && cycling) this.queued = TUNING.weapons.pressBuffer
-    else this.queued = Math.max(0, this.queued - dt)
-    const pulled = d.auto ? trigger : triggerPressed || this.queued > 0
+    const pulled = d.auto ? trigger : this.queued
     if (pulled && this.cd <= 0 && this.burstLeft <= 0) {
-      this.queued = 0
+      this.queued = false
       if (this.mag <= 0) {
         if (this.reserve > 0) this.reloadT = d.reload
         return shots
@@ -78,7 +75,7 @@ export class Weapon {
   holster() {
     this.reloadT = 0
     this.burstLeft = 0
-    this.queued = 0
+    this.queued = false
   }
 
   #finishReload() {
@@ -147,7 +144,7 @@ export class Arsenal {
       this.active = 1 - this.active
       this.swapT = drawTime(this.current.code)
     }
-    return this.current.tick(dt, controls, this.swapT <= 0)
+    return this.current.tick(dt, controls, this.swapT)
   }
 }
 

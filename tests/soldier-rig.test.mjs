@@ -398,27 +398,32 @@ test('ready stance plants both boots, sprint alternates shoulders and firing res
   rig.dispose()
 })
 
-test('Breacher proportions broaden the shoulders while the helmet, hands and boots keep their fit', async () => {
+test('Breacher tapers the waist and legs while the helmet, hands, knees and boots keep their fit', async () => {
   const { fitPlates } = await import('../src/render/breacher-plates.js')
   const asset = await glb('soldier.glb')
   const mesh = asset.meshes.find(m => m.name === 'soldier_lod0')
   const before = mesh.getVerticesData('position').slice()
   fitPlates(asset)
   const after = mesh.getVerticesData('position')
-  let shoulder = 0, cuff = 0
+  let shoulder = 0, cuff = 0, waist = 0, thigh = 0, calf = 0
   for (let i=0; i<before.length; i+=3) {
     const y = before[i+1]
+    const width = Math.abs(before[i])
     assert.equal(after[i+1], y)
-    if (y <= 0.98 || y >= 1.58) {
+    if (y <= 0.20 || (y >= 0.52 && y <= 0.57) || (y <= 0.98 && width > 0.33) || y >= 1.58) {
       assert.equal(after[i], before[i])
       assert.equal(after[i+2], before[i+2])
     }
-    const gain = Math.abs(after[i])-Math.abs(before[i])
+    const gain = Math.abs(after[i])-width
+    if (y > 1.04 && y < 1.12) waist = Math.max(waist, -gain)
+    if (y > 0.68 && y < 0.82) thigh = Math.max(thigh, -gain)
+    if (y > 0.34 && y < 0.41) calf = Math.max(calf, -gain)
     if (y > 1.35 && y < 1.5) shoulder = Math.max(shoulder, gain)
     if (y > 1.06 && y < 1.15) cuff = Math.max(cuff, gain)
   }
   assert.ok(shoulder > 0.011 && shoulder < 0.018)
   assert.ok(cuff > 0.004 && cuff < 0.012)
+  for (const inset of [waist, thigh, calf]) assert.ok(inset > 0.006 && inset < 0.02)
   asset.dispose()
 })
 

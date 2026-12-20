@@ -71,7 +71,11 @@ export class BreacherFinish extends MaterialPluginBase {
         float cloth = original*(1.0-paint)*(1.0-glass);
         float warp = threadBand(dot(vSuitRest,vec3(86.,145.,77.)));
         float weft = threadBand(dot(vSuitRest,vec3(-86.,145.,-77.)));
-        surfaceAlbedo *= mix(0.94,0.76+0.09*warp+0.06*weft,cloth);
+        // Pull the paint toward a cooler lacquer on the large planes.
+        // Leave the textile, visor and stencilled hardware separate.
+        float undercoat = dot(surfaceAlbedo,vec3(0.27,0.53,0.20));
+        surfaceAlbedo = mix(surfaceAlbedo,undercoat*vec3(0.80,0.91,1.0),0.18*paint);
+        surfaceAlbedo *= mix(0.94,0.69+0.09*warp+0.06*weft,cloth);
         // Keep the original suit at (-1,-1) neutral, including the last mip.
         // Use projected area so narrow bevels retain a glint up close.
         vec2 du = dFdx(vPlate), dv = dFdy(vPlate);
@@ -88,8 +92,8 @@ export class BreacherFinish extends MaterialPluginBase {
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
         float coating = smoothstep(0.04,0.23,max(surfaceAlbedo.r,surfaceAlbedo.b)-surfaceAlbedo.g);
         float lens = glassCoverage(surfaceAlbedo);
-        metallicRoughness.g = mix(mix(0.88,clamp(metallicRoughness.g*0.72,0.38,0.63),coating),0.26,lens);
-        metallicRoughness.r = mix(mix(0.02,0.21,coating),0.74,steel);
+        metallicRoughness.g = mix(mix(0.88,clamp(metallicRoughness.g*0.64,0.34,0.54),coating),0.26,lens);
+        metallicRoughness.r = mix(mix(0.02,0.31,coating),0.74,steel);
         metallicRoughness.g = mix(metallicRoughness.g,0.35+0.09*grain,steel);
       `,
       CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION: `
@@ -98,7 +102,7 @@ export class BreacherFinish extends MaterialPluginBase {
         float edge = 1.0-clamp(dot(viewDirectionW,normalW),0.0,1.0);
         float key = max(0.0,dot(ray,normalize(vec3(-0.45,0.83,0.33))));
         float sky = smoothstep(-0.18,0.48,ray.y);
-        float satin = (0.065+0.07*sky)*edge*edge+0.18*pow(key,22.0);
+        float satin = (0.055+0.11*sky)*edge*edge+0.26*pow(key,28.0);
         float metal = 0.045+0.16*sky+0.27*pow(key,44.0)+0.11*edge*edge;
         finalEmissive += (1.0-glass)*vec3(0.68,0.81,1.0)*mix(satin*(1.0-0.75*cloth),metal,steel);
         // At range the paint and undersuit merge into the same dark pixels.

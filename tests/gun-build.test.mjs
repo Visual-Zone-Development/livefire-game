@@ -25,6 +25,17 @@ for (const code of BUILT) {
   const spec = JSON.parse(raw)
   const gltf = glbJson(`assets/models/gun_${code}.glb`)
 
+  test(`the exported ${code} fits its triangle budget`, () => {
+    let triangles = 0
+    for (const mesh of gltf.meshes) {
+      for (const primitive of mesh.primitives) {
+        assert.equal(primitive.mode ?? 4, 4)
+        triangles += gltf.accessors[primitive.indices ?? primitive.attributes.POSITION].count / 3
+      }
+    }
+    assert.ok(triangles > 0 && triangles <= spec.budget_tris, `${triangles} / ${spec.budget_tris}`)
+  })
+
   test(`the ${code} model is built from its parts list as it stands (re-run gun_build.py ${code} if not)`, () => {
     const top = gltf.nodes.find((n) => n.name === `gun_${code}`)
     assert.ok(top, 'the model has its root node')

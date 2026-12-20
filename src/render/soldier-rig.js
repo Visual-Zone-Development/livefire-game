@@ -116,7 +116,7 @@ export class SoldierRig {
     this.twist = 0 // radians the chest turns from the legs
     this.aimPitch = 0
     this.swing = null // this frame's melee pose, or null
-    this.leanBy = { forward: 0, side: 0, helmet: 0 } // the chest's lean into running and turning (locomotion.js bodyLean)
+    this.leanBy = { forward: 0, side: 0, helmet: 0, turn: 0 }
     this.kick = 0 // a shot's kick (FEEL.soldierRecoil): springs to about 1 and back
     this.kickV = 0
     this.kickCode = '' // the gun that kicked: how far its muzzle lifts, it comes back and the chest rocks
@@ -175,7 +175,8 @@ export class SoldierRig {
     this.aimPitch = pitch
   }
   /** Lean the chest from the hips (radians, + forward and + to the right): into a run, a start or a turn. */
-  setLean(forward, side, helmet = 0) {
+  setLean(forward, side, helmet = 0, turn = 0) {
+    this.leanBy.turn = turn
     this.leanBy.helmet = helmet
     this.leanBy.forward = forward
     this.leanBy.side = side
@@ -689,7 +690,10 @@ export class SoldierRig {
     const by = (this.swing ? this.swing.push * MELEE.lean : 0) - (this.#kicked?.lean ?? 0) // a shot rocks the chest back
     const forward = this.leanBy.forward + 0.085*this.ready + 0.074*this.running + 0.105*this.crouched
     const side = this.leanBy.side + 0.044*this.strideTurn - 0.038*this.support
-    if (!n || !this.pose.lean || !this.root.isEnabled() || Math.abs(by) + Math.abs(forward) + Math.abs(side) < 0.005) return
+    // Hit twist lives on the upper spine only. Gun aim and foot planting
+    // continue to follow the player's actual facing.
+    const turn = this.leanBy.turn - 0.105*this.strideTurn
+    if (!n || !this.pose.lean || !this.root.isEnabled() || Math.abs(by) + Math.abs(forward) + Math.abs(side) + Math.abs(turn) < 0.005) return
     refreshChain(n)
     if (Math.abs(by) >= 0.01) {
       const yaw = this.#aimYaw
@@ -698,8 +702,8 @@ export class SoldierRig {
     }
     // the run's lean, about the legs' own axes: forward over the right axis, sideways about the forward one
     const legs = this.root.rotation.y
-    if (this.strideTurn) {
-      Quaternion.RotationAxisToRef(Vector3.Up(), -0.105*this.strideTurn, sideQ)
+    if (turn) {
+      Quaternion.RotationAxisToRef(Vector3.Up(), turn, sideQ)
       rotateInParentSpace(n, sideQ)
     }
     Quaternion.RotationAxisToRef(new Vector3(Math.cos(legs), 0, -Math.sin(legs)), forward, leanQ)

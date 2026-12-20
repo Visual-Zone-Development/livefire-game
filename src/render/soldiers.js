@@ -25,7 +25,8 @@ import STRIDES from '../../assets/models/strides.json'
 
 const SHELL_POP = 0.4 // seconds the block stand-in's shell takes to burst outward and fade when a shield breaks
 const WEAK = 0.3 // below this share of a full shield, it flickers on the body until it recharges
-const SHIELD_GLOW = new Color3(0.45, 0.8, 1)
+// Keep the team visible through a burst. The white flash is reserved for a break.
+const SHIELD_GLOW = { red: new Color3(1, 0.32, 0.46), blue: new Color3(0.26, 0.72, 1) }
 const ARC = new Color3(0.92, 1, 1)
 const OUTLINE_REF = 12 // metres: past this the flash's outline widens with distance, so it stays a few pixels wide
 const STILL_STANDING_AFTER = 1.2 // seconds after a death before the safety net looks
@@ -38,10 +39,11 @@ const RAGDOLL_PUSH = { power: 2, lift: 1.2, carry: 0.8, spin: 1 } // a death wit
 // Each kind: overlay colour, overlay strength, how long it fades, and the outline (the shield lit up
 // around the body's own shape; null for none) with its width in metres.
 const FLASH = {
-  shield: [SHIELD_GLOW, 0.62, 0.28, new Color3(0.5, 0.85, 1), 0.02],
-  pop: [ARC, 0.92, TUNING.hitFeel.shell.popTime, new Color3(1, 1, 1), 0.032],
-  health: [new Color3(1, 0.5, 0.22), 0.45, 0.16, null, 0],
-  head: [new Color3(1, 0.88, 0.7), 0.75, 0.18, null, 0]
+  shield: [null, 0.62, 0.28, null, 0.02],
+  pop: [ARC, 0.56, TUNING.hitFeel.shell.popTime, new Color3(1, 1, 1), 0.032],
+  // Leave team paint visible through a full burst once the shell is gone.
+  health: [new Color3(1, 0.5, 0.22), 0.21, 0.12, null, 0],
+  head: [new Color3(1, 0.88, 0.7), 0.41, 0.14, null, 0]
 }
 
 /** One other soldier as drawn. */
@@ -50,6 +52,7 @@ export class SoldierView {
     const { scene, materials, look } = world
     this.world = world
     this.team = team
+    this.shieldColour = SHIELD_GLOW[team] ?? SHIELD_GLOW.blue
     this.model = world.models?.soldier(team) ?? null // null: the block stand-in
     if (this.model) {
       this.model.play('idle')
@@ -124,7 +127,7 @@ export class SoldierView {
     if (this.model && !this.dead) {
       this.impact.step(dt)
       const { forward, side } = this.lean
-      this.model.setLean?.(forward[0] - this.impact.back, side[0] + this.impact.side, this.impact.helmet)
+      this.model.setLean?.(forward[0] - this.impact.back, side[0] + this.impact.side, this.impact.helmet, this.impact.turn)
     }
     this.model?.update(dt)
     if (this.model) {
@@ -159,8 +162,10 @@ export class SoldierView {
       this.popT = Math.min(this.popT, TUNING.hitFeel.shell.popTime * 0.5)
     }
     let [colour, alpha, life, edge, width] = FLASH[kind] ?? FLASH.shield
+    colour ??= this.shieldColour
     // The light tier's shield: an overlay that flares harder the weaker the shield gets.
-    if (kind === 'shield') {
+    if (shield) {
+      edge = colour
       alpha = 0.65 * shieldImpact(left, this.#cameraDistance(), S.hitMin + 0.06)
       width *= 0.8 + 1.4 * (1 - left)
       life *= 1 + 0.5 * (1 - left)
@@ -464,12 +469,12 @@ export class SoldierView {
       if (this.wave.mode === 1) level = Math.max(level, (0.46 + 0.42 * this.wave.stress) * (1 - this.wave.phase))
       if (this.wave.mode === 2) level = Math.max(level, 0.54 * Math.sin(Math.PI * this.wave.phase))
       let swell = 0
-      let colour = SHIELD_GLOW
+      let colour = this.shieldColour
       if (this.popT > 0) {
         this.popT -= dt
         swell = breakProgress(1 - this.popT / S.popTime)
-        level = Math.max(level, 1.05 * (1 - swell ** 3))
-        colour = Color3.Lerp(ARC, SHIELD_GLOW, swell)
+        level = Math.max(level, 0.88 * (1 - swell ** 3))
+        colour = Color3.Lerp(ARC, this.shieldColour, 0.32 + 0.68 * swell)
       }
       this.shieldShell.set(level, { colour, swell, wave: this.wave, near: this.#cameraDistance() < this.model.lodDistance })
       this.#glow(level * S.aura * (swell > 0 ? 0.58 * (1 - swell) : 0.28), colour)
@@ -486,7 +491,7 @@ export class SoldierView {
     if (flicker > 0) {
       for (const m of this.model.meshes) {
         m.renderOverlay = true
-        m.overlayColor = SHIELD_GLOW
+        m.overlayColor = this.shieldColour
         m.overlayAlpha = flicker * 0.6
         m.renderOutline = false
       }

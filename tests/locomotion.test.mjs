@@ -313,3 +313,12 @@ test('landing retains descent speed through repeated final airborne positions', 
   pose.step(0, 0, 0.03)
   assert.equal(pose.step(0, 0, 0.065), 1)
 })
+
+test('small aim corrections during a backpedal keep the same leading leg', () => {
+  const legs = new Legs()
+  legs.place(0)
+  const step = vx => legs.step({ vx, vz: -7 }, 1 / 60, strides, dirs)
+  const start = step(1)
+  for (let i = 0; i < 30; i++) assert.equal(step(i % 2 ? 0.2 : -0.2).clip, start.clip)
+  assert.notEqual(step(-3).clip, start.clip)
+})

@@ -58,7 +58,7 @@ class InflatePlugin extends MaterialPluginBase {
       float spark = 0.0;
       if (shellOrigin.w > 0.0) {
         // Light the whole silhouette briefly, then expose the individual cells.
-        color.rgb += vec3(1.8, 1.95, 2.1) * (1.0 - smoothstep(0.02, 0.52, shellOrigin.w));
+        color.rgb += vec3(0.48, 0.53, 0.58) * (1.0 - smoothstep(0.02, 0.52, shellOrigin.w));
         // The last strike tears through nearby cells first, then the far side.
         float radius = distance(vPositionW, shellWave.xyz);
         float arrival = radius * 0.34 + rnd * 0.19;
@@ -70,25 +70,30 @@ class InflatePlugin extends MaterialPluginBase {
         color.a *= 1.0 - smoothstep(0.01, 0.15, age);
       } else if (shellWave.w != 0.0) {
         float t = abs(shellWave.w);
-        float d = shellWave.w > 0.0 ? distance(vPositionW, shellWave.xyz) - (0.07 + 1.05*t)
+        float d = shellWave.w > 0.0 ? distance(vPositionW, shellWave.xyz) - (0.055 + 0.87*t)
                                     : localPos.y - (2.45*t - 0.25);
         d += 0.065 * (rnd - 0.5);
         energy = 1.0 - smoothstep(0.015, 0.12, abs(d));
         spark = seam * (1.0 - smoothstep(0.02, 0.36, abs(d + 0.1)));
         if (shellWave.w > 0.0) {
-          // Hot contact core, followed by a dimmer return ripple. Light more
-          // cell boundaries as the charge falls without adding a second shell.
-          float contact = 1.0 - smoothstep(0.035, 0.24, d + 0.07 + 1.05*t);
-          float echo = 1.0 - smoothstep(0.0, 0.09, abs(d + 0.23));
-          energy += echo * 0.48 * (1.0 - t);
-          spark += contact * 1.55 * (1.0 - smoothstep(0.0, 0.54, t));
-          color.rgb += vec3(0.22, 0.74, 1.0) * (1.0 - t);
+          // Keep the first white flash on the struck plate. A second,
+          // dimmer crest follows it out across the neighbouring cells.
+          float radius = d + 0.055 + 0.87*t;
+          float contact = 1.0 - smoothstep(0.03, 0.16, radius);
+          float echo = 1.0 - smoothstep(0.0, 0.065, abs(d + 0.20));
+          energy = (energy + echo * 0.48) * (1.0 - 0.62*t);
+          spark += contact * 1.85 * (1.0 - smoothstep(0.0, 0.54, t));
+          float reach = 1.0 - smoothstep(0.17, 0.52 + 0.4*shellStress, radius);
+          color.rgb = color.rgb * (0.56 + 0.44*reach) + vEmissiveColor * reach * (0.62 - 0.48*t);
         }
       }
       if (shellOrigin.w == 0.0 && shellWave.w >= 0.0)
-        spark += seam * shellStress * smoothstep(0.15, 0.95, shellStress + 0.42 * rnd) * 0.72;
-      color.rgb = color.rgb * 0.46 + vec3(0.24, 1.05, 1.75) * energy
-                  + vec3(0.86, 1.65, 2.1) * spark;
+        spark += seam * shellStress * smoothstep(0.20, 1.0, shellStress + 0.42 * rnd) * 0.49;
+      // Retain the team's hue in the moving wave. Only the cell seams
+      // and the contact itself burn towards white.
+      vec3 charge = vEmissiveColor * 1.65;
+      color.rgb = color.rgb * 0.54 + charge * energy
+                  + (charge + vec3(0.46)) * spark;
     ` }
     return { CUSTOM_VERTEX_UPDATE_POSITION: '\n#if defined(SHELL_INFLATE) && defined(NORMAL)\npositionUpdated += normalUpdated * shellInflate;\n#endif\n' }
   }

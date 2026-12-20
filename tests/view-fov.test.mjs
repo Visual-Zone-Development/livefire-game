@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gunStretch, zoomedFov } from '../src/render/view-fov.js'
+import { gunStretch, movementFov, zoomedFov } from '../src/render/view-fov.js'
 import { FEEL, TUNING } from '../src/core/tuning.js'
 
 const DEG = Math.PI / 180
@@ -20,11 +20,25 @@ test('the gun covers the same part of the screen at every field of view setting'
   }
 })
 
+test('a running jump keeps its sprint view and a slide narrows as it slows down', () => {
+  const { sprint, walk, slideSpeed } = TUNING.move
+  const { sprintFov, slideFov } = TUNING.look
+  assert.equal(movementFov({ sprinting: true, ground: true, speed: sprint }), sprintFov)
+  assert.equal(movementFov({ fromSprint: true, ground: false, speed: sprint }), sprintFov)
+  assert.equal(movementFov({ fromSprint: false, ground: false, speed: sprint }), 0)
+  assert.equal(movementFov({ sprinting: true, ground: true, speed: walk }), 0)
+  const sliding = speed => movementFov({ slideT: 0.3, ground: true, speed })
+  assert.equal(sliding(slideSpeed), slideFov)
+  assert.equal(sliding(sprint), sprintFov)
+  assert.ok(near(sliding((walk + sprint) / 2), sprintFov / 2))
+  assert.equal(sliding(walk), 0)
+})
+
 test('a sprint, a slide and a kill punch widen the world without stretching the gun', () => {
   const rig = FEEL.viewFov * DEG
   const want = onScreen(GUN.x, GUN.z, rig)
   const L = TUNING.look
-  for (const kick of [L.sprintFov * DEG, (L.sprintFov + L.slideFov) * DEG, 0.035]) {
+  for (const kick of [L.sprintFov * DEG, L.slideFov * DEG, 0.035]) {
     const world = 100 * DEG + kick
     assert.ok(near(onScreen(GUN.x * gunStretch(world, rig), GUN.z, world), want))
   }

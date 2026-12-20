@@ -93,3 +93,82 @@ test('magazines seat forward and chambering brings the stock back at the sound b
     assert.equal(delta(1), 0)
   }
 })
+
+test('a late tap fires once as the sidearm comes up or reloads, without shortening either timer', () => {
+  for (const fps of rates) {
+    for (const draw of [true, false]) {
+      for (const early of [true, false]) {
+        const dt = 1 / fps
+        const a = new Arsenal('smg', 'sidearm')
+        a.tick(dt, { swap: true })
+        if (!draw) {
+          a.swapT = 0
+          a.current.mag = 0
+          a.tick(dt, { reload: true })
+        }
+        const duration = draw ? drawTime('sidearm') : WEAPONS.sidearm.reload
+        const readyFrame = Math.ceil(duration * fps - 1e-9)
+        const tap = readyFrame - Math.round((early ? 0.18 : 0.06) * fps)
+        for (let i = 1; i <= readyFrame + fps / 2; i++) {
+          const shots = a.tick(dt, { triggerPressed: i === tap })
+          assert.equal(shots, !early && i === readyFrame ? 1 : 0, JSON.stringify({ fps, draw, early, i }))
+        }
+      }
+    }
+  }
+})
+
+test('a long frame crossing the draw deadline preserves the exact trigger window', () => {
+  const dt = 1 / 30
+  for (const remaining of [0.121, 0.12, 0.117]) {
+    const a = new Arsenal('sidearm')
+    a.swapT = remaining + dt
+    assert.equal(a.tick(dt, { triggerPressed: true }), 0)
+    for (let i = 0; i < 3; i++) assert.equal(a.tick(dt), 0)
+    assert.equal(a.tick(dt), remaining <= 0.12 ? 1 : 0)
+    assert.equal(a.tick(0.2), 0)
+  }
+})
+
+test('holstering clears a late tap and a held automatic fires on the first frame after reload', () => {
+  const a = new Arsenal('sidearm', 'smg')
+  const dt = 1 / 30
+  a.current.reloadT = dt * 2
+  a.current.mag = 1
+  assert.equal(a.tick(dt, { triggerPressed: true }), 0)
+  assert.equal(a.tick(dt, { swap: true }), 0)
+  assert.equal(a.holstered.queued, false)
+  a.swapT = 0
+  a.current.mag = 0
+  a.current.reloadT = dt * 2
+  assert.equal(a.tick(dt, { trigger: true }), 0)
+  assert.equal(a.tick(dt, { trigger: true }), 1)
+  assert.equal(a.current.mag, WEAPONS.smg.mag - 1)
+})
+
+test('aiming a sidearm releases a latched sprint and footsteps keep pace with the arms', () => {
+  const steps = []
+  const held = new Set()
+  const input = { mode: 'gamepad', x: 0, y: -1, aimX: 0, aimY: 0, pressed: () => false, held: k => held.has(k) }
+  const player = new LocalPlayer({
+    input, settings: { data: { sprintToggle: true, aimAssist: false } }, feedback: {},
+    match: { mine: { x: 0, y: 0, z: 0, yw: 0, al: 1, sh: 70 }, view: { m: { rn: 1, ph: 'live', t: 100 } },
+      session: { setInput() {} }, map: { collides: () => false, surfaceUnder: () => 0 } },
+    controls: { takeMouse: () => [0, 0], takePing: () => false, takeSwap: () => false },
+    sound: { play(name) { if (name === 'step') steps.push(player.steps) } }
+  })
+  player.update(1 / 60)
+  player.arsenal = new Arsenal('sidearm', 'smg')
+  player.sprintOn = true
+  for (let i = 0; i < 20; i++) player.update(1 / 30)
+  assert.ok(player.body.sprinting)
+  held.add('lt')
+  player.update(1 / 30)
+  assert.equal(player.zoom, 2)
+  assert.equal(player.body.sprinting, false)
+  held.clear()
+  for (let i = 0; i < 25; i++) player.update(1 / 30)
+  assert.equal(player.sprintOn, false)
+  assert.ok(steps.length > 5)
+  steps.forEach((phase, i) => assert.ok(phase >= i && phase < i + 0.15))
+})
