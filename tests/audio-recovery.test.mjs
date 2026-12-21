@@ -100,6 +100,8 @@ test('a stopped device clock with an advancing render clock recovers without sup
   }
   tick(1)
   tick(5)
+  output = 1
+  tick(5.5)
   output = 2
   tick(6)
   tick(7)
@@ -110,4 +112,39 @@ test('a stopped device clock with an advancing render clock recovers without sup
   output = 9
   tick(19)
   assert.equal(attempts, 1)
+})
+
+test('a constant output timestamp never interrupts a healthy render clock', async () => {
+  const { AudioClock } = await import('../src/sound/keep-alive.js')
+  const clock = new AudioClock()
+  const ctx = { state: 'running', getOutputTimestamp: () => ({ contextTime: 1 }), suspend() {} }
+  for (let t = 1; t <= 30; t += 0.25) {
+    ctx.currentTime = t
+    clock.tick({ ctx }, t, true)
+  }
+  assert.equal(clock.attempts, 0)
+  assert.equal(clock.stalled, false)
+})
+
+test('a second freeze on desktop retries promptly, without overlapping pending resets', async () => {
+  const { Sound } = await import('../src/sound/sound.js')
+  let finish
+  const ctx = {
+    state: 'running', currentTime: 1, createGain: () => ({ connect() {} }),
+    suspend: () => new Promise(resolve => { finish = resolve })
+  }
+  const sound = new Sound({ ctx, buses: {}, load: async () => null, unlock() {} })
+  sound.tick(0)
+  sound.tick(0.6)
+  assert.equal(sound.clock.attempts, 1)
+  sound.tick(3)
+  assert.equal(sound.clock.attempts, 1)
+  finish()
+  await new Promise(resolve => setImmediate(resolve))
+  ctx.currentTime++
+  sound.tick(3.1)
+  assert.equal(sound.blocked, false)
+  sound.tick(3.7)
+  assert.equal(sound.clock.attempts, 2)
+  finish()
 })

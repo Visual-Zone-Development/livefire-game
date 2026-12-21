@@ -88,12 +88,17 @@ export class AudioClock {
   stalled = false
   lastTime = null
   lastRestart = -Infinity
+  attempts = 0
+  lastIssue = ''
+  pending = false
 
   tick(audio, now, active) {
     const ctx = audio.ctx
     const time = ctx.currentTime
     if (!active || ctx.state !== 'running') {
+      if (active && this.lastTime != null) this.lastIssue = ctx.state
       this.lastTime = this.outputTime = null
+      this.outputAdvanced = false
       this.stalled = false
       return
     }
@@ -102,6 +107,7 @@ export class AudioClock {
       this.since = now
     }
     const age = now - this.since
+    if (!this.stalled && age >= 0.25) this.lastIssue = 'render stall'
     this.stalled = age >= 0.25
 
     // Android can keep rendering while the output device stops consuming
@@ -112,22 +118,42 @@ export class AudioClock {
       this.nextProbe = now + 0.25
       let stamp
       try { stamp = ctx.getOutputTimestamp().contextTime } catch { /* device switching */ }
-      if (!(stamp > 0) || stamp !== this.outputTime) this.outputSince = now
-      else frozenOutput = now - this.outputSince >= 1.5
-      this.outputTime = stamp || 0
+      // Some drivers return the same positive placeholder forever. Establish
+      // real progress before trusting this clock enough to interrupt playback.
+      if (!Number.isFinite(stamp) || stamp <= 0) {
+        this.outputAdvanced = false
+        this.outputTime = 0
+      } else {
+        if (stamp !== this.outputTime) {
+          this.outputAdvanced = this.outputTime > 0 && stamp > this.outputTime
+          this.outputSince = now
+        } else if (this.outputAdvanced && now - this.outputSince >= 1.5) {
+          frozenOutput = true
+        }
+        this.outputTime = stamp
+      }
     }
-    if (age < 1 && !frozenOutput) return
-    if (now - this.lastRestart < 10 || !ctx.suspend) return
+    // A stopped render clock blocks every cue. Retry it promptly even
+    // after a recent device reset. Keep speculative output resets rare.
+    const renderFrozen = age >= 0.5
+    if (!renderFrozen && !frozenOutput) return
+    if (this.pending || now - this.lastRestart < (renderFrozen ? 2 : 10) || !ctx.suspend) return
     this.lastRestart = now
+    this.lastIssue = renderFrozen ? 'render stall' : 'output stall'
+    this.attempts++
+    this.outputAdvanced = false
     this.restart(audio)
   }
 
   async restart(audio) {
+    this.pending = true
     try {
       await audio.ctx.suspend()
       if (!document.hidden) await audio.unlock()
     } catch {
       // A browser interruption can race this attempt. The normal resume path remains active.
+    } finally {
+      this.pending = false
     }
   }
 }

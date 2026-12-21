@@ -37,7 +37,7 @@ export function createSound(audio, phone = false) {
 
 export class Sound {
   constructor(audio, phone = false) {
-    this.clock = phone ? new AudioClock() : null
+    this.clock = new AudioClock()
     this.ctx = audio.ctx
     this.output = guardOutput(audio) // the limiter before the speakers: a close blast never goes past full scale
     this.mixer = new Mixer(audio, SAMPLES, phone)
@@ -86,7 +86,7 @@ export class Sound {
   }
 
   get blocked() {
-    return this.clock && (this.clock.stalled || this.ctx.state !== 'running')
+    return this.clock.stalled || this.ctx.state !== 'running'
   }
 
   play(name, args = {}) {
@@ -105,7 +105,7 @@ export class Sound {
 
   /** Each frame: start the next queued line once the last is done. */
   tick(now = performance.now() / 1000, active = true) {
-    this.clock?.tick(this.mixer.audio, now, active)
+    this.clock.tick(this.mixer.audio, now, active)
     if (this.blocked) return
     try {
       this.announcer.update(this.ctx.currentTime)

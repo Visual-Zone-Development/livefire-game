@@ -167,6 +167,10 @@ function pause() {
   if (state.mode === 'online' || state.screen === 'lobby') net.setInput?.({})
   game.pauseStats = state.screen === 'playing' ? game.frames?.summary() : ''
   game.pauseDetails = game.pauseStats ? game.frames.breakdown(worldCanvas.width, worldCanvas.height) : ''
+  if (sound.clock?.lastIssue) {
+    const status = `Audio: ${sound.clock.lastIssue} · ${sound.clock.attempts} resets`
+    game.pauseDetails = [game.pauseDetails, status].filter(Boolean).join('   ·   ')
+  }
   state.resumeTo = state.screen
   menus.pause.select('resume')
   state.screen = 'paused'
