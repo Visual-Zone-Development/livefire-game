@@ -148,3 +148,58 @@ test('a second freeze on desktop retries promptly, without overlapping pending r
   assert.equal(sound.clock.attempts, 2)
   finish()
 })
+
+test('pause shows requests and actual mix signal independently even when both clocks run', async () => {
+  const { AudioDiagnostics } = await import('../src/sound/diagnostics.js')
+  let level = 0.25
+  const ctx = { state: 'running', createAnalyser: () => ({ getFloatTimeDomainData(data) { data.fill(level) } }) }
+  const audio = { ctx, buses: { master: { gain: { value: 1 } }, sfx: { gain: { value: 0.8 } } } }
+  const monitor = new AudioDiagnostics(ctx, { connect() {} })
+  monitor.tick(1)
+  level = 0
+  monitor.request = 4
+  monitor.tick(4)
+  const snapshot = Object.fromEntries(monitor.snapshot(4.5, audio, { attempts: 0 }, false))
+  level = 1
+  monitor.tick(5)
+  assert.equal(snapshot.Playback, 'running')
+  assert.equal(snapshot['Master / effects'], '100% / 80%')
+  assert.equal(snapshot['Sound requested'], '0.5s ago')
+  assert.equal(snapshot['Mix signal'], '3.5s ago')
+  assert.equal(snapshot['Last interruption'], 'None detected')
+})
+
+test('manual audio restart resumes a stopped context directly and leaves a closed one alone', async () => {
+  const { AudioClock } = await import('../src/sound/keep-alive.js')
+  const clock = new AudioClock()
+  const ctx = { state: 'suspended' }
+  const audio = { ctx, unlock() { ctx.state = 'running' } }
+  assert.equal(await clock.restart(audio), true)
+  ctx.state = 'closed'
+  assert.equal(await clock.restart(audio), false)
+  assert.equal(clock.attempts, 1)
+})
+
+test('only sustained silent local fire triggers repair, with a cooldown and mute protection', async () => {
+  const { AudioDiagnostics } = await import('../src/sound/diagnostics.js')
+  let level = 0
+  const ctx = { createAnalyser: () => ({ getFloatTimeDomainData(data) { data.fill(level) } }) }
+  const monitor = new AudioDiagnostics(ctx, { connect() {} })
+  const fire = (start, enabled) => {
+    let repairs = 0
+    for (let i = 0; i < 15; i++) {
+      const t = start + i * 0.11
+      monitor.shot(t)
+      if (monitor.tick(t, enabled)) repairs++
+    }
+    return repairs
+  }
+  assert.equal(fire(1, false), 0)
+  level = 0.2
+  assert.equal(fire(3, true), 0)
+  level = 0
+  assert.equal(fire(5, true), 1)
+  assert.equal(fire(7, true), 0)
+  monitor.shot(20)
+  assert.ok(!monitor.tick(20.6, true))
+})

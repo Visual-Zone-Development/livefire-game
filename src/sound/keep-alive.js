@@ -138,20 +138,22 @@ export class AudioClock {
     const renderFrozen = age >= 0.5
     if (!renderFrozen && !frozenOutput) return
     if (this.pending || now - this.lastRestart < (renderFrozen ? 2 : 10) || !ctx.suspend) return
-    this.lastRestart = now
     this.lastIssue = renderFrozen ? 'render stall' : 'output stall'
-    this.attempts++
-    this.outputAdvanced = false
-    this.restart(audio)
+    this.restart(audio, now)
   }
 
-  async restart(audio) {
+  async restart(audio, now = performance.now() / 1000) {
+    if (this.pending || globalThis.document?.hidden || audio.ctx.state === 'closed') return false
+    this.lastRestart = now
+    this.attempts++
+    this.outputAdvanced = false
     this.pending = true
     try {
-      await audio.ctx.suspend()
-      if (!document.hidden) await audio.unlock()
+      if (audio.ctx.state === 'running') await audio.ctx.suspend()
+      if (!globalThis.document?.hidden) await audio.unlock()
+      return audio.ctx.state === 'running'
     } catch {
-      // A browser interruption can race this attempt. The normal resume path remains active.
+      return false // The normal resume path remains active.
     } finally {
       this.pending = false
     }

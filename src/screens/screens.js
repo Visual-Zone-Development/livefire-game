@@ -117,6 +117,27 @@ export function drawScreen(game, inMatch) {
         size: 84
       })
       drawMenu(ctx, menus.pause)
+      const x = W - LEFT - 526
+      panel(ctx, x, 316, 526, 318, { fill: 'rgba(6,14,26,0.93)' })
+      ctx.save()
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'left'
+      ctx.font = font(700, 24)
+      ctx.fillStyle = UI.ink
+      ctx.fillText('AUDIO AT PAUSE', x + 24, 350)
+      ctx.textAlign = 'right'
+      ctx.fillText(game.audioResult, x + 502, 350)
+      ctx.font = font(600, 25)
+      game.pauseAudio.forEach(([label, value], i) => {
+        const y = 396 + 40 * i
+        ctx.textAlign = 'left'
+        ctx.fillStyle = UI.quiet
+        ctx.fillText(label, x + 24, y)
+        ctx.textAlign = 'right'
+        ctx.fillStyle = UI.ink
+        ctx.fillText(value, x + 502, y, 250)
+      })
+      ctx.restore()
       if (game.pauseDetails) {
         ctx.save()
         ctx.font = font(600, 22)

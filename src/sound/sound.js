@@ -12,6 +12,7 @@
 //   const h = sound.loop('rocket', pos)     a looping sound that follows something: h.move(pos), h.stop()
 
 import { Announcer } from '../core/announcer.js'
+import { AudioDiagnostics } from './diagnostics.js'
 import { AudioClock } from './keep-alive.js'
 import { guardOutput } from './master.js'
 import { Mixer } from './mixer.js'
@@ -40,6 +41,7 @@ export class Sound {
     this.clock = new AudioClock()
     this.ctx = audio.ctx
     this.output = guardOutput(audio) // the limiter before the speakers: a close blast never goes past full scale
+    this.diagnostics = new AudioDiagnostics(this.ctx, this.output?.trim)
     this.mixer = new Mixer(audio, SAMPLES, phone)
     this.voices = {}
     // Announcer takes load in the background; a line that isn't ready yet is skipped and takes no time.
@@ -90,7 +92,9 @@ export class Sound {
   }
 
   play(name, args = {}) {
+    this.diagnostics.request = performance.now() / 1000
     if (this.blocked) return
+    if (name === 'shot' && args.own) this.diagnostics.shot(this.diagnostics.request)
     try {
       EVENTS[name]?.(this.mixer, args)
     } catch {
@@ -104,8 +108,17 @@ export class Sound {
   }
 
   /** Each frame: start the next queued line once the last is done. */
-  tick(now = performance.now() / 1000, active = true) {
-    this.clock.tick(this.mixer.audio, now, active)
+  tick(now = performance.now() / 1000, active = true, playing = false) {
+    const audio = this.mixer.audio
+    this.clock.tick(audio, now, active)
+    const audible = active && playing && !this.blocked && audio.volume('master') > 0 && audio.volume('sfx') > 0
+    if (this.diagnostics.tick(now, audible) && !this.clock.pending) {
+      this.clock.lastIssue = 'Silent gunfire'
+      // Restore the saved levels if a fade stuck at zero. A silent mix with
+      // normal gains needs the same device restart as the pause button.
+      if (audio.buses.master.gain.value === 0) audio.unmute()
+      else void this.clock.restart(audio, now)
+    }
     if (this.blocked) return
     try {
       this.announcer.update(this.ctx.currentTime)

@@ -167,15 +167,24 @@ function pause() {
   if (state.mode === 'online' || state.screen === 'lobby') net.setInput?.({})
   game.pauseStats = state.screen === 'playing' ? game.frames?.summary() : ''
   game.pauseDetails = game.pauseStats ? game.frames.breakdown(worldCanvas.width, worldCanvas.height) : ''
-  if (sound.clock?.lastIssue) {
-    const status = `Audio: ${sound.clock.lastIssue} · ${sound.clock.attempts} resets`
-    game.pauseDetails = [game.pauseDetails, status].filter(Boolean).join('   ·   ')
-  }
+  // Snapshot before the pause cue plays, including when neither clock stalled.
+  game.pauseAudio = sound.diagnostics?.snapshot(performance.now() / 1000, audio, sound.clock, keepAudio.muted)
+    ?? [['Playback', 'Unavailable']]
+  game.audioResult = ''
   state.resumeTo = state.screen
   menus.pause.select('resume')
   state.screen = 'paused'
   controls.useLookKeys(false)
   controls.release()
+}
+async function restartAudio() {
+  if (!sound.clock || sound.clock.pending || input.paused || document.hidden) return
+  const snapshot = game.pauseAudio
+  game.audioResult = 'Restarting…'
+  const running = await sound.clock.restart(audio)
+  if (snapshot !== game.pauseAudio || state.screen !== 'paused') return
+  game.audioResult = running ? 'Restarted' : 'Still unavailable'
+  if (running && !input.paused && !document.hidden) audio.tone({ type: 'sine', freq: 660, gain: 0.12 })
 }
 function resume() {
   state.screen = state.resumeTo === 'lobby' ? 'lobby' : match.session ? 'playing' : 'title'
@@ -335,6 +344,7 @@ function updateScreen(dt) {
     case 'paused': {
       const choice = menus.pause.update(input, dt)
       if (choice === 'resume' || choice === 'back') resume()
+      if (choice === 'restartAudio') void restartAudio()
       if (choice === 'settings') openSettings('paused')
       if (choice === 'howto') openHowTo('paused')
       if (choice === 'title') quitToTitle()
@@ -441,7 +451,7 @@ function frame(now) {
   fps += (1 / Math.max(elapsed, 1e-3) - fps) * 0.05
   input.update(dt)
   update(dt)
-  sound.tick(now / 1000, !document.hidden && !input.paused)
+  sound.tick(now / 1000, !document.hidden && !input.paused, state.screen === 'playing' && !keepAudio.muted)
   keepAudio.tick(now / 1000)
   const updated = measure ? performance.now() : 0
   drawWorld(dt, playing ? elapsed : 0)

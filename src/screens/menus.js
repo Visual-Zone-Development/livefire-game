@@ -68,6 +68,7 @@ export function createMenus({ settings, audio }) {
       { id: 'resume', label: 'Resume' },
       { id: 'howto', label: 'How to play' },
       { id: 'settings', label: 'Settings' },
+      ...(audio.ctx ? [{ id: 'restartAudio', label: 'Restart audio' }] : []),
       { id: 'title', label: 'Quit to title' }
     ],
     { ...options, y: 316 }

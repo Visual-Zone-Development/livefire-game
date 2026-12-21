@@ -56,6 +56,7 @@ const paths = {
   practice: 'M4 7h16v13H4z M12 7V3 M10 3h4 M8 12v2 M16 12v2 M1 11v5 M23 11v5',
   range: 'M12 1v6 M12 17v6 M1 12h6 M17 12h6 M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 M12 11v2',
   howto: 'M12 6Q8 3 2 4V19Q8 18 12 21Q16 18 22 19V4Q12 3 12 6V21',
+  restartAudio: 'M3 9h4l6-5v16l-6-5H3z M16 8q4 4 0 8 M19 5q6 7 0 14',
   settings: 'M3 6h4m4 0h10 M3 12h11m4 0h3M3 18h3m4 0h11M7 4h4v4H7z M14 10h4v4h-4z M6 16h4v4H6z',
   arrow: 'M4 12h16 M13 5l7 7-7 7',
   back: 'M20 12H4 M11 5l-7 7 7 7',
