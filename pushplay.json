@@ -39,6 +39,7 @@
       "art/screenshots/match-setup.png"
     ]
   },
+  "bestOn": ["desktop", "handheld"],
   "controls": "gamepad",
   "inputs": [
     "gamepad",
