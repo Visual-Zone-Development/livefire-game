@@ -30,10 +30,12 @@ import { drawScreen, drawGate, footer } from './screens/screens.js'
 import { FrameHistory } from './screens/frame-history.js'
 import { DeviceGate, probeDevice } from './screens/device-gate.js'
 import { drawResults } from './screens/results.js'
+import { HomeArt, atHome } from './screens/home-art.js'
 import { Controls } from './controls.js'
 import { createWorld } from './render/world.js'
 import { createSound } from './sound/sound.js'
 import { AudioKeepAlive } from './sound/keep-alive.js'
+import { LiveAudio, openSession } from './sound/live-audio.js'
 import { W, H, MIN_W, MIN_H, setSpace, setHudGlow } from './hud/canvas.js'
 import { UI, shade } from './hud/ui.js'
 import { TUNING } from './core/tuning.js'
@@ -79,7 +81,8 @@ for (const [key, value] of Object.entries(DEFAULTS)) settings.data[key] ??= valu
 if (!['auto', 'on', 'off'].includes(settings.data.faceButtons)) settings.data.faceButtons = 'auto'
 input.setFaceButtons(settings.data.faceButtons)
 moveGraphicsToQuality(settings.data)
-const audio = createAudio({ settings })
+// the kit's audio, able to move to a fresh session (Restart audio)
+const audio = new LiveAudio({ phone, open: (hint) => openSession(createAudio, settings, hint) })
 const sound = createSound(audio, phone)
 const keepAudio = new AudioKeepAlive(audio, input) // a late window pause or a stopped context never leaves the game silent
 world.rocketSound((pos) => sound.loop('rocket', pos)) // each rocket in flight roars until it bursts
@@ -89,7 +92,7 @@ const state = { screen: 'title', from: 'title', resumeTo: 'playing', mode: 'prac
 const net = createNet({ minPlayers: 2, maxPlayers: 8 })
 const debug = new URLSearchParams(location.search).has('debug')
 const menuFeedback = new MenuFeedback()
-const portrait = new Image()
+const homeArt = new HomeArt()
 const game = {
   version,
   frames: phone ? new FrameHistory() : null,
@@ -181,7 +184,7 @@ async function restartAudio() {
   if (!sound.clock || sound.clock.pending || input.paused || document.hidden) return
   const snapshot = game.pauseAudio
   game.audioResult = 'Restarting…'
-  const running = await sound.clock.restart(audio)
+  const running = await sound.clock.restart(audio, performance.now() / 1000, true)
   if (snapshot !== game.pauseAudio || state.screen !== 'paused') return
   game.audioResult = running ? 'Restarted' : 'Still unavailable'
   if (running && !input.paused && !document.hidden) audio.tone({ type: 'sine', freq: 660, gain: 0.12 })
@@ -285,7 +288,10 @@ function updateScreen(dt) {
     case 'title': {
       controls.useLookKeys(false)
       const choice = menus.title.update(input, dt)
-      if (choice === 'practice') state.screen = 'setup' // Play vs bots opens its setup; Start there begins the match
+      if (choice === 'practice') {
+        state.screen = 'setup' // Play vs bots opens its setup; Start there begins the match
+        world.setMap(menus.setup.choice().map) // the first map to load is the one it will show
+      }
       if (choice === 'range') match.startRange()
       if (choice === 'play') {
         lobby.open()
@@ -377,9 +383,9 @@ function drawWorld(dt, elapsed) {
   game.time += dt
   world.setQuality(settings.data.quality)
   if (inMatch()) game.camera.frame(dt)
-  else if (world.ready) world.setMode(state.screen === 'title' ? 'title' : 'backdrop')
+  else if (world.ready) world.setMode(atHome(state) ? 'idle' : 'backdrop')
   // Ignore menus, background tabs and orientation changes when tuning gameplay.
-  world.render(dt, true, elapsed)
+  world.render(dt, world.mode !== 'idle', elapsed)
 }
 
 function draw() {
@@ -391,14 +397,7 @@ function draw() {
   const title = state.screen === 'title'
   const filter = !phone && !showingMatch && !title ? 'blur(5px)' : 'none'
   if (worldCanvas.style.filter !== filter) worldCanvas.style.filter = filter
-  if (title && world.tier() === 'light') {
-    if (!portrait.src) portrait.src = new URL('../assets/textures/menu-portrait.jpg', import.meta.url).href
-    if (portrait.naturalWidth) {
-      const scale = Math.max(W / portrait.width, H / portrait.height) * 1.24
-      const w = portrait.width * scale, h = portrait.height * scale
-      ctx.drawImage(portrait, (W - w) * 0.96, (H - h) * 0.39, w, h)
-    }
-  }
+  if (!showingMatch && atHome(state)) homeArt.draw(ctx, W, H)
   if (state.screen === 'results') {
     if (game.resultsAt < 0) game.resultsAt = game.time
     drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: settings.data.reducedShake ? 2 : game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '' })

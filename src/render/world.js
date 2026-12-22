@@ -1,13 +1,13 @@
 // The 3D world, drawn with Babylon.js on its own canvas under the kit's 2D UI canvas.
 //
 // Three modes on one scene:
-//   title     the cover-art shot: a soldier in Bastion (title-shot.js)
+//   idle      nothing drawn and nothing loaded: the home screens show a still (screens/home-art.js)
 //   backdrop  the map from the floor plan, the camera orbiting it (lobby, settings)
 //   match     a first-person camera, soldiers, pads, drops, grenades, tracers and the gun in your hands
 //
 //   const world = createWorld(canvas, { w: 1280, h: 800 })
 //   world.setMap(name)          a key of MAPS (maps.js): 'relay', 'bastion', 'grid', or 'range'
-//   world.setMode('title' | 'backdrop' | 'match')
+//   world.setMode('idle' | 'backdrop' | 'match')   the first that isn't idle starts the loading
 //   match frame: world.setView({ x, y, z, yaw, pitch, fov }); world.syncPlayers(view.p, meId)
 //                world.setPads(view.pads); world.syncDrops(view.dr); world.syncGrenades(view.g); world.syncRockets(view.r); world.setGun(code, pose)
 //   effects:     world.tracer(from, to, color), world.muzzle(pos), world.boom(pos, radius, kind), world.launch(pos, dir, rear), world.flashSoldier(id, kind)
@@ -16,7 +16,7 @@
 //   each frame:  world.render(dt, visible)
 //
 // The pieces: MapView (map-view.js), SoldierRoster (soldiers.js), FirstPersonGun, TracerPool,
-// GrenadeViews, RocketViews, DropViews, TitleShot, the effects (fx.js), the look (look.js: lighting, post, quality tier),
+// GrenadeViews, RocketViews, DropViews, the effects (fx.js), the look (look.js: lighting, post, quality tier),
 // the backdrop (backdrop.js: sky, far skyline, motes, from the map's theme in themes.js),
 // and the models (models.js) and ragdolls (physics.js), which load in the background.
 // If WebGL isn't available the world is a no-op and the game draws flat.
@@ -50,7 +50,6 @@ import { TracerPool } from './tracers.js'
 import { GrenadeViews } from './grenade-views.js'
 import { RocketViews } from './rocket-views.js'
 import { DropViews } from './drop-views.js'
-import { TitleShot, TITLE_SHOT } from './title-shot.js'
 
 // The backdrop camera: closer and lower than a plan view, so the map reads as a place (owner's pick
 // 2026-12-06). tilt: radians from straight down; dist: metres from the map's middle.
@@ -89,7 +88,8 @@ export class World {
       this.contextLosses++
       console.warn('The WebGL context was lost; Babylon restores it when the browser does.')
     })
-    this.mode = 'backdrop'
+    this.mode = 'idle'
+    this.started = false // the map, the models and Havok are asked for (start)
     this.t = 0
     this.models = null // set once the real models load
     this.physics = null // set once Havok starts
@@ -109,9 +109,14 @@ export class World {
     this.grenades = new GrenadeViews(this.scene, this.effects)
     this.rockets = new RocketViews(this.scene, this.materials, this.effects)
     this.drops = new DropViews(this)
-    this.title = new TitleShot(this, this.hero)
+  }
+
+  /** Load the models, Havok and a map, once: when the player first leaves the home screens. */
+  start(map = 'bastion') {
+    if (this.started) return
+    this.started = true
     this.#loadInBackground()
-    this.setMap('bastion')
+    this.map.show(map)
   }
 
   get compactCombat() {
@@ -127,7 +132,7 @@ export class World {
     scene.skipPointerMovePicking = true
     scene.autoClear = true
 
-    // three cameras: orbiting the map, your eyes, and the title shot
+    // two cameras: orbiting the map, and your eyes
     const orbit = (this.orbit = new ArcRotateCamera('orbit', -Math.PI / 2.6, ORBIT.tilt, ORBIT.dist, new Vector3(0, 0.5, 0), scene))
     orbit.fov = 0.9
     orbit.minZ = 0.5
@@ -138,12 +143,6 @@ export class World {
     eye.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED
     eye.fov = (TUNING.look.fov * Math.PI) / 180
     eye.inputs.clear()
-    const hero = (this.hero = new UniversalCamera('hero', new Vector3(0, 1.25, -45.6), scene))
-    hero.fov = 0.72
-    hero.minZ = 0.1
-    hero.maxZ = 400
-    hero.inputs.clear()
-    hero.setTarget(new Vector3(0, 1.05, -40))
     scene.activeCamera = orbit
 
     const sky = new HemisphericLight('sky', new Vector3(0.2, 1, 0.1), scene)
@@ -160,7 +159,7 @@ export class World {
     this.visorKey = key
     const glow = new GlowLayer('glow', scene, { mainTextureFixedSize: this.phone ? 256 : 512, blurKernelSize: 40 })
     glow.intensity = 0.7
-    this.look = new Look(scene, [eye, orbit, hero], glow, this.phone)
+    this.look = new Look(scene, [eye, orbit], glow, this.phone)
   }
 
   /** Real models and Havok load in the background; until then the block stand-ins and death clips do. */
@@ -168,7 +167,7 @@ export class World {
     loadModels(this.scene)
       .then((m) => {
         this.models = m
-        if (this.mode === 'match' || this.mode === 'title') m.allowGuns()
+        if (this.mode === 'match') m.allowGuns()
         this.soldiers.clear()
         this.gun.reset()
         this.map.rebuild() // the pads' guns, as models
@@ -186,6 +185,7 @@ export class World {
   // ---- what's shown ------------------------------------------------------------------------------
 
   setMap(name) {
+    this.start(name)
     this.map.show(name)
   }
   /** The rules' own map of the one that is drawn (its floors and ramps), built when first asked for. */
@@ -200,15 +200,13 @@ export class World {
   }
 
   setMode(next) {
-    if (next === 'title' && this.look.tier === 'light') next = 'backdrop' // no GPU: the lighter orbit view
     if (next === this.mode) return
-    if (next === 'title' && this.map.name && this.map.name !== 'bastion') this.setMap('bastion') // the title shot is staged there
     this.mode = next
-    this.scene.activeCamera = next === 'match' ? this.eye : next === 'title' ? this.hero : this.orbit
-    if (next === 'match' || next === 'title') this.models?.allowGuns?.()
+    if (next !== 'idle') this.start()
+    this.scene.activeCamera = next === 'match' ? this.eye : this.orbit
+    if (next === 'match') this.models?.allowGuns?.()
     if (next === 'match') this.models?.prefetchGuns?.()
     this.gun.show(next === 'match')
-    this.title.show(next === 'title')
     if (next !== 'match') {
       this.soldiers.clear()
       this.grenades.clear()
@@ -359,14 +357,6 @@ export class World {
 
   // ---- debug --------------------------------------------------------------------------------------
 
-  /** The title screen's soldier (pose sheets of their clips and actions). */
-  titleSquad() {
-    return this.title.squad
-  }
-  /** The title shot's numbers, to frame it by hand (tools/art/compose.html; changes apply next frame). */
-  get titleShot() {
-    return TITLE_SHOT
-  }
   drawCalls() {
     return this.scene.getActiveMeshes().length
   }
@@ -402,7 +392,6 @@ export class World {
     if (!visible) return
     this.t += dt
     if (this.mode === 'backdrop') this.orbit.alpha = -Math.PI / 2.6 + this.t * ORBIT_SPEED
-    if (this.mode === 'title') this.title.update(dt, this.t)
     this.map.spin(this.t, this.look.tier === 'light')
     this.soldiers.update(dt)
     this.effects.update(dt)

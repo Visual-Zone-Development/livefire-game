@@ -2,8 +2,10 @@
 // their guns and muzzle flashes on a map, at any size and at full quality even on a software renderer.
 //   1. npx vite --port 5173                      (in the repo)
 //   2. node tools/art/shoot.mjs tools/art/action.json   (needs playwright; writes hero-raw.png and cover-raw.png to the current folder)
+//      tools/art/menu.json is the home screen's picture: npx vite must be running, then
+//      ffmpeg -i menu-atrium.png -quality 82 assets/textures/menu-atrium.webp
 //   3. serve tools/art/ and open compose.html: it adds the title and the dark bands (see its header)
-// A shot: { name, w, h, map, cam, target, fov, people: [{ team, code, at, yaw, clip, hold (0..1 through
+// A shot: { name, w, h, map, cam, target, fov, near, people: [{ team, code, at, yaw, clip, hold (0..1 through
 // the clip), aim }], js2 (effects, run just before the frame: w = the world, mine = the rigs, tip(i) = a muzzle) }.
 // "mask": true also writes <name>-key.png, the soldiers alone on green, for cut-outs.
 import { chromium } from 'playwright'
@@ -13,7 +15,9 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
 p.on('pageerror', (e) => console.log('ERR', e.message))
 await p.goto('http://localhost:5173/?debug')
-await p.waitForFunction(() => window.__world?.models, null, { timeout: 180000 })
+await p.waitForFunction(() => window.__world)
+await p.evaluate(() => window.__world.start()) // the home screen loads no 3D by itself
+await p.waitForFunction(() => window.__world.models, null, { timeout: 180000 })
 await p.evaluate(async () => {
   const w = window.__world
   w.look.forcedLight = false
@@ -21,10 +25,11 @@ await p.evaluate(async () => {
   w.look.setQuality('low'); w.look.setQuality('high')
   window.__real = w.render.bind(w)
   w.render = () => {}
-  w.setMode('title')
-  w.title.build()
-  w.title.squad.root.setEnabled(false)
-  w.title.show = () => {}
+  w.setMode('backdrop')
+  w.setMode = () => {} // the game's own loop would put it back to idle
+  w.models.allowGuns()
+  w.eye.fovMode = 0 // a shot's fov is the vertical one
+  w.scene.activeCamera = w.eye
   window.__mine = []
 })
 for (const s of shots) {
@@ -34,11 +39,10 @@ for (const s of shots) {
     for (const m of window.__mine) m.dispose()
     window.__mine = []
     if (s.map && w.currentMap() !== s.map) { w.map.show(s.map); await sleep(4000) }
-    Object.assign(w.titleShot, { cam: s.cam, target: s.target, fov: s.fov })
-    w.title.update = function (dt, t) {
-      const c = this.camera
-      c.position.set(...s.cam); c.setTarget(new c.position.constructor(...s.target)); c.fov = s.fov
-    }
+    w.eye.position.set(...s.cam)
+    w.eye.setTarget(new w.eye.position.constructor(...s.target))
+    w.eye.fov = s.fov
+    w.eye.minZ = s.near ?? 0.1 // further out keeps a far wall's panels from flickering through each other
     for (const q of s.people ?? []) {
       const m = w.models.soldier(q.team)
       m.setGun(q.code ?? 'smg')

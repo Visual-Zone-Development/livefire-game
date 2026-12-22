@@ -73,7 +73,7 @@ Each map's look (its sky, haze, tints, far skyline and the light it is baked und
 | `src/game.js`, `src/controls.js` | Setup, the screen flow and the frame loop; extra keys, mouse look and rumble |
 | `src/core/` | The rules, pure and tested in `tests/`: the host's `Sim` (rounds, damage, bots, pickups, grenades, and Practice's `LocalSession`), `Soldier`, `Body`, `Vitals`, `Arsenal`, `Grenade`, `Match`, `BotBrain`, melee, pings, aim assist, medals, the network keys (`wire.js`) and every gameplay number (`tuning.js`) |
 | `src/match/` | This copy's side of a match: your soldier (`LocalPlayer`), reactions to the host's events, other players' shots and steps, the camera and death cam, HUD feedback |
-| `src/render/` | Babylon.js: the `World` and its pieces (map, soldiers, your arms and gun, tracers, grenades, title shot), effects, the look (light, baked maps, post-processing, the Graphics setting), models and Havok ragdolls |
+| `src/render/` | Babylon.js: the `World` and its pieces (map, soldiers, your arms and gun, tracers, grenades), effects, the look (light, baked maps, post-processing, the Graphics setting), models and Havok ragdolls |
 | `src/hud/`, `src/sound/`, `src/screens/` | The visor HUD (a file per piece), sound (a mixer and an event table), and the menus, results and Play online screens |
 | `assets/maps/`, `assets/textures/`, `assets/env/`, `assets/hud/` | Baked map models and lightmaps, panel and effect textures, the environment map, HUD weapon icons (`tools/make_vfx.py`, `tools/blender/icons.py`) |
 | `src/input.js`, `menu.js`, `fit.js`, `audio.js`, `save.js`, `settings.js`, `prompts.js`, `touch.js`, `net.js`, `lobby.js` | PushPlay runtime files. Don't edit them; update them with the kit's `update-runtime` |

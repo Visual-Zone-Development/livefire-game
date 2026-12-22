@@ -34,7 +34,7 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Skyline:** north, three relay masts with cross arms and a lit spine, the middle one tallest (104 m); behind each base, on the line you fight along, a pair of pylons; south, a long low stepped wall.
 
 ## Environment style: Bastion, "Blue hour"
-- **Feeling on arrival:** just after sunset at a bright fortress: a pale, glossy arena lit by its own red, blue and violet strips under a navy sky. The first [high-key map](#high-key-maps), the closest to `concept/fp-view.png`, and where the title screen is staged (on the south bridge, as in the concept).
+- **Feeling on arrival:** just after sunset at a bright fortress: a pale, glossy arena lit by its own red, blue and violet strips under a navy sky. The first [high-key map](#high-key-maps), and the closest to `concept/fp-view.png`.
 - **Palette (0.22.0, neutral):** walls `#eceef1`, outer walls `#e2e4e8`, cover `#d6d8dc`, decks `#c2c5ca`, steel `#9a9ea6`, frame `#50545c`, floor `#a9acb2`, trench `#7a7e86`; haze `#879aba`.
 - **Sky:** a peach horizon `#efc8ac` fading into a blue zenith `#536d96`. The cloud band repeats every half turn so both approaches see the same sunset. After changing the sky colours, regenerate the texture with `node tools/bastion-sky.mjs` and ImageMagick.
 - **Panels** use the fortress set. The graphite floor and deck plates have inset slots and clipped corners. The floor uses sharper reflections. Deck reflections are weaker to keep glare off the central ramps.

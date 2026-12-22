@@ -45,7 +45,9 @@ export class AudioKeepAlive {
       if (!document.hidden && !input.paused) this.muted = false // audio.js unmuted it
     })
     const wake = () => this.#resume(true)
-    ctx.addEventListener?.('statechange', () => this.#resume(false))
+    const watch = () => this.audio.ctx.addEventListener?.('statechange', () => this.#resume(false))
+    watch()
+    audio.onReplace?.(watch)
     document.addEventListener('visibilitychange', wake)
     addEventListener('focus', wake)
     addEventListener('pageshow', wake)
@@ -92,14 +94,19 @@ export class AudioClock {
   lastIssue = ''
   pending = false
 
+  /** A new context: its clocks start over. The count and the last issue stay, for the pause panel. */
+  forget() {
+    this.stalled = false
+    this.lastTime = this.outputTime = null
+    this.outputAdvanced = false
+  }
+
   tick(audio, now, active) {
     const ctx = audio.ctx
     const time = ctx.currentTime
     if (!active || ctx.state !== 'running') {
       if (active && this.lastTime != null) this.lastIssue = ctx.state
-      this.lastTime = this.outputTime = null
-      this.outputAdvanced = false
-      this.stalled = false
+      this.forget()
       return
     }
     if (time !== this.lastTime) {
@@ -142,13 +149,18 @@ export class AudioClock {
     this.restart(audio, now)
   }
 
-  async restart(audio, now = performance.now() / 1000) {
-    if (this.pending || globalThis.document?.hidden || audio.ctx.state === 'closed') return false
+  /**
+   * Restart the sound. fresh: on a new session (live-audio.js), for the player's own Restart audio;
+   * if that can't start, or without it, stop and start the session there is.
+   */
+  async restart(audio, now = performance.now() / 1000, fresh = false) {
+    if (this.pending || globalThis.document?.hidden || (!fresh && audio.ctx.state === 'closed')) return false
     this.lastRestart = now
     this.attempts++
     this.outputAdvanced = false
     this.pending = true
     try {
+      if (fresh && (await audio.replace?.())) return true
       if (audio.ctx.state === 'running') await audio.ctx.suspend()
       if (!globalThis.document?.hidden) await audio.unlock()
       return audio.ctx.state === 'running'

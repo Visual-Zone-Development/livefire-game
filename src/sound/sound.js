@@ -38,15 +38,25 @@ export function createSound(audio, phone = false) {
 
 export class Sound {
   constructor(audio, phone = false) {
+    this.audio = audio
+    this.phone = phone
     this.clock = new AudioClock()
+    this.voices = {}
+    this.#build()
+    // Announcer takes load in the background; a line that isn't ready yet is skipped and takes no time.
+    for (const id of ANNOUNCER) audio.load(`audio/announcer/${id}.ogg`).then((b) => (this.voices[id] = b)).catch(() => {})
+    audio.onReplace?.(() => this.#build())
+  }
+
+  /** Everything that lives on the audio context: made at the start, and again on a fresh session. */
+  #build() {
+    const { audio, phone } = this
     this.ctx = audio.ctx
+    this.clock.forget()
     this.output = guardOutput(audio) // the limiter before the speakers: a close blast never goes past full scale
     this.diagnostics = new AudioDiagnostics(this.ctx, this.output?.trim)
     this.mixer = new Mixer(audio, SAMPLES, phone)
-    this.voices = {}
-    // Announcer takes load in the background; a line that isn't ready yet is skipped and takes no time.
-    for (const id of ANNOUNCER) audio.load(`audio/announcer/${id}.ogg`).then((b) => (this.voices[id] = b)).catch(() => {})
-    this.announcer = new Announcer({
+    this.announcer = new Announcer({ // its queue is timed by this context's clock
       play: (line) => {
         const b = this.voices[line]
         if (!b) return 0
@@ -109,7 +119,7 @@ export class Sound {
 
   /** Each frame: start the next queued line once the last is done. */
   tick(now = performance.now() / 1000, active = true, playing = false) {
-    const audio = this.mixer.audio
+    const { audio } = this
     this.clock.tick(audio, now, active)
     const audible = active && playing && !this.blocked && audio.volume('master') > 0 && audio.volume('sfx') > 0
     if (this.diagnostics.tick(now, audible) && !this.clock.pending) {
