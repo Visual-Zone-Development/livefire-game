@@ -49,9 +49,10 @@ export class LiveAudio {
   #listeners = []
   #decoded = new Map() // url → Promise<AudioBuffer>
 
-  constructor({ phone = false, open }) {
+  /** safest: start on the largest buffer, on a device whose sound has failed before. */
+  constructor({ phone = false, safest = false, open }) {
     this.#open = open
-    this.#kit = open(phone ? SESSION.start.phone : SESSION.start.other)
+    this.#kit = open(safest ? SESSION.replacement : phone ? SESSION.start.phone : SESSION.start.other)
   }
 
   get ctx() { return this.#kit.ctx }

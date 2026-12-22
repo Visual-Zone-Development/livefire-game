@@ -82,7 +82,13 @@ if (!['auto', 'on', 'off'].includes(settings.data.faceButtons)) settings.data.fa
 input.setFaceButtons(settings.data.faceButtons)
 moveGraphicsToQuality(settings.data)
 // the kit's audio, able to move to a fresh session (Restart audio)
-const audio = new LiveAudio({ phone, open: (hint) => openSession(createAudio, settings, hint) })
+// once the sound has had to be restarted on this device, the next start uses the larger buffer too
+const audio = new LiveAudio({ phone, safest: settings.data.audioSafe === true, open: (hint) => openSession(createAudio, settings, hint) })
+audio.onReplace(() => {
+  if (settings.data.audioSafe) return
+  settings.data.audioSafe = true
+  settings.save?.()
+})
 const sound = createSound(audio, phone)
 const keepAudio = new AudioKeepAlive(audio, input) // a late window pause or a stopped context never leaves the game silent
 world.rocketSound((pos) => sound.loop('rocket', pos)) // each rocket in flight roars until it bursts

@@ -13,7 +13,7 @@
 
 import { Announcer } from '../core/announcer.js'
 import { AudioDiagnostics } from './diagnostics.js'
-import { AudioClock } from './keep-alive.js'
+import { AudioClock, KEEP_ALIVE } from './keep-alive.js'
 import { guardOutput } from './master.js'
 import { Mixer } from './mixer.js'
 import { EVENTS, LOOPS } from './events.js'
@@ -127,7 +127,13 @@ export class Sound {
       // Restore the saved levels if a fade stuck at zero. A silent mix with
       // normal gains needs the same device restart as the pause button.
       if (audio.buses.master.gain.value === 0) audio.unmute()
-      else void this.clock.restart(audio, now)
+      else void this.clock.repair(audio, now)
+    }
+    // The mix is fine but the browser isn't delivering it: only a new session clears that, so wait
+    // for one to be due rather than stop and start the sound for nothing.
+    if (this.diagnostics.gapping(now, audible) && !this.clock.pending && now - this.clock.lastFresh >= KEEP_ALIVE.fresh) {
+      this.clock.lastIssue = 'Output gaps'
+      void this.clock.repair(audio, now)
     }
     if (this.blocked) return
     try {

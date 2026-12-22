@@ -131,8 +131,11 @@ test('Restart audio falls back to stopping and starting the session when no new 
   assert.equal(await clock.restart(audio, 1, true), true)
   assert.deepEqual(calls, ['replace', 'suspend', 'resume'])
   calls.length = 0
-  await clock.restart(audio, 20)
-  assert.deepEqual(calls, ['suspend', 'resume'], 'the automatic repair leaves the session alone')
+  await clock.repair(audio, 5)
+  assert.deepEqual(calls, ['suspend', 'resume'], 'too soon after the last new session')
+  calls.length = 0
+  await clock.repair(audio, 17)
+  assert.equal(calls[0], 'replace', 'the game opens a new one by itself once it is due')
 })
 
 test('the latency hint reaches the browser and the global constructor is put back', () => {
@@ -148,5 +151,56 @@ test('the latency hint reaches the browser and the global constructor is put bac
   } finally {
     if (previous === undefined) delete globalThis.AudioContext
     else globalThis.AudioContext = previous
+  }
+})
+
+test('a device whose sound has failed before starts on the largest buffer', () => {
+  const hints = []
+  const open = (hint) => (hints.push(hint), session())
+  new LiveAudio({ phone: true, open })
+  new LiveAudio({ phone: true, safest: true, open })
+  assert.deepEqual(hints, [SESSION.start.phone, SESSION.replacement])
+})
+
+/** Plays `seconds` of a match at 60 frames a second, losing `loss` of each second of sound. */
+async function match(sound, stats, from, seconds, loss, playing = true) {
+  for (let t = from; t < from + seconds; t += 1 / 60) {
+    stats.underrunEvents++
+    stats.underrunDuration += loss / 60
+    sound.mixer.ctx.currentTime = t
+    sound.tick(t, true, playing)
+    await null
+  }
+}
+
+test('sound lost after a healthy mix moves the match to a new session by itself', async () => {
+  const previous = globalThis.document
+  globalThis.document = { hidden: false }
+  try {
+    const { Sound } = await import('../src/sound/sound.js')
+    const make = async () => {
+      const [a, b] = [session(), session()]
+      const stats = (a.ctx.playbackStats = { underrunEvents: 0, underrunDuration: 0 })
+      const { audio } = live(a, b)
+      await audio.unlock()
+      return { a, b, stats, audio, sound: new Sound(audio, true) }
+    }
+    const bad = await make()
+    await match(bad.sound, bad.stats, 100, 4, 0.2)
+    await new Promise((done) => setTimeout(done, 20))
+    assert.equal(bad.audio.ctx, bad.b.ctx)
+    assert.equal(bad.sound.clock.lastIssue, 'Output gaps')
+    assert.equal(bad.sound.clock.attempts, 1)
+
+    const few = await make()
+    await match(few.sound, few.stats, 100, 10, 0.02)
+    assert.equal(few.audio.ctx, few.a.ctx, 'the odd gap is left alone')
+
+    const menu = await make()
+    await match(menu.sound, menu.stats, 100, 4, 0.2, false)
+    assert.equal(menu.audio.ctx, menu.a.ctx, 'nothing is restarted outside play')
+  } finally {
+    if (previous === undefined) delete globalThis.document
+    else globalThis.document = previous
   }
 })

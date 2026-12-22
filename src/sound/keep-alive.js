@@ -28,7 +28,8 @@ export function shouldResume({ state, hidden, now, lastTry, every = KEEP_ALIVE.r
 }
 
 export const KEEP_ALIVE = {
-  retry: 1 // seconds between tries to resume a stopped context from the frame loop
+  retry: 1, // seconds between tries to resume a stopped context from the frame loop
+  fresh: 15 // seconds between new sessions the game opens by itself
 }
 
 export class AudioKeepAlive {
@@ -90,6 +91,7 @@ export class AudioClock {
   stalled = false
   lastTime = null
   lastRestart = -Infinity
+  lastFresh = -Infinity // the last try at a new session
   attempts = 0
   lastIssue = ''
   pending = false
@@ -146,21 +148,30 @@ export class AudioClock {
     if (!renderFrozen && !frozenOutput) return
     if (this.pending || now - this.lastRestart < (renderFrozen ? 2 : 10) || !ctx.suspend) return
     this.lastIssue = renderFrozen ? 'render stall' : 'output stall'
-    this.restart(audio, now)
+    this.repair(audio, now)
   }
 
   /**
-   * Restart the sound. fresh: on a new session (live-audio.js), for the player's own Restart audio;
-   * if that can't start, or without it, stop and start the session there is.
+   * The game's own repair. A fresh session is what brings the sound back (owner, 2026-12-22), but not
+   * over and over: soon after one, stop and start the session there is.
+   */
+  repair(audio, now) {
+    return this.restart(audio, now, now - this.lastFresh >= KEEP_ALIVE.fresh)
+  }
+
+  /**
+   * Restart the sound. fresh: on a new session (live-audio.js); if that can't start, or without it,
+   * stop and start the session there is.
    */
   async restart(audio, now = performance.now() / 1000, fresh = false) {
     if (this.pending || globalThis.document?.hidden || (!fresh && audio.ctx.state === 'closed')) return false
     this.lastRestart = now
+    if (fresh) this.lastFresh = now
     this.attempts++
     this.outputAdvanced = false
     this.pending = true
     try {
-      if (fresh && (await audio.replace?.())) return true
+      if (fresh && audio.replace && (await audio.replace())) return true
       if (audio.ctx.state === 'running') await audio.ctx.suspend()
       if (!globalThis.document?.hidden) await audio.unlock()
       return audio.ctx.state === 'running'
