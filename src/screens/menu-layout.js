@@ -8,8 +8,9 @@ export const setupLook = {
   }
 }
 export const settingsLook = {
-  rect(i, { x, y, width }) {
-    return { x: x - width / 2, y: y + i * 54 + (i >= 3 ? 44 : 0) + (i >= 6 ? 12 : 0), w: width, h: 52 }
+  rect(i, { x, y, width, items }) {
+    const step = items?.length > 8 ? 48 : 54 // nine rows still end above the footer
+    return { x: x - width / 2, y: y + i * step + (i >= 3 ? 44 : 0) + (i >= 6 ? 12 : 0), w: width, h: step - 2 }
   }
 }
 

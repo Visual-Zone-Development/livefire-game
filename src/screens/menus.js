@@ -68,7 +68,6 @@ export function createMenus({ settings, audio }) {
       { id: 'resume', label: 'Resume' },
       { id: 'howto', label: 'How to play' },
       { id: 'settings', label: 'Settings' },
-      ...(audio.ctx ? [{ id: 'restartAudio', label: 'Restart audio' }] : []),
       { id: 'title', label: 'Quit to title' }
     ],
     { ...options, y: 316 }
@@ -82,7 +81,8 @@ export function createMenus({ settings, audio }) {
     width: 680,
     extra: [
       { id: 'quality', label: 'Graphics', type: 'choice', value: settings.data.quality, options: [{ value: 'high', label: 'High' }, { value: 'low', label: 'Low (Performance)' }] },
-      { id: 'controls', label: 'Controls' } // opens the Controls page (all of it doesn't fit on one screen)
+      { id: 'controls', label: 'Controls' }, // opens the Controls page (all of it doesn't fit on one screen)
+      ...(audio.ctx ? [{ id: 'restartAudio', label: 'Restart audio' }] : []) // by hand, for browsers that don't report gaps
     ]
   })
   settingsScreen.menu.place({ look: settingsLook })

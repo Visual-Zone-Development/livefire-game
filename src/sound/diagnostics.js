@@ -1,5 +1,5 @@
 // A side tap after the limiter. It can see the game's mix, never the device's speakers.
-// Keep the last signal time so the pause menu's own clicks can't hide a dropout.
+// snapshot() is for ?debug (window.__audio): players never see these numbers.
 //
 // gapping() says when the browser is failing to deliver that mix: the cutouts the owner heard had a
 // healthy mix and hundreds of gaps after it, so nothing measured before the output could see them.

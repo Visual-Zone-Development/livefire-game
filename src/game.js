@@ -164,7 +164,7 @@ window.__game = {
 }
 if (debug) window.__world = world // for headless checks of effects
 if (debug) window.__fx = game.feedback // trigger HUD feedback by hand (fx.fb)
-if (debug) Object.defineProperty(window, '__audio', { get: () => keepAudio.state() }) // a silent game? read this
+if (debug) Object.defineProperty(window, '__audio', { get: () => ({ ...keepAudio.state(), ...Object.fromEntries(sound.diagnostics?.snapshot(performance.now() / 1000, audio, sound.clock, keepAudio.muted) ?? []) }) }) // a silent game? read this
 
 input.onPause(() => {
   if (state.screen === 'playing' || state.screen === 'lobby') pause()
@@ -176,10 +176,6 @@ function pause() {
   if (state.mode === 'online' || state.screen === 'lobby') net.setInput?.({})
   game.pauseStats = state.screen === 'playing' ? game.frames?.summary() : ''
   game.pauseDetails = game.pauseStats ? game.frames.breakdown(worldCanvas.width, worldCanvas.height) : ''
-  // Snapshot before the pause cue plays, including when neither clock stalled.
-  game.pauseAudio = sound.diagnostics?.snapshot(performance.now() / 1000, audio, sound.clock, keepAudio.muted)
-    ?? [['Playback', 'Unavailable']]
-  game.audioResult = ''
   state.resumeTo = state.screen
   menus.pause.select('resume')
   state.screen = 'paused'
@@ -188,17 +184,17 @@ function pause() {
 }
 async function restartAudio() {
   if (!sound.clock || sound.clock.pending || input.paused || document.hidden) return
-  const snapshot = game.pauseAudio
   game.audioResult = 'Restarting…'
   const running = await sound.clock.restart(audio, performance.now() / 1000, true)
-  if (snapshot !== game.pauseAudio || state.screen !== 'paused') return
-  game.audioResult = running ? 'Restarted' : 'Still unavailable'
+  if (state.screen !== 'settings') return
+  game.audioResult = running ? 'Restarted.' : 'The sound could not be started. Try again.'
   if (running && !input.paused && !document.hidden) audio.tone({ type: 'sine', freq: 660, gain: 0.12 })
 }
 function resume() {
   state.screen = state.resumeTo === 'lobby' ? 'lobby' : match.session ? 'playing' : 'title'
 }
 function openSettings(from) {
+  game.audioResult = ''
   state.from = from
   state.screen = 'settings'
 }
@@ -326,6 +322,7 @@ function updateScreen(dt) {
         settings.save?.()
         state.screen = state.from
       } else if (choice === 'controls') state.screen = 'controls'
+      else if (choice === 'restartAudio') void restartAudio()
       break
     }
     case 'controls': {
@@ -356,7 +353,6 @@ function updateScreen(dt) {
     case 'paused': {
       const choice = menus.pause.update(input, dt)
       if (choice === 'resume' || choice === 'back') resume()
-      if (choice === 'restartAudio') void restartAudio()
       if (choice === 'settings') openSettings('paused')
       if (choice === 'howto') openHowTo('paused')
       if (choice === 'title') quitToTitle()

@@ -66,3 +66,13 @@ test('menu audio is quiet on boot, idle frames and gameplay, and responds to foc
   tick()
   assert.equal(notes.length, 3)
 })
+
+test('the settings page still ends above the footer with Restart audio on it', () => {
+  const extra = ['quality', 'controls', 'restartAudio'].map((id) => ({ id, label: id }))
+  const { menu } = createSettingsScreen({ settings: { data: {} }, audio: {}, x: 420, y: 214, extra })
+  menu.place({ look: settingsLook })
+  assert.equal(menu.items.length, 9)
+  const rects = menu.items.map((_, i) => menu.rect(i))
+  assert.ok(rects.at(-1).y + rects.at(-1).h < 716)
+  rects.slice(1).forEach((r, i) => assert.ok(r.y >= rects[i].y + rects[i].h, 'rows do not overlap'))
+})

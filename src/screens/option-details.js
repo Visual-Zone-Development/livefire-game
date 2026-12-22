@@ -23,6 +23,7 @@ const help = {
   sprintToggle: 'Choose whether to hold the sprint button or press it once.',
   rumble: 'Enable vibration on compatible controllers.',
   faceButtons: 'Change the face button layout if your controller has A on the right.',
+  restartAudio: 'Start the sound again if it has cut out.',
   back: 'Save changes and return to the previous screen.'
 }
 
@@ -31,7 +32,8 @@ const wave = [
   43, 34, 27, 13, 20, 35, 42, 30, 21, 14, 18, 8, 5
 ]
 
-export function optionDetails(ctx, item) {
+/** What the chosen row does; `note` is how Restart audio went. */
+export function optionDetails(ctx, item, note = '') {
   if (!help[item?.id]) return
   const x = 870,
     width = Math.min(410, W - x - 70)
@@ -55,7 +57,7 @@ export function optionDetails(ctx, item) {
   ctx.fillStyle = '#cad6e5'
   y += 48
   let line = ''
-  for (const word of help[item.id].split(' ')) {
+  for (const word of ((item.id === 'restartAudio' && note) || help[item.id]).split(' ')) {
     const next = line ? line + ' ' + word : word
     if (ctx.measureText(next).width > width) {
       ctx.fillText(line, x, y)

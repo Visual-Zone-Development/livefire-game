@@ -21,3 +21,4 @@ tools/level-editor/out/
 # raw. incoming/MANIFEST.md lists each file and where to get it; put them here locally to rebuild.
 incoming/*
 !incoming/MANIFEST.md
+tools/art/caps/
