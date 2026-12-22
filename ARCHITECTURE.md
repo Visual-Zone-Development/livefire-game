@@ -71,6 +71,7 @@ Inside `Sim.update(dt)`: read the humans' reports → tick the `Match` (rounds) 
 | A sound | `sound/events.js` |
 | How many sounds play at once, and when the cheap panner takes over | `SOUND_LIMITS` in `sound/voices.js` |
 | What the home screens show, and when the 3D starts loading | `screens/home-art.js` (`atHome`, `cover`, pure); `World.start`, from the first `setMode` or `setMap` that needs it |
+| How many shaders may finish in one frame, where the browser can't compile them in the background | `PACE` in `render/shader-pace.js` |
 | What Restart audio does, and how much sound the browser buffers | `sound/live-audio.js` (`LiveAudio.replace`, `SESSION`) |
 | Why the sound can't stay off (a late pause, a stopped context) | `sound/keep-alive.js` (`shouldUnmute`, `shouldResume`, pure), ticked from `game.js` |
 | How blasts push people, and how much your own hurts you | `blastPush` in `core/weapons.js`; `pushSpeed`/`pushLift` in `TUNING.rocket` and `TUNING.grenade`, `TUNING.move.knockTime`/`knockGrip`, `TUNING.blast.selfScale`; `Body.push` in `core/body.js`; your own body is pushed by `LocalPlayer.blast` (from the `boom` event), bots and dummies by `Sim.#blast` |

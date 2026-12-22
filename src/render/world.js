@@ -50,6 +50,7 @@ import { TracerPool } from './tracers.js'
 import { GrenadeViews } from './grenade-views.js'
 import { RocketViews } from './rocket-views.js'
 import { DropViews } from './drop-views.js'
+import { paceShaders } from './shader-pace.js'
 
 // The backdrop camera: closer and lower than a plan view, so the map reads as a place (owner's pick
 // 2026-12-06). tilt: radians from straight down; dist: metres from the map's middle.
@@ -68,6 +69,7 @@ export function createWorld(canvas, { w = 1280, h = 800, phone = false } = {}) {
     canvas.style.display = 'none'
     return new NoWorld()
   }
+  paceShaders(engine)
   engine.setSize(w, h)
   return new World(canvas, engine, { w, h, phone })
 }
