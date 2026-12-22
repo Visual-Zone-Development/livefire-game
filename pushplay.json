@@ -3,8 +3,9 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.59.2",
+  "version": "0.59.3",
   "whatsNew": {
+    "0.59.3": "Heavy crossfire now limits overlapping enemy gunshots to leave room for footsteps, impacts and blasts. Pause to see output gaps on devices that report them.",
     "0.59.2": "Livefire tries to restore sound if your gun falls silent during sustained fire. Pause to check audio activity or choose Restart audio without leaving the match.",
     "0.59.1": "Livefire now retries frozen audio sooner on phones, handhelds and PCs. If sound cuts out, pause to see the last audio interruption the game detected.",
     "0.59.0": "Strafe and change direction faster. Aiming ends your sprint. Tap the trigger just before a reload or swap finishes to queue a semi-auto shot. Try the redesigned SMG and Carbine, slimmer armour and clearer shield impacts.",
@@ -23,8 +24,7 @@
     "0.48.0": "New sounds: boots on metal, jumps, landings and slides, a heavier melee punch, shrapnel after a blast, bullets whizzing past you, distant gunfire, and a 3, 2, 1 before you respawn in Team Deathmatch",
     "0.47.1": "How to play no longer pops up before your first match. It is still on the title and pause menus",
     "0.47.0": "Grenades go off in a burst of flame and thick dust that hangs in the air, and throw the bodies they kill high and tumbling. A live grenade leaves a glowing streak, so you can follow its bounces. The throw keeps your gun up, and lands at mid range",
-    "0.46.0": "The soldiers wear their old armour again: the rounded helmet with the gold and cyan visor is back, with every animation since",
-    "0.45.0": "A controls card for the device in your hands: it opens before your first match, and How to play on the title and pause menus brings it back. The mouse and keys get their own up and down speed on the Controls page"
+    "0.46.0": "The soldiers wear their old armour again: the rounded helmet with the gold and cyan visor is back, with every animation since"
   },
   "entry": {
     "web": "index.html"

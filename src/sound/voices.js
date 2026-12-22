@@ -21,10 +21,24 @@ export class VoiceBudget {
     this.nextId = 1
   }
 
+  /** Remote automatic fire must leave room for impacts, footsteps and blasts.
+   * Reserve a few extra slots for nearby opponents before dropping their shots too.
+   * The local weapon bypasses positioned voices entirely. */
+  takeGun(now, dist) {
+    this.#expire(now)
+    const reserve = dist <= SOUND_LIMITS.alwaysWithin ? 6 : 12
+    if (this.voices.length >= this.max - reserve) return -1
+    return this.#add(now)
+  }
+
   /** A slot for a new sound at this distance, or -1 when the budget is full and it isn't close. */
   take(now, dist = 0, reserve = 0) {
     this.#expire(now)
     if (this.voices.length >= this.max - reserve && dist > SOUND_LIMITS.alwaysWithin) return -1
+    return this.#add(now)
+  }
+
+  #add(now) {
     const id = this.nextId++
     this.voices.push({ id, end: now + SOUND_LIMITS.minHold })
     return id

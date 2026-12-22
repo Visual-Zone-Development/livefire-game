@@ -114,12 +114,13 @@ export class Mixer {
     }
     if (!pos) return dest
     const dist = Math.hypot(pos[0] - this.ear[0], pos[1] - this.ear[1], pos[2] - this.ear[2])
-    // Reserve six slots on phones for footsteps, shield hits and blasts.
-    const voice = this.voices.take(this.ctx.currentTime, dist, this.phone && bus === 'gun' ? 6 : 0)
+    const voice = bus === 'gun'
+      ? this.voices.takeGun(this.ctx.currentTime, dist)
+      : this.voices.take(this.ctx.currentTime, dist)
     if (voice < 0) return null
     const p = this.ctx.createPanner()
     p.voice = voice
-    p.panningModel = !this.phone && dist < SOUND_LIMITS.hrtfWithin ? 'HRTF' : 'equalpower'
+    p.panningModel = !this.phone && !this.voices.crowded && dist < SOUND_LIMITS.hrtfWithin ? 'HRTF' : 'equalpower'
     p.distanceModel = 'inverse'
     p.refDistance = 3
     p.maxDistance = max

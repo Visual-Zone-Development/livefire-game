@@ -16,6 +16,7 @@ export class AudioDiagnostics {
   }
 
   constructor(ctx, output) {
+    this.ctx = ctx
     if (!output || !ctx.createAnalyser) return
     const meter = ctx.createAnalyser()
     meter.fftSize = 4096
@@ -24,7 +25,21 @@ export class AudioDiagnostics {
     this.samples = new Float32Array(meter.fftSize)
   }
 
+  // A live mix does not guarantee delivery. Chromium can report missed
+  // output buffers separately. Compare cumulative stats since entering play.
+  delivery() {
+    try {
+      const stats = this.ctx.playbackStats
+      if (Number.isFinite(stats?.underrunEvents) && Number.isFinite(stats.underrunDuration)) {
+        return { count: stats.underrunEvents, seconds: stats.underrunDuration }
+      }
+    } catch { /* unsupported or restricted by the host */ }
+    return null
+  }
+
   tick(now, allowRepair = false) {
+    if (allowRepair && !this.tracking) this.baseline = this.delivery()
+    this.tracking = allowRepair
     if (!allowRepair) this.shots = 0
     if (!this.meter || now < this.next) return
     if (now - this.next > 0.2) this.shots = 0
@@ -50,12 +65,18 @@ export class AudioDiagnostics {
   snapshot(now, audio, clock, muted) {
     const age = t => t == null ? 'None yet' : Math.max(0, now - t).toFixed(1) + 's ago'
     const level = bus => Math.round(audio.buses[bus].gain.value * 100) + '%'
+    const current = this.delivery()
+    const start = this.baseline
+    const gaps = current && start && current.count >= start.count && current.seconds >= start.seconds
+      ? (current.count - start.count) + ' / ' + Math.round((current.seconds - start.seconds) * 1000) + ' ms'
+      : 'Unavailable'
     return [
       ['Playback', muted ? 'Muted' : audio.ctx.state],
       ['Master / effects', level('master') + ' / ' + level('sfx')],
       ['Sound requested', age(this.request)],
       ['Mix signal', this.meter ? age(this.signal) : 'Unavailable'],
-      ['Last interruption', clock.lastIssue || 'None detected'],
+      ['Output gaps', gaps],
+      ['Last engine issue', clock.lastIssue || 'None detected'],
       ['Reset attempts', String(clock.attempts)]
     ]
   }

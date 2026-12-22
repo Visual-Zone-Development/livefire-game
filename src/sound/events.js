@@ -89,9 +89,9 @@ export const EVENTS = {
     const L = SHOT_LAYERS[code] ?? SHOT_LAYERS.smg
     const o = m.out(own ? null : pos, { bus: 'gun', spatial: true, max: code === 'longshot' ? 150 : 80 })
     if (!o) return
-    // Keep nearby opponents audible on phones, even mid-burst. Use just their
+    // Keep nearby opponents audible, even mid-burst. Use just their
     // recorded shot under load and leave slots for impacts and footsteps.
-    const compact = m.phone && !own && m.voices?.crowded
+    const compact = !own && m.voices?.crowded
     // far off, the close recording gives way to one taken from a distance (farTail): a crack and a long echo
     const far = !own && pos && m.ear ? farShare(Math.hypot(pos[0] - m.ear[0], pos[1] - m.ear[1], pos[2] - m.ear[2])) : 0
     const k = (own ? 0.75 : 1) * (1 - FAR.closeCut * far)

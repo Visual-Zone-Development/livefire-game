@@ -129,7 +129,7 @@ export function drawScreen(game, inMatch) {
       ctx.fillText(game.audioResult, x + 502, 350)
       ctx.font = font(600, 25)
       game.pauseAudio.forEach(([label, value], i) => {
-        const y = 396 + 40 * i
+        const y = 390 + 36 * i
         ctx.textAlign = 'left'
         ctx.fillStyle = UI.quiet
         ctx.fillText(label, x + 24, y)

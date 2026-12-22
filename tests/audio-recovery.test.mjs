@@ -166,7 +166,7 @@ test('pause shows requests and actual mix signal independently even when both cl
   assert.equal(snapshot['Master / effects'], '100% / 80%')
   assert.equal(snapshot['Sound requested'], '0.5s ago')
   assert.equal(snapshot['Mix signal'], '3.5s ago')
-  assert.equal(snapshot['Last interruption'], 'None detected')
+  assert.equal(snapshot['Last engine issue'], 'None detected')
 })
 
 test('manual audio restart resumes a stopped context directly and leaves a closed one alone', async () => {
@@ -202,4 +202,34 @@ test('only sustained silent local fire triggers repair, with a cooldown and mute
   assert.equal(fire(7, true), 0)
   monitor.shot(20)
   assert.ok(!monitor.tick(20.6, true))
+})
+
+test('crossfire leaves room for close opponents and non-gun cues even at point blank range', () => {
+  const budget = new VoiceBudget()
+  for (let i = 0; i < 20; i++) assert.ok(budget.takeGun(1, 16) > 0)
+  assert.equal(budget.takeGun(1, 16), -1)
+  for (let i = 0; i < 6; i++) assert.ok(budget.takeGun(1, 2) > 0)
+  assert.equal(budget.takeGun(1, 0), -1)
+  for (let i = 0; i < 6; i++) assert.ok(budget.take(1, 20) > 0)
+  assert.equal(budget.live(1), 32)
+  assert.ok(budget.takeGun(2, 16) > 0)
+})
+
+test('output gaps appear even with a running audio clock and exclude earlier sessions', async () => {
+  const { AudioDiagnostics } = await import('../src/sound/diagnostics.js')
+  const stats = { underrunEvents: 5, underrunDuration: 1 }
+  const ctx = { state: 'running', playbackStats: stats }
+  const monitor = new AudioDiagnostics(ctx)
+  const bus = { gain: { value: 1 } }
+  const audio = { ctx, buses: { master: bus, sfx: bus } }
+  const gaps = () => Object.fromEntries(monitor.snapshot(5, audio, { attempts: 0 }, false))['Output gaps']
+  monitor.tick(1, true)
+  stats.underrunEvents += 3
+  stats.underrunDuration += 0.03
+  assert.equal(gaps(), '3 / 30 ms')
+  monitor.tick(2, false)
+  monitor.tick(3, true)
+  assert.equal(gaps(), '0 / 0 ms')
+  delete ctx.playbackStats
+  assert.equal(gaps(), 'Unavailable')
 })
