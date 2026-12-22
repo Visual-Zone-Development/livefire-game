@@ -32,6 +32,7 @@
   "art": {
     "cover": "art/cover.png",
     "hero": "art/hero.png",
+    "banner": "art/banner.png",
     "screenshots": [
       "art/screenshots/bastion-elimination.png",
       "art/screenshots/atrium-shield-break.png",

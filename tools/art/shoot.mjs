@@ -1,12 +1,13 @@
 // Renders the library art's scenes from the game itself (tools/art/action.json): posed soldiers with
 // their guns and muzzle flashes on a map, at any size and at full quality even on a software renderer.
 //   1. npx vite --port 5173                      (in the repo)
-//   2. node tools/art/shoot.mjs tools/art/action.json   (needs playwright; writes hero-raw.png and cover-raw.png to the current folder)
+//   2. node tools/art/shoot.mjs tools/art/action.json   (needs playwright; writes hero-raw.png, cover-raw.png and banner-raw.png to the current folder)
 //      tools/art/menu.json is the home screen's picture: npx vite must be running, then
 //      ffmpeg -i menu-atrium.png -quality 82 assets/textures/menu-atrium.webp
 //   3. serve tools/art/ and open compose.html: it adds the title and the dark bands (see its header)
 // A shot: { name, w, h, map, cam, target, fov, near, people: [{ team, code, at, yaw, clip, hold (0..1 through
 // the clip), aim }], js2 (effects, run just before the frame: w = the world, mine = the rigs, tip(i) = a muzzle) }.
+// "fp": a gun code also draws your own arms holding it ("stretch" scales them for a narrow fov; 1 = as in play).
 // "mask": true also writes <name>-key.png, the soldiers alone on green, for cut-outs.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -66,6 +67,12 @@ for (const s of shots) {
     for (const m of window.__mine) if (m.q.hold != null) { const g = m.clips[m.q.clip]; g.pause(); g.goToFrame(g.from + (g.to - g.from) * m.q.hold) }
     for (let i = 0; i < 6; i++) step(1 / 30)
     await sleep(s.wait ?? 1500)
+    w.gun.show(!!s.fp)
+    if (s.fp) {
+      const hold = () => w.gun.set(s.fp, { dt: 1 / 60, team: 'red', stretch: s.stretch ?? 1, ammo: 31, reload: -1, nade: -1, melee: -1, clamber: -1, ground: true, zoom: 0, speed: 0, stepPhase: 0, vx: 0, vy: 0, vz: 0, yaw: 0 })
+      hold(); await sleep(3000) // the gun's model loads
+      for (let i = 0; i < 40; i++) { hold(); if (i % 8 === 0) step(1 / 60) }
+    }
     const LEN = { smg: 0.62, sidearm: 0.3, carbine: 0.86, scattergun: 0.82, longshot: 1.3 }
     window.__tip = (i, far = 0) => { const m = window.__mine[i], g = m.gun; g.computeWorldMatrix(true); const p = g.getAbsolutePosition(), f = g.forward, L = LEN[m.q.code] / 2 + 0.05 + far; return [p.x + f.x * L, p.y + f.y * L, p.z + f.z * L] }
     w.engine.setSize(s.w, s.h)
