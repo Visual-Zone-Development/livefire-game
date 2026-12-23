@@ -425,6 +425,8 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- 0.61.1: **guests on fast screens stay connected.** `net.js` (kit 62) sends a guest's input at most once every 12 ms. It sent one a frame, so on a 120 or 144 Hz screen a guest went over the relay's 90 messages a second and was cut off within seconds of moving.
+  - **Ready for a dedicated server, which isn't live.** `src/server-rules.js` runs the same `Sim` on PushPlay's game server, so no player is the host. The room's leader picks the setup and rematches; on the relay that is still the host. Online matches use the relay until the server is deployed.
 - 0.61.0 (owner, 2026-12-22: "remove the audio debuging stuff from the pause menu, and update the thumbnails/other assets to prep this for a new launch"):
   - **The pause menu has no audio readout.** Its numbers are in `window.__audio` under `?debug`. **Restart audio** is in Settings, under Controls: the game restarts lost sound by itself, but some browsers don't report gaps.
   - **New cover, hero and banner** (the owner picked "First person & game logo" from four scenes and three titles): your own view of Bastion's west ramp with three Blues holding the deck, under the menus' logo set in Chakra Petch italic. Rendered from the game (`tools/art/`), no generated art.
