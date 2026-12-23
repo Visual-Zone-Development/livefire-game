@@ -18,7 +18,7 @@ A map of `src/` for anyone changing the game. Rules and numbers are in [DESIGN.m
 
 Every copy moves its own soldier and reports to the host; the host runs the match and publishes what everyone draws. Practice and the Shooting Range run the same `Sim` on a `LocalSession`, which has `net`'s shape.
 
-**On the game server** (`apps/game-server` in the launcher's repo; not live yet) the server is the host: it runs `src/server-rules.js`, which drives the same `Sim`, and every player's copy is a guest. The room's leader (`net.isLeader`) still picks the setup and rematches, by sending the `setup` and `rematch` events. So use `net.isLeader` for anything about who decides and `net.isHost` only for who runs the match: on the relay they are the same player.
+**On the game server** (`apps/game-server` in the launcher's repo; from 0.62.0) the server is the host: it runs `src/server-rules.js`, which drives the same `Sim`, and every player's copy is a guest. The room's leader (`net.isLeader`) still picks the setup and rematches, by sending the `setup` and `rematch` events. So use `net.isLeader` for anything about who decides and `net.isHost` only for who runs the match: on the relay they are the same player.
 
 ```mermaid
 flowchart LR
