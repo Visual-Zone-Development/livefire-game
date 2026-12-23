@@ -24,8 +24,7 @@
     "0.53.0": "Phones now adjust resolution sooner when frames slow down. Lower graphics settings simplify distant soldiers and reduce particles during crowded fights. The pause screen also shows main-thread timing.",
     "0.52.0": "Redesigned menus and controller prompts, updated all six weapons and raised soldiers’ shoulders when aiming. Phones now start on lighter graphics, adjust resolution during play and show frame timing when paused.",
     "0.51.0": "Updated all six weapons with new models and finishes. Soldiers wear slimmer armour and articulated gloves, shift their weight while strafing and crouching, and keep their weapons steady between shots.",
-    "0.50.0": "The SMG and Sidearm have moving parts, built-in ammo counters and new reloads. Try the updated armour, shields, explosions and sound on a refreshed Bastion.",
-    "0.49.1": "The first time you use a controller that could have A at the bottom or on the right (an 8BitDo in its Switch mode), the game asks you to press A, and remembers it. Change it later with Swap A/B and X/Y on the Controller page"
+    "0.50.0": "The SMG and Sidearm have moving parts, built-in ammo counters and new reloads. Try the updated armour, shields, explosions and sound on a refreshed Bastion."
   },
   "entry": {
     "web": "index.html"
