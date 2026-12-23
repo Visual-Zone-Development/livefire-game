@@ -8,6 +8,9 @@
 //   game.match.rematch(choice?)                             the same match again, or (host) with a new choice
 //   game.match.followRematch()                              online guest on Results: back in once the host rematches
 //   game.match.end() / update(dt)
+//
+// In a room on the game server (net.hostedByServer) the server is the host and runs the sim (src/server-rules.js),
+// so every copy here follows the view, the leader's included: their rematch is a request to the server.
 import { Sim, LocalSession } from '../core/sim.js'
 import { createMap } from '../core/map.js'
 import { MAPS, DEFAULT_MAP } from '../core/maps.js'
@@ -73,6 +76,9 @@ export class MatchSession {
       this.#useLocalSession()
       this.#begin(...next)
     } else if (this.game.net.isHost) this.#begin(...next)
+    else if (this.game.net.hostedByServer && this.game.net.isLeader) {
+      this.game.net.event('rematch', choice && setupRow(choice)) // null: the setup the room already has
+    }
   }
 
   /**

@@ -1,4 +1,4 @@
-// pushplay runtime v10 — replaced by `update-runtime`; don't edit, extend from game.js.
+// pushplay runtime v62 — replaced by `update-runtime`; don't edit, extend from game.js.
 //
 // Online play: connects to the shared relay, runs rooms (host / join / quick match), and keeps
 // one shared state object in sync. Shared by every online game; don't edit it per game (the
@@ -25,6 +25,12 @@
 //                in net.away (events 'away' | 'back'); the host keeps the match running. If the
 //                room is gone by then, 'disconnect' fires as for any loss.
 //
+// On the relay, one player's copy is the host. On a game server the server is the host instead: every
+// copy is a guest there (net.isHost is false for all of them, net.hostedByServer is true) and nobody
+// has the host's head start. net.isLeader is the player who starts the match and picks its settings
+// in either case: the host on the relay, the longest-standing player on a server ('leader' fires
+// with the new one when they go).
+//
 // Fractional numbers (positions, angles) are blended between updates; whole numbers (counts,
 // scores, countdowns) jump straight to the newest value.
 //
@@ -32,10 +38,15 @@
 // that come and go by id (`ships: { p2: {...} }`), not by array position: removing the first
 // item of an array changes every index after it, and all of them get resent.
 
-export const NET_VERSION = 5
+export const NET_VERSION = 6
 
 /** Time between state updates from the host (about 30 a second). */
 const TICK_MS = 33
+/**
+ * Shortest time between a guest's inputs. The relay cuts off a player over 90 messages a second, and
+ * a 120 or 144 Hz screen draws more frames than that. 60 and 75 Hz screens still send every frame.
+ */
+const INPUT_MS = 12
 /**
  * How far in the past players see the game, so there's always a next update to blend toward:
  * enough to ride out one late update and normal network wobble.
@@ -68,6 +79,7 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
   let clockOffset = null // player: local time minus host time, at the lowest latency seen
   let myInput = {}
   let sentInput = '{}'
+  let lastInput = -Infinity
   let resume = null // token to take my slot back after a drop (from 'joined')
   let rejoin = null // { room, since, retries, timer } while reconnecting
   const listeners = {}
@@ -89,6 +101,13 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
     get isHost() {
       return net.me !== null && net.me === net.hostId
     },
+    /** The player who starts the match and picks its settings: the host, or on a game server its first player. */
+    leaderId: null,
+    get isLeader() {
+      return net.me !== null && net.me === net.leaderId
+    },
+    /** In a room whose host is a game server, not a player. */
+    hostedByServer: false,
     /** Player ids in join order; the host is first. */
     players: [],
     maxPlayers,
@@ -119,9 +138,9 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
     host: () => withSocket(() => send({ t: 'host', max: maxPlayers })),
     join: (room) => withSocket(() => send({ t: 'join', room })),
     quickMatch: () => withSocket(() => send({ t: 'quick', max: maxPlayers })),
-    /** Host: close the room to new players and start the match. */
+    /** The leader: close the room to new players and start the match. */
     start() {
-      if (net.isHost) send({ t: 'start' })
+      if (net.isLeader) send({ t: 'start' })
     },
     leave() {
       stopRejoin()
@@ -178,8 +197,9 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
         }
       } else {
         const text = JSON.stringify(snapshot(myInput, round))
-        if (text !== sentInput && net.hostId) {
+        if (text !== sentInput && net.hostId && now - lastInput >= INPUT_MS) {
           sentInput = text
+          lastInput = now
           send({ t: 'send', to: net.hostId, d: { k: 'i', i: JSON.parse(text) } })
         }
         // Draw the host's world as it was INTERP_MS ago, blended between the updates around then.
@@ -210,6 +230,8 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
   function leftRoom() {
     net.room = null
     net.hostId = null
+    net.leaderId = null
+    net.hostedByServer = false
     net.players = []
     net.away = []
     net.inputs = {}
@@ -321,11 +343,14 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
         net.room = msg.room
         net.me = msg.you
         net.hostId = msg.host
+        net.leaderId = msg.leader ?? msg.host
         net.players = msg.players
+        net.hostedByServer = !msg.players.includes(msg.host)
         net.away = msg.away ?? []
         net.status = msg.started ? 'playing' : 'room'
         resume = msg.resume ?? null
         sentInput = '{}'
+        lastInput = -Infinity
         if (back) {
           // Same match, same slot: keep the state. A rejoining host sends everyone everything again.
           for (const id of net.players) net.inputs[id] ??= {}
@@ -376,6 +401,10 @@ export function createNet({ maxPlayers = 2, minPlayers = 2 } = {}) {
         delete net.privateViews[msg.id]
         delete lastViews[msg.id]
         emit('leave', msg.id)
+        break
+      case 'leader':
+        net.leaderId = msg.id
+        emit('leader', msg.id)
         break
       case 'start':
         net.status = 'playing'

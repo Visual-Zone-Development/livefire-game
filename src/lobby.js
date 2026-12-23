@@ -1,4 +1,4 @@
-// pushplay runtime v47 — replaced by `update-runtime`; don't edit, extend from game.js.
+// pushplay runtime v62 — replaced by `update-runtime`; don't edit, extend from game.js.
 //
 // The online lobby: Quick match / Host / Join, the open-games list and the waiting room, all
 // on a controller (A chooses, B goes back; the game's own pause menu handles Start / Esc).
@@ -65,7 +65,7 @@ export function createLobby(net, input, options = {}) {
       }
 
       if (net.room) {
-        if (net.isHost && net.players.length >= net.minPlayers && (input.pressed('a') || auto)) {
+        if (net.isLeader && net.players.length >= net.minPlayers && (input.pressed('a') || auto)) {
           auto = false
           net.start()
         }
@@ -139,7 +139,7 @@ export function createLobby(net, input, options = {}) {
           text(`${i === 0 ? 'Host' : `Player ${i + 1}`}${me ? ' (you)' : ''}${away ? ' · away' : ''}`, 290 + i * 48, 28, away ? quiet : me ? accent : ink, me ? 700 : 500)
         })
         for (let i = net.players.length; i < net.maxPlayers; i++) text('Waiting for a player…', 290 + i * 48, 26, quiet, 400)
-        if (net.isHost) {
+        if (net.isLeader) {
           const ready = net.players.length >= net.minPlayers
           hint(ready ? `${input.label('a')} start · ${input.label('b')} leave` : `Others can join with Quick match or room ${net.room} · ${input.label('b')} leave`)
         } else hint(`Waiting for the host to start · ${input.label('b')} leave`)
