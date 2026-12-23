@@ -48,6 +48,7 @@ export class LobbyScreen {
     // The host sets the match up in the room (the mode, map, teams, bots and rules) and shares it in the
     // room's state, so the others see it change as the host picks (room-setup.js).
     this.setup = null
+    this.shared = '' // the setup last sent to the game server, and its room (#shareSetup)
     this.reloadSetup()
     this.page = 'menu' // menu | browse | rules (the room and the connecting / error states come from net)
     this.started = false
@@ -72,7 +73,7 @@ export class LobbyScreen {
   /** Which page shows: 'room', 'connecting', 'error', 'browse' or 'menu'. */
   get screen() {
     const net = this.net
-    if (net.room) return this.page === 'rules' && net.isHost ? 'rules' : 'room'
+    if (net.room) return this.page === 'rules' && net.isLeader ? 'rules' : 'room'
     if (this.page === 'rules') this.page = 'menu' // the room is gone
     if (net.status === 'connecting') return 'connecting'
     if (net.status === 'error') return 'error'
@@ -103,8 +104,7 @@ export class LobbyScreen {
   }
 
   update(dt = 1 / 60) {
-    // The host shares its setup while the room is open (only changes go out: net.js sends diffs).
-    if (this.net.isHost && this.net.status === 'room') this.net.state.su = setupRow(this.setup.choice())
+    this.#shareSetup()
     if (this.net.status === 'playing') {
       if (this.started) return null
       this.started = true
@@ -125,6 +125,21 @@ export class LobbyScreen {
       default:
         return this.#updateMenu(dt)
     }
+  }
+
+  /**
+   * The leader shares its setup while the room is open. As the host, it writes the state (only changes go
+   * out: net.js sends diffs); on the game server it asks the server to (server-rules.js), once per change.
+   */
+  #shareSetup() {
+    const net = this.net
+    if (!net.isLeader || net.status !== 'room') return void (this.shared = '')
+    const row = setupRow(this.setup.choice())
+    if (net.isHost) return void (net.state.su = row)
+    const key = `${net.room} ${JSON.stringify(row)}`
+    if (key === this.shared) return
+    this.shared = key
+    net.event('setup', row)
   }
 
   draw(ctx, W, H, { left, prompts }) {
@@ -173,8 +188,8 @@ export class LobbyScreen {
   #updateRoom(dt) {
     const net = this.net
     const c = this.#roomActions().update(this.input, dt)
-    if (c === 'start' && net.isHost && net.players.length >= net.minPlayers) net.start()
-    if (c === 'rules' && net.isHost) this.page = 'rules'
+    if (c === 'start' && net.isLeader && net.players.length >= net.minPlayers) net.start()
+    if (c === 'rules' && net.isLeader) this.page = 'rules'
     if (c === 'leave' || c === 'back') net.leave()
     return null
   }
@@ -191,7 +206,7 @@ export class LobbyScreen {
 
   /** What the host set up: the map, team size, bots and rules its match starts with. */
   matchChoice() {
-    return this.net.isHost ? this.setup.choice() : this.roomChoice() ?? this.setup.choice()
+    return this.net.isLeader ? this.setup.choice() : this.roomChoice() ?? this.setup.choice()
   }
 
   /** The setup the host is sharing, as this copy sees it; null until it arrives. */
@@ -241,10 +256,10 @@ export class LobbyScreen {
   #roomActions() {
     const net = this.net
     const ready = net.players.length >= net.minPlayers
-    const key = `${net.isHost}:${ready}`
+    const key = `${net.isLeader}:${ready}`
     if (this.roomMenu && key === this.roomMenuKey) return this.roomMenu
     this.roomMenuKey = key
-    const items = net.isHost ? [{ id: 'start', label: 'Start match', disabled: !ready }, { id: 'rules', label: 'Match settings' }, { id: 'leave', label: 'Leave room' }] : [{ id: 'leave', label: 'Leave room' }]
+    const items = net.isLeader ? [{ id: 'start', label: 'Start match', disabled: !ready }, { id: 'rules', label: 'Match settings' }, { id: 'leave', label: 'Leave room' }] : [{ id: 'leave', label: 'Leave room' }]
     this.roomMenu = createMenu(items, at(440, 300))
     return this.roomMenu
   }
@@ -268,20 +283,20 @@ export class LobbyScreen {
   #drawRoom(ctx, W, left, prompts) {
     const net = this.net
     const ready = net.players.length >= net.minPlayers
-    const sub = net.status === 'reconnecting' ? 'Reconnecting…' : net.isHost ? (ready ? 'Start when everyone is in' : 'Waiting for someone to join') : 'Waiting for the host to start'
-    header(ctx, left, 120, { eyebrow: `Room ${net.room}`, title: net.isHost ? 'Your room' : 'In a room', sub, size: 72 })
+    const sub = net.status === 'reconnecting' ? 'Reconnecting…' : net.isLeader ? (ready ? 'Start when everyone is in' : 'Waiting for someone to join') : 'Waiting for the host to start'
+    header(ctx, left, 120, { eyebrow: `Room ${net.room}`, title: net.isLeader ? 'Your room' : 'In a room', sub, size: 72 })
     const actions = this.#roomActions()
     drawMenu(ctx, actions)
     this.#drawPlayers(ctx, W)
     // how others get in, under the actions
     const last = actions.rect(actions.items.length - 1)
     // the match: the host's own choice, or the one the host is sharing (live, as the host changes it)
-    const choice = net.isHost ? this.setup.choice() : this.roomChoice()
+    const choice = net.isLeader ? this.setup.choice() : this.roomChoice()
     const [what, how] = choice ? setupLines(choice) : ['The host picks the mode, map and bots', '']
     note(ctx, what, left + 4, last.y + last.h + 40, UI.ink)
     if (how) note(ctx, how, left + 4, last.y + last.h + 72, UI.ink)
     note(ctx, `Friends can join with Quick match, or Join a game → Room ${net.room}`, left + 4, last.y + last.h + 116)
-    prompts(net.isHost && ready ? [['a', 'Choose'], ['b', 'Leave']] : [['b', 'Leave']])
+    prompts(net.isLeader && ready ? [['a', 'Choose'], ['b', 'Leave']] : [['b', 'Leave']])
   }
 
   #drawBrowse(ctx, H, left, prompts) {

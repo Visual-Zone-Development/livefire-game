@@ -148,6 +148,7 @@ const kitNetTest = () => Boolean(window.__kitNetTest)
 net.on('event', (e) => match.online && game.events.handle(e))
 net.on('start', () => match.startOnline(game.online.matchChoice()))
 net.on('leave', (id) => match.sim?.leave(id))
+net.on('leader', () => state.screen === 'results' && offerRematch()) // the last leader left: the next one can rematch
 net.on('end', () => match.backToLobby())
 net.on('disconnect', () => match.backToLobby())
 
@@ -226,29 +227,33 @@ function startPractice() {
 function showResults() {
   if (state.screen !== 'results') game.resultsAt = -1
   state.screen = 'results'
-  // Online, the host decides what comes next; a guest goes back in when the host rematches.
-  const guest = state.mode === 'online' && !net.isHost
-  for (const it of menus.results.items) if (it.id === 'rematch' || it.id === 'setup') it.disabled = guest
-  menus.results.select(guest ? 'title' : 'rematch')
+  offerRematch()
   controls.release()
 }
-/** Results → Change setup: Match setup with your saved choice (online, the room's host only). */
+/** Online, the room's leader decides what comes next; everyone else goes back in when they rematch. */
+function offerRematch() {
+  const waits = state.mode === 'online' && !net.isLeader
+  for (const it of menus.results.items) if (it.id === 'rematch' || it.id === 'setup') it.disabled = waits
+  menus.results.select(waits ? 'title' : 'rematch')
+}
+/** Results → Change setup: Match setup with your saved choice (online, the room's leader only). */
 function changeSetup() {
   if (state.mode === 'online') {
-    if (!net.isHost) return
+    if (!net.isLeader) return
     menus.setup = new MatchSetup({ saved: settings.data, layout: setupColumn() }) // the room's choice may be newer than this menu
   } else match.end()
   state.screen = 'setup'
   controls.useLookKeys(false)
 }
-/** Online host, Match setup's Start: remember the choice (the room's too) and rematch with it. */
+/** The room's leader, Match setup's Start: remember the choice (the room's too) and rematch with it. */
 function rematchWithSetup() {
   menus.setup.saveTo(settings.data)
   settings.save?.()
   game.online.reloadSetup()
   match.rematch(menus.setup.choice())
+  if (net.hostedByServer) backToResults() // the server begins it: this copy follows from Results, as the others do
 }
-/** Online host, Match setup's Back: the match's Results again, on the match's own map. */
+/** The room's leader, Match setup's Back: the match's Results again, on the match's own map. */
 function backToResults() {
   match.useMap(match.mapName)
   world.setMode('match')
