@@ -10,7 +10,7 @@ import { loadMap, seeded } from './helpers.mjs'
 const overTheWire = (choice) => setupFrom(JSON.parse(JSON.stringify(setupRow(choice))))
 
 test("a guest reads back exactly the host's choice: mode, map, teams, bots and rules", () => {
-  const host = new MatchSetup({ saved: { mode: 'tdm', map: 'circuit', size: 3, skill: 'hard', rules: { tdm: { scoreLimit: 60 } } } }).choice()
+  const host = new MatchSetup({ saved: { mode: 'tdm', map: 'atrium', size: 3, skill: 'hard', rules: { tdm: { scoreLimit: 60 } } } }).choice()
   assert.equal(host.size, 3)
   assert.deepEqual(overTheWire(host), host)
 })
@@ -28,7 +28,13 @@ test('a senseless row becomes what Match setup would pick: a map for the mode, a
   assert.equal(c.skill, 'normal')
   assert.equal(c.rules.scoreLimit, 5)
   // a map that doesn't play the mode is swapped for the mode's own
-  assert.equal(setupFrom({ md: 'tdm', map: 'bastion', n: 4 }).map, 'circuit')
+  assert.equal(setupFrom({ md: 'tdm', map: 'bastion', n: 4 }).map, 'atrium')
+})
+
+test('a room set up on Circuit by an older copy plays on a map that is still offered', () => {
+  const tdm = setupFrom({ md: 'tdm', map: 'circuit', n: 2, sk: 'easy', lim: 60 })
+  assert.deepEqual([tdm.map, tdm.size, tdm.rules.scoreLimit], ['atrium', 4, 60])
+  assert.equal(setupFrom({ md: 'elimination', map: 'circuit', n: 2 }).map, 'bastion')
 })
 
 test("a host that never touches the setup shares today's default: Breakout on Bastion, 4 v 4, Normal bots", () => {
@@ -38,19 +44,19 @@ test("a host that never touches the setup shares today's default: Breakout on Ba
 })
 
 test('the room lines say the mode, map, teams, goal and bots the host picked', () => {
-  const c = new MatchSetup({ saved: { mode: 'tdm', map: 'circuit', size: 2, skill: 'easy' } }).choice()
-  assert.deepEqual(setupLines(c), ['Team Deathmatch · Circuit · 2 v 2', 'First to 40 kills · Easy bots'])
+  const c = new MatchSetup({ saved: { mode: 'tdm', map: 'atrium', size: 3, skill: 'easy' } }).choice()
+  assert.deepEqual(setupLines(c), ['Team Deathmatch · Atrium · 3 v 3', 'First to 40 kills · Easy bots'])
 })
 
 test("the match is built with the shared setup: the host's team size, bot skill and rules", () => {
-  const c = overTheWire(new MatchSetup({ saved: { mode: 'tdm', map: 'circuit', size: 2, skill: 'hard', rules: { tdm: { scoreLimit: 25 } } } }).choice())
+  const c = overTheWire(new MatchSetup({ saved: { mode: 'tdm', map: 'atrium', size: 3, skill: 'hard', rules: { tdm: { scoreLimit: 25 } } } }).choice())
   const net = new LocalSession({ spectate: true })
   const sim = new Sim({ net, map: loadMap(c.map), mapName: c.map, teamSize: c.size, skill: c.skill, rules: c.rules, rnd: seeded(7) })
   const soldiers = [...sim.players.values()]
-  assert.equal(soldiers.filter((s) => s.team === 'red').length, 2)
-  assert.equal(soldiers.filter((s) => s.team === 'blue').length, 2)
+  assert.equal(soldiers.filter((s) => s.team === 'red').length, 3)
+  assert.equal(soldiers.filter((s) => s.team === 'blue').length, 3)
   assert.equal(sim.skill, 'hard')
   assert.equal(net.state.m.md, 'tdm')
   assert.equal(net.state.m.lim, 25)
-  assert.equal(net.state.m.map, 'circuit')
+  assert.equal(net.state.m.map, 'atrium')
 })

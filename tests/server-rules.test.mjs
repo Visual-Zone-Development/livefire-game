@@ -10,7 +10,8 @@ register('./json-node.mjs', import.meta.url)
 const { default: rules } = await import('../src/server-rules.js')
 
 const DT = 1 / 60
-const TDM = setupRow({ mode: 'tdm', map: 'circuit', size: 2, skill: 'easy', rules: matchRules({ mode: 'tdm', scoreLimit: 10, timeLimit: 60 }) })
+const TDM = setupRow({ mode: 'tdm', map: 'atrium', size: 3, skill: 'easy', rules: matchRules({ mode: 'tdm', scoreLimit: 10, timeLimit: 60 }) })
+const BREAKOUT = setupRow({ mode: 'elimination', map: 'bastion', size: 2, skill: 'easy', rules: matchRules({ mode: 'elimination' }) })
 
 function makeRoom(players = ['p1', 'p2']) {
   const room = {
@@ -38,15 +39,15 @@ function toResults({ room, run }) {
 test('the match starts with the setup the leader shared, and nobody else can change it', () => {
   const { room, say, start, run } = makeRoom()
   say('p1', 'setup', TDM)
-  say('p2', 'setup', { ...TDM, map: 'atrium' })
+  say('p2', 'setup', BREAKOUT)
   assert.deepEqual(room.state.su, TDM)
   start()
   run(0.1)
-  assert.equal(room.state.m.map, 'circuit')
+  assert.equal(room.state.m.map, 'atrium')
   assert.equal(room.state.m.md, 'tdm')
-  assert.equal(Object.keys(room.state.p).length, 4) // two people and two bots
-  say('p1', 'setup', { ...TDM, map: 'atrium' })
-  assert.equal(room.state.su.map, 'circuit') // not once it has started
+  assert.equal(Object.keys(room.state.p).length, 6) // two people and four bots
+  say('p1', 'setup', BREAKOUT)
+  assert.equal(room.state.su.map, 'atrium') // not once it has started
 })
 
 test('a match with no setup, or a senseless one, plays the default', () => {
@@ -101,12 +102,12 @@ test('only the leader rematches, only from the results, with the same setup or a
   say('p1', 'rematch', null)
   run(0.1)
   assert.notEqual(room.data.sim, first)
-  assert.equal(room.state.m.map, 'circuit')
+  assert.equal(room.state.m.map, 'atrium')
   assert.notEqual(room.state.m.ph, 'results')
   toResults(game)
-  say('p1', 'rematch', { ...TDM, map: 'atrium' })
+  say('p1', 'rematch', BREAKOUT)
   run(0.1)
-  assert.equal(room.state.m.map, 'atrium')
+  assert.equal(room.state.m.map, 'bastion')
 })
 
 test('the rules the server runs import nothing from outside src/core', () => {
