@@ -8,7 +8,7 @@
 //   const world = createWorld(canvas, { w: 1280, h: 800 })
 //   world.setMap(name)          a key of MAPS (maps.js): 'relay', 'bastion', 'grid', or 'range'
 //   world.setMode('idle' | 'backdrop' | 'match')   the first that isn't idle starts the loading
-//   match frame: world.setView({ x, y, z, yaw, pitch, fov }); world.syncPlayers(view.p, meId)
+//   match frame: world.setView({ x, y, z, yaw, pitch, roll, fov }); world.syncPlayers(view.p, meId)
 //                world.setPads(view.pads); world.syncDrops(view.dr); world.syncGrenades(view.g); world.syncRockets(view.r); world.setGun(code, pose)
 //   effects:     world.tracer(from, to, color), world.muzzle(pos), world.boom(pos, radius, kind), world.launch(pos, dir, rear), world.flashSoldier(id, kind)
 //   world.project([x, y, z]) → { x, y, visible, depth } in the HUD's space
@@ -229,9 +229,9 @@ export class World {
 
   // ---- a match frame ------------------------------------------------------------------------------
 
-  setView({ x, y, z, yaw, pitch, fov }) {
+  setView({ x, y, z, yaw, pitch, roll = 0, fov }) {
     this.eye.position.set(x, y, z)
-    this.eye.rotation.set(-pitch, yaw, 0)
+    this.eye.rotation.set(-pitch, yaw, roll)
     if (fov) this.eye.fov = fov
   }
   syncPlayers(players, meId) {

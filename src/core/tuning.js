@@ -53,8 +53,8 @@ export const TUNING = {
     pitchShare: 0.75, // the stick and arrow keys turn up and down at this share of their side-to-side speed (vertical look speed 5)
     mouseSpeed: 0.0024, // radians per pixel at sensitivity 5
     fov: 82, // degrees across, the base view (Halo Infinite's default is 78); a Controls setting changes it
-    sprintFov: 5,
-    slideFov: 8,
+    sprintFov: 8, // degrees added at full sprint: it was 5, too little to notice (owner, 2026-12-21)
+    slideFov: 11,
     pitchLimit: 1.45,
     wheelGap: 0.15 // seconds: a burst of mouse-wheel events closer together than this is one weapon swap
   },
@@ -461,6 +461,26 @@ export const FEEL = {
   gunWobble: 0.57, // how much the gun's pitch, roll and side overshoot as they settle (spring.js wobble)
   // Speed for a full stride in m/s. Weapon-specific amplitudes live in first-person-feel.js.
   bob: { fullAt: 9.5 },
+  // The sprint in your hands (first-person-feel.js weaponCarry) and in your eyes (strideView).
+  sprint: {
+    // How each gun is carried at full sprint, from where it's held: lower and tuck (back toward you) in rig
+    // units, pitch, yaw (across the body) and roll in radians; stride is its share of the swing below.
+    guns: {
+      smg: { lower: 0.066, tuck: 0.034, pitch: 0.21, yaw: 0.49, roll: 0.32, stride: 1 },
+      sidearm: { lower: 0.062, tuck: 0.065, pitch: 0.31, yaw: 0.3, roll: 0.26, stride: 1.12 },
+      carbine: { lower: 0.072, tuck: 0.045, pitch: 0.18, yaw: 0.51, roll: 0.34, stride: 0.94 },
+      scattergun: { lower: 0.076, tuck: 0.048, pitch: 0.23, yaw: 0.47, roll: 0.31, stride: 0.88 },
+      longshot: { lower: 0.08, tuck: 0.039, pitch: 0.16, yaw: 0.43, roll: 0.27, stride: 0.82 },
+      hammer: { lower: 0.12, tuck: 0.03, pitch: 0.2, yaw: 0.36, roll: 0.27, stride: 0.74 }
+    },
+    // What a sprint adds to the walk's swing, each way: across, up and down, and back with each footfall
+    // (rig units), then the muzzle's dip, turn and roll (radians).
+    swing: { side: 0.045, lift: 0.021, push: 0.018, pitch: 0.034, yaw: 0.05, roll: 0.036 },
+    gather: 0.03, // the gun dips this far as it goes down into the sprint and as it comes back up
+    // Your view: metres it drops with each footfall and sways across a stride, and the lean (radians).
+    // It never moves your aim, and Reduced shake turns it off.
+    view: { drop: 0.034, sway: 0.016, lean: 0.0075, rate: 9 } // rate: how fast it comes and goes, per second
+  },
   recoil: {
     smg: { gunSpring: 1050, pushSpring: 1450, kick: [0.006, 0.004, 0.052, 0.073], roll: 0.017, side: 0.0025, shake: 0.05 },
     sidearm: { gunSpring: 950, pushSpring: 920, kick: [0.023, 0.006, 0.102, 0.36], roll: 0.056, side: 0.01, shake: 0.35 },
