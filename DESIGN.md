@@ -11,7 +11,7 @@
 - **Main menu:** Play online, Play vs bots (opens Match setup: Start, Mode, Map, Teams, Bots, then the mode's own rules), Shooting range, How to play, Settings.
 - **How to play:** a controls card for the device in use, from the title and pause menus ([HUD.md](HUD.md)). It never opens by itself.
 - **Match settings:** whoever sets the match up chooses them ([Match settings](#match-settings)): you in Play vs bots, the host in an online room.
-- **Maps:** Bastion (Breakout), Circuit (Team Deathmatch) and Atrium (both). Each map is marked with the game types it plays and the players it suits ([Maps](#maps)), and Match setup offers it only for those. Relay and Grid are hidden, not deleted (owner's call, 2026-12-05): their plans, looks and bakes stay, and adding them back to `MAP_NAMES` (`src/core/map-names.js`) returns them.
+- **Maps:** Bastion (Breakout) and Atrium (Breakout and Team Deathmatch). Each map is marked with the game types it plays and the players it suits ([Maps](#maps)), and Match setup offers it only for those. Three maps are hidden, not deleted: Relay and Grid (owner's call, 2026-12-05) and Circuit (owner, 2026-12-24: "remove the map circuits for now"). Their plans, looks and bakes stay, and adding one back to `MAP_INFO` (`src/core/map-names.js`) returns it.
 - **Movement:** walk, sprint, crouch, slide, jump, clamber.
 - **Survivability:** shields and health as below, with sprint holding the recharge.
 - **Weapons:** the SMG, Sidearm, Carbine, Scattergun and Longshot, and the Hammer rocket launcher on Atrium and the Range (pickups on pads, all out from the start of each round), plus frag grenades. A soldier who dies drops the gun in their hand and their unused grenades.
@@ -133,7 +133,7 @@ stateDiagram-v2
 - **Scoring:** killing an enemy is a point for your team. Your own grenade killing you scores nothing for anyone.
 - **Winning:** the first team to **40 kills**, or the team ahead when the **8:00** clock runs out. A blast that kills two at once can take the winner past 40, and both count, as in Halo (owner, 2026-12-09). Level on time is a draw. Then 6 s of "match won / lost" and the results.
 - **Respawns:** you come back **5 s** after dying, whole, with the starting SMG and Sidearm and 2 grenades (a pickup you held is gone). While you wait you watch a teammate, with "Back in N" on screen.
-- **Where you come back** (`src/core/spawns.js`, numbers in `TUNING.spawn`): never at a fixed base. Every spawn spot on the map (on Circuit, 16 of them, the same for both teams) is scored at the moment you respawn, against where everyone is right then:
+- **Where you come back** (`src/core/spawns.js`, numbers in `TUNING.spawn`): never at a fixed base. Every spawn spot on the map (on Atrium, 16 of them, the same for both teams) is scored at the moment you respawn, against where everyone is right then:
   - a spot **an enemy can see** is out (−100), as is one with **a grenade lying by it**;
   - a spot with an enemy within 14 m loses up to 60, more the closer they are, walls or not;
   - further from the nearest enemy is better (up to 34 m); a teammate 4–20 m away adds a little;
@@ -151,7 +151,7 @@ Chosen in Match setup (Play vs bots) or by the host in the online room ("Match s
 
 | Setting | Breakout | Team Deathmatch |
 |---|---|---|
-| Map | **Bastion**, Atrium | **Circuit**, Atrium |
+| Map | **Bastion**, Atrium | **Atrium** |
 | Teams | 2 v 2, 3 v 3, **4 v 4**, as far as the map's players allow (Atrium: 3 v 3 or 4 v 4) | the same |
 | Bots | Easy, **Normal**, Hard | the same |
 | To win | Rounds: 3, **5**, 7 | Kills: 15, 25, **40**, 50, 60 |
@@ -168,20 +168,30 @@ Fast and fluid, with Halo's weight in the air. These are starting values, kept i
 | Move | Spec |
 |---|---|
 | Walk | 7.45 m/s, 125 m/s² acceleration and 180 m/s² braking (about 101 ms to reverse at full speed) |
-| Sprint | 9.1 m/s (1.22× walk). Toggle or hold, set in Settings. Firing or using a scope cancels a sprint. Sprint holds your shield recharge and widens the view by up to 5° through a running jump. |
+| Sprint | 9.1 m/s (1.22× walk). Toggle or hold, set in Settings. Firing or using a scope cancels a sprint. Sprint holds your shield recharge and widens the view by up to 8° through a running jump. How it looks and sounds from inside: [First-person sprint](#first-person-sprint). |
 | Jump | about 1.4 m high, a floaty Halo arc (gravity 16 m/s², about 0.84 s in the air), with stronger lateral steering and retained sprint momentum. Players can jump for 75 ms after walking off a ledge or queue a jump 100 ms before landing. Grenades and ragdolls fall at 22 m/s² |
 | Crouch | 3.2 m/s, lower profile, steadier aim |
-| Slide | crouch while sprinting, or within 0.35 s of letting go of sprint: a boost to about 12.5 m/s that decays over about 0.8 s. You can shoot, and you can jump out of it. 1 s cooldown. Holding crouch from the final 120 ms of a fast jump queues a landing slide. The view widens by up to 8° and eases back as speed drops. |
+| Slide | crouch while sprinting, or within 0.35 s of letting go of sprint: a boost to about 12.5 m/s that decays over about 0.8 s. You can shoot, and you can jump out of it. 1 s cooldown. Holding crouch from the final 120 ms of a fast jump queues a landing slide. The view widens by up to 11° and eases back as speed drops. |
 | Clamber | jump at a ledge up to 2.2 m above your feet to pull up onto it in 0.3 s |
 | Zoom | no aim-down-sights slowdown. Every gun but the SMG and Scattergun zooms (Sidearm 2×, Carbine 2×, Longshot 5×; let go and zoom again within 0.3 s for 10×). The gun rises to your eye. Damage knocks you out of zoom |
+
+### First-person sprint
+You should know you're running with the sound off (owner, 2026-12-24: "right now you get very little feedback that you are running"). The numbers are `FEEL.sprint` in `src/core/tuning.js`:
+
+- **The gun leaves the ready pose, each in its own way** (`FEEL.sprint.guns`). The Sidearm tucks in, the SMG and the long guns turn across the body, and the Hammer drops and swings right over.
+- **It pumps with the stride:** side to side once per two steps, down on each footfall, by more than 2.5 times a walk's movement.
+- **The view runs too:** it dips, sways and leans slightly with each step. This never moves where a shot goes.
+- **The view widens by 8°**, and your own running steps are louder than your walking ones.
+- **Firing or zooming brings the gun back within 100 ms,** as before.
+- **Reduced screen shake** turns off the view's movement and quiets the gun's swing. The carry stays, so you can still see you're running.
 
 ## Weapons
 Everyone starts with the **SMG** and **Sidearm** and **2 frags**. The pickups sit on mirrored pads and come back at the start of each round, never during it. Pickups have a gold accent band on the model and a gold pad, so you can tell them from the starting guns at a glance (gold only ever means "pickup"). While one waits on its pad, the whole gun is polished gold, in a soft column of gold light; in your hands it wears the guns' matte finish.
 
 | Weapon | Role | Fire | Damage | Mag / reserve | Zoom | Where |
 |---|---|---|---|---|---|---|
-| **SMG** | Start, close range, shield stripper | auto, 15 per second | 5, 1.5× to shields (falls to 60% beyond 15 m) | 48 / 144 | none | loadout |
-| **Sidearm** | Start, precision at range: a Halo 5-style hand cannon | semi-auto, 0.16 s between shots; a press up to 0.12 s early is kept and fires when ready | 12, headshot kills unshielded | 16 / 48 | 2× | loadout |
+| **SMG** | Start, close range, shield stripper | auto, 15 per second | 5, 1.5× to shields (falls to 60% beyond 15 m) | 48 / 144 | none | loadout, and a pad on the Range |
+| **Sidearm** | Start, precision at range: a Halo 5-style hand cannon | semi-auto, 0.16 s between shots; a press up to 0.12 s early is kept and fires when ready | 12, headshot kills unshielded | 16 / 48 | 2× | loadout, and a pad on the Range |
 | **Carbine** | Pickup, best mid-range | 3-round burst, 0.30 s between bursts | 8 per bullet, headshot kills unshielded | 36 / 72 | 2× | Relay: the north gallery · Bastion: each tunnel roof · Grid: corner towers |
 | **Scattergun** | Pickup, close quarters | pump, 0.7 s | 10 pellets × 15, full to 4 m, 15% by 9 m, none past 20 m (owner's call, 2026-11-20: it one-shot from too far) | 6 / 6 | none | Relay: the south trench · Bastion: one, in the underpass under the Core · Grid: the north and south arms of the sunken cross · Atrium: none (the Hammer took its place, owner, 2026-12-08) |
 | **Longshot** | Power pickup, sniper | bolt, 0.8 s | 80, any headshot kills | 4 / 4 | 5× / 10× | Relay: the centre doorway between mid and north · Bastion: each tower's alcove · Grid: none. On its pad from the start of the round, like the others (owner's call, 2026-12-06; it used to wait 30 s) |
@@ -208,7 +218,7 @@ The owner asked for more power weapons, each with its own model and AAA-quality 
 | **Hammer** (rocket launcher) | Power pickup, area control | A slow rocket at about 30 m/s, so it can be dodged at range. 1.0 s between shots, 2.5 s reload | 160 at the centre. A direct hit, or a blast within about 3 m, kills from full (shield 70 + health 45), and it breaks a full shield out to about 4.5 m. The blast falls to nothing by 6 m, like a frag. (owner, 2026-12-08: "the rocket launcher needs to be more powerful"; it was 128 over 5 m, a kill only within about 1.5 m). It hurts its owner at half (owner, 2026-12-09), and its blast throws people, its owner too, so it can rocket-jump | 2 / 2 | 2× | A smoke trail and a flyby whoosh. Its pad hums, as the Longshot's does. Atrium: one, in the very middle, at the bottom of the rotunda · the Range: one at each end of the row of pickups |
 | **Lance** (charge rail) | Power pickup, a one-shot kill you can see coming | Hold fire to charge for about 0.9 s. It fires itself when full; let go early and it cancels with nothing spent. It then vents for 1.5 s before the next charge | A hitscan beam that kills whoever it hits, shield or not | 5 / 0 | 2× | Enemies within 40 m see the gun glow and hear it whine while it charges. The beam hangs in the air for 0.6 s, pointing back at the shooter |
 
-- **Pads:** the **Hammer on Atrium**, in the very middle of the rotunda **in place of the Scattergun** (owner, 2026-12-08: "on atrium replace the scattergun with hammer"), and on the Range to try it. **No Hammer on Bastion** (owner, same day: "on bastion, dont put the hammer"). The **Lance on Circuit** (its long lines across the hub suit it). Each map keeps its Longshot. A new spot is set by the owner before a plan changes. A new gun comes back like the Longshot: on its pad from the start of each round in Breakout, and 90 s after it's taken in Team Deathmatch, with an announcement.
+- **Pads:** the **Hammer on Atrium**, in the very middle of the rotunda **in place of the Scattergun** (owner, 2026-12-08: "on atrium replace the scattergun with hammer"), and on the Range to try it. **No Hammer on Bastion** (owner, same day: "on bastion, dont put the hammer"). The **Lance** was planned for Circuit, which is hidden, so it needs a new spot before it is built. Each map keeps its Longshot. A new spot is set by the owner before a plan changes. A new gun comes back like the Longshot: on its pad from the start of each round in Breakout, and 90 s after it's taken in Team Deathmatch, with an announcement.
 - **Bots:**
   - With the Hammer, a bot aims at the target's feet, leads a moving target, and won't fire inside its own blast.
   - With the Lance, a bot charges only while it has a target in sight.
@@ -224,10 +234,9 @@ The owner asked for more power weapons, each with its own model and AAA-quality 
 | Map | Game types | Players | Teams offered |
 |---|---|---|---|
 | Bastion | Breakout | 4–8 | 2 v 2, 3 v 3, 4 v 4 |
-| Circuit | Team Deathmatch | 4–8 | 2 v 2, 3 v 3, 4 v 4 |
 | Atrium | Breakout, Team Deathmatch | 6–8 | 3 v 3, 4 v 4 |
 
-A map marked for Team Deathmatch must have `respawn` points in its plan (a test checks). Bastion is Breakout only because its two bases can be camped with respawns; Circuit is Team Deathmatch only: it was laid out round its respawn spots, not for a one-life round fought from two bases (my call, not yet played by people; changing a mark is one line).
+A map marked for Team Deathmatch must have `respawn` points in its plan (a test checks). Bastion is Breakout only because its two bases can be camped with respawns. **Hiding Circuit leaves Team Deathmatch on Atrium alone, at 3 v 3 and 4 v 4:** nothing is marked for a 2 v 2 of it, and a saved setup or an online room that still says Circuit moves to a map and size that fit.
 
 Every map is **mirrored across the centre line** (Red at −x, Blue at +x), so every spawn, pad, sightline and cover block has a twin. They're blockouts: blocks, ramps and team trim, built from one kit, and each has its own look (its light, sky and far skyline are in [STYLE.md](STYLE.md)). The exact floor plans, with a 1 m grid, heights and every point of interest, are in `concept/maps/*.svg`. Those plans are the source for the Blender blockout, and the AI overview images are only for mood.
 
@@ -249,7 +258,7 @@ Added in 0.34.0 (owner, 2026-12-06: "I want the map to take inspiration from San
 - **A room on each flank** (owner, 2026-12-08: "the right side of the middle to be an upper level, that is like a room, there shouldn't be space between the existing ramp and the platform on the far right, and the left side should be a mirror of that"; it replaced the north arcade and the south ledge): a floor at the deck's height, 26 m long, along the outer wall, under a roof on pillars, with windows (a railing below, a header above) looking toward the middle. It is built hard against the walkway: the walkway's ramp climbs along the room's wall and both open into it at the top, through a door onto the landing. A ramp in at each end from the bases' sides. The two rooms are the same, north and south; the **Longshot** is in the middle of the south one. A test checks both rooms, the ramp meeting each room's wall with no gap, that each is reached by the walkway and by its end ramps, and that nothing sits on any ramp.
 - **Spawn spots (Team Deathmatch):** sixteen, in six places: each keep's roof terrace (the starting points), and a walled bay in each corner, open toward the base. The starting points are on open roofs (owner's layout, 2026-12-08), so they can be seen from the middle, though never from the other keep; the spawn rating moves you to a bay while they are watched. For the eight bay spots, no place on the map sees more than 4 and most of it sees none; with four enemies anywhere, a spot none can see or stands near exists over 99% of the time.
 
-### Circuit (48 × 40 m)
+### Circuit (48 × 40 m), hidden for now
 **Look: First light.** A pale arena at dawn, a gantry on the northern skyline.
 
 Made for Team Deathmatch (0.33.0): **a ring with no ends**. Bastion is two bases and three lanes between them, which is right for a round you start from your base, and wrong for respawns: whoever holds the middle can watch a base's exits. Circuit has no base to hold. It is mirrored on **both** axes.
@@ -369,7 +378,7 @@ Sample-based, spatial and adaptive. The full spec, with an event table, is in [S
 
 ## Scope
 **Phase 1 (the first release, 0.45.0; owner, 2026-12-09: "it doesn't need to be perfect")**
-- **Modes and maps:** Breakout on Bastion and Atrium, Team Deathmatch on Circuit and Atrium, in 2v2, 3v3 and 4v4 (as each map's players allow), with bots filling empty slots; and the Shooting Range.
+- **Modes and maps:** Breakout on Bastion and Atrium, Team Deathmatch on Atrium, in 2v2, 3v3 and 4v4 (as each map's players allow), with bots filling empty slots; and the Shooting Range.
 - **Movement:** walk, sprint, jump, crouch, slide, clamber.
 - **Weapons:** SMG, Sidearm, Carbine, Scattergun, Longshot, the Hammer, frags, melee; drops on death; pings.
 - **Online and offline:** online through the kit's `net.js` (host runs the match and picks its setup, clients move themselves and report hits), and solo vs bots offline.
@@ -379,7 +388,7 @@ Sample-based, spatial and adaptive. The full spec, with an event table, is in [S
 - **Known gap:** issue #13 (the map drawn wrong on a Steam Deck docked to a TV) is not reproduced off the Deck; the `?debug` overlay shows `ctx lost N` if docking loses the WebGL context.
 
 **Phase 2 (after the first release)**
-- **Weapons:** the Lance on Circuit, then the five guns rebuilt to the Hammer's standard ([Coming](#coming-two-more-power-weapons-not-built-yet)).
+- **Weapons:** the Lance (its map to be chosen, now Circuit is hidden), then the five guns rebuilt to the Hammer's standard ([Coming](#coming-two-more-power-weapons-not-built-yet)).
 - **Sound:** music (#33) and Team Deathmatch's announcer lines (they cost money: the owner's go-ahead first).
 - **Options:** remapping and hold or toggle (#34), colour-blind team colours (#35).
 - **More:** medals for standout kills (#37), a fixed time step (#36), Relay and Grid back in the map list, the third-person animation upgrades (#18, #24) and the concept's soldier and guns (#16, #19, #20).
@@ -425,6 +434,11 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- 0.63.0 (owner, 2026-12-24, from issues #18, #22 and #25):
+  - **Running feels like running** ([First-person sprint](#first-person-sprint)): a carry for each gun, a pump with every stride, a moving view, a wider view (8°, was 5°) and louder steps of your own. Speeds and timings are unchanged.
+  - **Circuit is hidden** ("remove the map circuits for now"). Team Deathmatch is on Atrium alone, so it has no 2 v 2 for now. Its plan, bake, look and tests stay.
+  - **The Range has a pad for every gun** ("make sure all guns have available pickups"): the SMG and Sidearm join the other four behind the firing line, so you can swap back to a gun you started with.
+  - **`src/core/` changed,** so the game server's `LIVEFIRE_REF` moves to this version's commit before it is published.
 - 0.62.0 (owner, 2026-12-23: "connect Livefire"): **online matches run on the dedicated server.** The code is 0.61.1's; the version is what moves it. The relay's `DEDICATED_GAMES` setting sends Livefire from 0.62.0 on to the game server, and the build still knows only the relay's address. 0.61.1 and older stay on the relay, with a player's copy as host. Straight to `main`, by the owner's choice, without a Beta playtest first.
   - **When `src/server-rules.js` or `src/core/` changes,** set `LIVEFIRE_REF` on the `game-server` service to the new commit and deploy it before publishing the build that needs it.
 - 0.61.1: **guests on fast screens stay connected.** `net.js` (kit 62) sends a guest's input at most once every 12 ms. It sent one a frame, so on a 120 or 144 Hz screen a guest went over the relay's 90 messages a second and was cut off within seconds of moving.

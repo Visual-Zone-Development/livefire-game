@@ -13,7 +13,7 @@ It's a web game on [PushPlay](https://pushplay.gg), built with **Babylon.js** on
 - **Design:** done. See [DESIGN.md](DESIGN.md), [HUD.md](HUD.md) and [SOUND.md](SOUND.md).
 - **Concept art:** in [concept/](concept/README.md): soldier and weapon sheets for Meshy, exact floor plans for Blender, HUD mockups and announcer test lines.
 - **First playable (0.4.0):**
-  - **Modes:** Breakout (one life a round) and Team Deathmatch (respawns, first to the kill limit), vs bots or online, on Bastion, Circuit or Atrium (each map is marked with its game types and players; Relay and Grid are hidden for now), with the rules yours to set; and a Shooting Range for trying the guns on dummies.
+  - **Modes:** Breakout (one life a round) and Team Deathmatch (respawns, first to the kill limit), vs bots or online, on Bastion or Atrium (each map is marked with its game types and players; Circuit, Relay and Grid are hidden for now), with the rules yours to set; and a Shooting Range for trying the guns on dummies.
   - **Movement:** sprint, slide and clamber.
   - **Combat:** shields, all five weapons and frags.
   - **Rounds:** first to 5.
