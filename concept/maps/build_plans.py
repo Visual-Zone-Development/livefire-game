@@ -878,12 +878,16 @@ def firing_range():
     m.box(-W - 0.5, -W, -D, D, 0, 6, 'outer-red')
     m.box(W, W + 0.5, -D, D, 0, 6, 'outer-blue')
 
-    # You start at the west end; the pickups sit in a row behind the firing line.
+    # You start at the west end; the pickups sit in a row behind the firing line, and the two guns you
+    # start with in a second row behind it, for taking them back after a swap. Every gun has a pad here
+    # (tests/range.test.mjs): a new gun needs one.
     m.point(-25, 0, 0, 'spawn', 'red')
     m.point(-23, 0, 0, 'pad-longshot')
     m.point(-23, 3, 0, 'pad-carbine')
     m.point(-23, 6, 0, 'pad-scattergun')
     m.point(-23, 9, 0, 'pad-hammer')  # so its reload can be tried without a match (owner, 2026-12-08)
+    m.point(-25.5, 4.5, 0, 'pad-smg')
+    m.point(-25.5, 7.5, 0, 'pad-sidearm')
     m.box(-20.5, -20, 1.5, 9, 0, 1.1, 'cover-waist')  # the firing line, open in the middle
 
     # Dummies: close (for the Scattergun), then 8 m, 20 m, 34 m and 44 m from the line.
@@ -912,6 +916,9 @@ FILL = {
     'cover-waist': '#c3cad3', 'cover-head': '#e9edf1', 'ramp': '#9fb1c4',
 }
 ORDER = ['floor', 'trench', 'roof', 'catwalk', 'platform', 'tower', 'ramp']
+
+
+START_GUN_MARKS = {'pad-smg': 'SM', 'pad-sidearm': 'SD'}  # S alone is the Scattergun
 
 
 def svg(m):
@@ -964,13 +971,16 @@ def svg(m):
             o.append(f'<path d="M{x} {y - 10} L{x + 8} {y} L{x} {y + 10} L{x - 8} {y} Z" fill="#f6f3ea" stroke="#b48cff" stroke-width="3"/>')
         elif k.startswith('pad-'):
             o.append(f'<circle cx="{x}" cy="{y}" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>')
-            o.append(f'<text x="{x}" y="{y + 4}" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">{k[4].upper()}</text>')
+            label = START_GUN_MARKS.get(k) or k[4].upper()
+            o.append(f'<text x="{x}" y="{y + 4}" font-size="{11 if len(label) == 1 else 9}" font-weight="700" fill="#0d141d" text-anchor="middle">{label}</text>')
     # title and legend
     ty = (m.d + 2 * MARGIN) * PX + 28
     o.append(f'<text x="16" y="{ty}" font-size="26" font-weight="700" fill="#eef3f8">{m.name.upper()} · {m.w:g} × {m.d:g} m</text>')
     o.append(f'<text x="16" y="{ty + 26}" font-size="17" fill="#c3cad3">1 m grid (4 m bold) · numbers are top heights in m · dashed = mirror axis</text>')
     ty += 30
     leg = [('#ff5a3c', 'Red spawn / goal'), ('#2f6bff', 'Blue spawn / goal'), ('#f6f3ea', 'Core'), ('#ffc845', 'Pad: C Carbine · S Scattergun · L Longshot · H Hammer'), ('#9fb1c4', 'Ramp (arrow climbs)')]
+    if any(p['kind'] in START_GUN_MARKS for p in m.points):
+        leg.insert(4, ('#ffc845', 'Pad for a starting gun: SM SMG · SD Sidearm'))
     if any(p['kind'] == 'respawn' for p in m.points):
         leg.insert(2, ('#9dffb0', 'Respawn spot (Team Deathmatch, either team)'))
     lx, ly = 16, ty + 22
