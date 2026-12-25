@@ -72,7 +72,7 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Feeling on arrival:** a quiet, well-lit lane at dusk; the lines lead your eye to the targets.
 - **Palette, sky, light and skyline:** Bastion's (above): pale walls, a glossy pale floor, slate blue over a warm horizon, and the keep downrange.
 - **Distance lines:** a white line across the floor and up both walls at **8, 20, 34 and 44 m** from the firing line, where the dummies stand.
-- **Lit gun frames:** white frames on the wall behind the pads, and a strip along the top of each side wall. All of them are `lights` in the plan, so they cost nothing to draw.
+- **Lit gun frames:** six white frames on the wall behind the pads, one for each gun, and a strip along the top of each side wall. All of them are `lights` in the plan, so they cost nothing to draw.
 
 ## Weapon style
 All six weapons use the Blender parts pipeline. Keep the upper faces flat and the barrel housings faceted. Use single-segment bevels for narrow highlights, with diagonal panel breaks and dark vents. Keep the grip, sight and moving parts aligned to the model points.

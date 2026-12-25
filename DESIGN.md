@@ -436,6 +436,10 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- 0.64.1 (owner, 2026-12-25: "The shooting range has double of some weapons, and doesn't have the pistol, fix that"):
+  - **One of each gun on the Range,** in one row behind the firing line, each in front of its own lit frame: SMG, Sidearm, Carbine, then Scattergun, Longshot, Hammer, with the middle clear to walk out. The pads were mirrored north to south, so every gun but the Longshot was there twice, and the SMG's and Sidearm's were behind the start, where they were missed. The rest of the Range is still mirrored.
+  - As everywhere, a pad offers a gun only when you aren't carrying it.
+  - The two tests that expected mirrored pads (every gun's, and the Hammer's) now expect one of each.
 - 0.64.0 (owner, 2026-12-25, picks from the options pages for issues #16, #17, #20, #21 and #23):
   - **Medal popups** ("Forged metal; fading band; under the shield bar; unfold"): struck metal badges, one popup at a time, a medal cut short is shown after the one that cut it, and they step aside for a grenade warning ([HUD.md](HUD.md#combat-feedback)). The results screen has the same badges. A test that kept the old popup clear of grenade distances is replaced by one for the new place.
   - **Kill feed** ("two halves; gun, then a sight; your lines: accent outline; slide"): the killer's half in their team's colour. Your own grenade no longer reads "You … You".
@@ -447,7 +451,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - 0.63.0 (owner, 2026-12-24, from issues #18, #22 and #25):
   - **Running feels like running** ([First-person sprint](#first-person-sprint)): a carry for each gun, a pump with every stride, a moving view, a wider view (8°, was 5°) and louder steps of your own. Speeds and timings are unchanged.
   - **Circuit is hidden** ("remove the map circuits for now"). Team Deathmatch is on Atrium alone, so it has no 2 v 2 for now. Its plan, bake, look and tests stay.
-  - **The Range has a pad for every gun** ("make sure all guns have available pickups"): the SMG and Sidearm join the other four behind the firing line, so you can swap back to a gun you started with.
+  - **The Range has a pad for every gun** ("make sure all guns have available pickups"): the SMG and Sidearm join the other four behind the firing line, so you can swap back to a gun you started with. (One of each since 0.64.1.)
   - **`src/core/` changed,** so the game server's `LIVEFIRE_REF` moves to this version's commit before it is published.
 - 0.62.0 (owner, 2026-12-23: "connect Livefire"): **online matches run on the dedicated server.** The code is 0.61.1's; the version is what moves it. The relay's `DEDICATED_GAMES` setting sends Livefire from 0.62.0 on to the game server, and the build still knows only the relay's address. 0.61.1 and older stay on the relay, with a player's copy as host. Straight to `main`, by the owner's choice, without a Beta playtest first.
   - **When `src/server-rules.js` or `src/core/` changes,** set `LIVEFIRE_REF` on the `game-server` service to the new commit and deploy it before publishing the build that needs it.
