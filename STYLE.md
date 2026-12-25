@@ -11,12 +11,12 @@ How the maps, the guns and the soldiers look. Maps first, one block per map; the
 - **The sky is quieter than the teams:** no horizon colour is more than 0.3 from grey.
 - **Fair light:** a match map's sun never leans toward either base (its x is 0), and its skyline is mirrored like the map, so neither team gets a different view.
 - **Depth:** haze no thicker than 0.011, so you see as far as the rules were tuned for. Distance fades to the map's haze colour, which stays dark; the bright part of the sky is the horizon band.
-- **Landmarks:** one far skyline per map, taller than the outer walls, and (except on Grid, which is the same from every side) different to the north and the south, so a glance at the sky says which way you face.
+- **Landmarks:** one far skyline per match map (the Range borrows Bastion's), taller than the outer walls, and (except on Grid, which is the same from every side) different to the north and the south, so a glance at the sky says which way you face.
 - **Life:** a few slow motes in the air around you. Nothing flashes. Off in the light tier.
 - **Cost:** the backdrop is four draw calls and no lights. The light tier keeps the sky and skyline and drops the motes.
 
 ## High-key maps
-The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Circuit** and **Atrium** have it; Relay, Grid and Range follow once Bastion is reviewed, each keeping its own sky, skyline and tints.
+The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Circuit**, **Atrium** and the **Range** have it; Relay and Grid follow if they come back, each keeping its own sky, skyline and tints.
 - **Neutral, not blue** (owner, 2026-12-05: it read darker than the concept): grey surfaces with almost no blue in them, a near-white sun and a neutral grey fill in the bake, and a sky and haze that are a lighter navy rather than near-black. Measured against `concept/fp-view.png` in the same view: mean brightness about 0.41 both, colour much closer (saturation 0.27 against the concept's 0.18; it was 0.48).
 - **Pale and glossy:** the floor is a pale grey, the decks a step lighter, the walls near white. On High and Low the floor and decks reflect the arena itself (a cube captured once from above its middle when the map loads, box-projected onto its walls), so the light strips show in the gloss (`"reflect"` in the theme). The light tier has no reflections; the lightmap carries the look.
 - **Big clean plates:** `"panels": "large"`: walls in 2 × 1 m plates and the floor in 2 m tiles, with thin, light seams (`tools/make_panels.py`), not the 1 m grid of bathroom tiles.
@@ -67,12 +67,12 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Light:** an overhead light with no lean either way (Grid is mirrored both ways). It is night by its sky, not by its floor: the arena itself is lit about as brightly as the others (the first version was too dark to fight in).
 - **Skyline:** four corner monoliths with lit edges and a ring of floating cubes, the same from every side.
 
-## Environment style: Range, "Calibration"
-- **Feeling on arrival:** a neutral test room; nothing to look at but the targets.
-- **Palette:** walls `#eceef0`, outer walls `#d3d6da`, cover `#c8ccd1`, decks `#81878d`, steel `#8b929b`, frame `#52575e`, floor `#565c64`, trench `#3a3f46`; haze `#232a33`.
-- **Sky:** pale grey horizon `#8d99a8` under slate `#1c232d`.
-- **Light:** plain white, from behind the firing line.
-- **Skyline:** square arches receding downrange, each with a light bar.
+## Environment style: Range, "Blue hour"
+- **Picked** from four looks (owner, 2026-12-25: "Blue hour, with the distance lines and lit gun frames"). It is Bastion's look, so a gun looks on the Range as it does in a match.
+- **Feeling on arrival:** a quiet, well-lit lane at dusk; the lines lead your eye to the targets.
+- **Palette, sky, light and skyline:** Bastion's (above): pale walls, a glossy pale floor, slate blue over a warm horizon, and the keep downrange.
+- **Distance lines:** a white line across the floor and up both walls at **8, 20, 34 and 44 m** from the firing line, where the dummies stand.
+- **Lit gun frames:** white frames on the wall behind the pads, and a strip along the top of each side wall. All of them are `lights` in the plan, so they cost nothing to draw.
 
 ## Weapon style
 All six weapons use the Blender parts pipeline. Keep the upper faces flat and the barrel housings faceted. Use single-segment bevels for narrow highlights, with diagonal panel breaks and dark vents. Keep the grip, sight and moving parts aligned to the model points.
