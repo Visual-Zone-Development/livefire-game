@@ -60,13 +60,10 @@ test('a map marked for Team Deathmatch has spots to come back at beyond the two 
   for (const id of mapsFor('tdm')) assert.ok(loadMap(id).respawns.length >= 8, `${id} has respawn points in its plan`)
 })
 
-test("the Hammer's pads: one in Atrium's middle, at the ends of the Range's row, none on Bastion (owner, 2026-12-08)", () => {
+test("the Hammer's pads: one in Atrium's middle, one on the Range, none on Bastion (owner, 2026-12-08)", () => {
   const hammers = (name) => loadMap(name).pads.filter((p) => p.weapon === 'hammer')
   assert.deepEqual(hammers('bastion'), [], 'no Hammer on Bastion')
   assert.deepEqual(hammers('atrium').map((p) => [p.x, p.z]), [[0, 0]])
   assert.equal(loadMap('atrium').pads.some((p) => p.weapon === 'scattergun'), false, 'the Hammer took the Scattergun\'s place')
-  const range = loadMap('range').pads
-  const row = range.find((p) => p.weapon === 'longshot').x
-  // the Range's row is mirrored north and south, as its Carbines and Scatterguns are
-  assert.deepEqual(hammers('range').map((p) => [p.x, p.z]).sort(), [[row, -9], [row, 9]], 'at both ends of the row of pickups behind the firing line')
+  assert.equal(hammers('range').length, 1, 'the Range has one of every gun')
 })

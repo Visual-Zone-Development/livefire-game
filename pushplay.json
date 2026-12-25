@@ -3,8 +3,9 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.64.0",
+  "version": "0.64.1",
   "whatsNew": {
+    "0.64.1": "The Shooting Range now has one of each gun, all in one row behind the firing line: SMG, Sidearm, Carbine, Scattergun, Longshot and Hammer.",
     "0.64.0": "New medal badges pop up under your shield bar, and the kill feed shows each killer in their team's colour. Atrium and Bastion lose the crates and low walls that got in the way. The Shooting Range has a new look, with lines marking 8, 20, 34 and 44 metres.",
     "0.63.0": "Sprinting feels like sprinting: each gun has its own running carry, it pumps with your stride, and your view and footsteps run with you. Every gun now has a pad on the Shooting Range. Circuit is away for now, so Team Deathmatch is on Atrium.",
     "0.62.0": "Online matches now run on a PushPlay server instead of one player's device, so nobody has the host's advantage, and the match carries on if the player who started it leaves.",
@@ -23,8 +24,7 @@
     "0.56.0": "Change direction faster, bring your weapon up sooner after sprinting and keep it steadier during bursts. The SMG fires more evenly, and new hit markers and shield effects make damage easier to read.",
     "0.55.0": "Atrium has a redesigned central ring, numbered supports and new ramp markings. Phones use lighter explosion effects and automatically try to recover if audio playback stalls.",
     "0.54.0": "On lower phone graphics settings, repeated hits from each attacker now refresh one direction marker. Shield effects take less work to draw, and overlapping impact sounds and controller vibrations are grouped.",
-    "0.53.0": "Phones now adjust resolution sooner when frames slow down. Lower graphics settings simplify distant soldiers and reduce particles during crowded fights. The pause screen also shows main-thread timing.",
-    "0.52.0": "Redesigned menus and controller prompts, updated all six weapons and raised soldiers’ shoulders when aiming. Phones now start on lighter graphics, adjust resolution during play and show frame timing when paused."
+    "0.53.0": "Phones now adjust resolution sooner when frames slow down. Lower graphics settings simplify distant soldiers and reduce particles during crowded fights. The pause screen also shows main-thread timing."
   },
   "entry": {
     "web": "index.html"

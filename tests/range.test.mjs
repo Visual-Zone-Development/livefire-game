@@ -60,13 +60,11 @@ test('every pickup on the range stays available, and your grenades refill', () =
   assert.equal(you.grenades, TUNING.grenade.perRound)
 })
 
-test('every gun has a pad on the Range, on both sides of the start, so any gun can be tried without a match', () => {
-  const pads = loadMap('range').pads
-  for (const code of Object.keys(WEAPONS)) {
-    const zs = pads.filter((p) => p.weapon === code).map((p) => p.z)
-    assert.ok(zs.length >= 1, `${WEAPONS[code].name} has a pad on the Range (firing_range in concept/maps/build_plans.py)`)
-    assert.equal(zs.reduce((a, z) => a + z, 0), 0, `${WEAPONS[code].name}'s pads are the same distance north and south`)
-  }
+test('the Range has exactly one pad for every gun, in one row between the start and the firing line', () => {
+  const { pads, spawns } = loadMap('range')
+  assert.deepEqual(pads.map((p) => p.weapon).sort(), Object.keys(WEAPONS).sort(), 'one of each (firing_range in concept/maps/build_plans.py)')
+  assert.equal(new Set(pads.map((p) => p.x)).size, 1, 'one row')
+  assert.ok(pads.every((p) => p.x > spawns.red[0].x && p.x < -20.5), 'in front of where you start, none behind you')
 })
 
 test('on the Range, standing at one pad (or where you start) never puts another in reach', () => {

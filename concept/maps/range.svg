@@ -105,28 +105,18 @@
 <line x1="48.0" y1="48.0" x2="944.0" y2="48.0" stroke="#7fe9ff" stroke-opacity="0.28" stroke-width="1"/>
 <line x1="496.0" y1="24.0" x2="496.0" y2="456.0" stroke="#ffffff" stroke-dasharray="6 5" stroke-width="1.5"/>
 <circle cx="96.0" cy="240.0" r="6" fill="#ff5a3c" stroke="#fff" stroke-width="1.5"/>
-<circle cx="128.0" cy="240.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="128.0" y="244.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">L</text>
+<circle cx="128.0" cy="96.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
+<text x="128.0" y="100.0" font-size="9" font-weight="700" fill="#0d141d" text-anchor="middle">SM</text>
+<circle cx="128.0" cy="144.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
+<text x="128.0" y="148.0" font-size="9" font-weight="700" fill="#0d141d" text-anchor="middle">SD</text>
 <circle cx="128.0" cy="192.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
 <text x="128.0" y="196.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">C</text>
-<circle cx="128.0" cy="144.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="128.0" y="148.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">S</text>
-<circle cx="128.0" cy="96.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="128.0" y="100.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">H</text>
-<circle cx="88.0" cy="168.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="88.0" y="172.0" font-size="9" font-weight="700" fill="#0d141d" text-anchor="middle">SM</text>
-<circle cx="88.0" cy="120.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="88.0" y="124.0" font-size="9" font-weight="700" fill="#0d141d" text-anchor="middle">SD</text>
 <circle cx="128.0" cy="288.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="128.0" y="292.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">C</text>
+<text x="128.0" y="292.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">S</text>
 <circle cx="128.0" cy="336.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="128.0" y="340.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">S</text>
+<text x="128.0" y="340.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">L</text>
 <circle cx="128.0" cy="384.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
 <text x="128.0" y="388.0" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">H</text>
-<circle cx="88.0" cy="312.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="88.0" y="316.0" font-size="9" font-weight="700" fill="#0d141d" text-anchor="middle">SM</text>
-<circle cx="88.0" cy="360.0" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>
-<text x="88.0" y="364.0" font-size="9" font-weight="700" fill="#0d141d" text-anchor="middle">SD</text>
 <text x="16" y="508" font-size="26" font-weight="700" fill="#eef3f8">RANGE · 56 × 24 m</text>
 <text x="16" y="534" font-size="17" fill="#c3cad3">1 m grid (4 m bold) · numbers are top heights in m · dashed = mirror axis</text>
 <rect x="16" y="560" width="16" height="16" fill="#ff5a3c"/><text x="38" y="574" font-size="17" fill="#c3cad3">Red spawn / goal</text>

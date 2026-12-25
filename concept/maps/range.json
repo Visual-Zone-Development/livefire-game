@@ -137,42 +137,6 @@
    "team": "red"
   },
   {
-   "x": -23,
-   "z": 0,
-   "y": 0,
-   "kind": "pad-longshot"
-  },
-  {
-   "x": -23,
-   "z": 3,
-   "y": 0,
-   "kind": "pad-carbine"
-  },
-  {
-   "x": -23,
-   "z": 6,
-   "y": 0,
-   "kind": "pad-scattergun"
-  },
-  {
-   "x": -23,
-   "z": 9,
-   "y": 0,
-   "kind": "pad-hammer"
-  },
-  {
-   "x": -25.5,
-   "z": 4.5,
-   "y": 0,
-   "kind": "pad-smg"
-  },
-  {
-   "x": -25.5,
-   "z": 7.5,
-   "y": 0,
-   "kind": "pad-sidearm"
-  },
-  {
    "x": -16,
    "z": 9.5,
    "y": 0,
@@ -216,36 +180,6 @@
    "kind": "dummy"
   },
   {
-   "x": -23,
-   "z": -3,
-   "y": 0,
-   "kind": "pad-carbine"
-  },
-  {
-   "x": -23,
-   "z": -6,
-   "y": 0,
-   "kind": "pad-scattergun"
-  },
-  {
-   "x": -23,
-   "z": -9,
-   "y": 0,
-   "kind": "pad-hammer"
-  },
-  {
-   "x": -25.5,
-   "z": -4.5,
-   "y": 0,
-   "kind": "pad-smg"
-  },
-  {
-   "x": -25.5,
-   "z": -7.5,
-   "y": 0,
-   "kind": "pad-sidearm"
-  },
-  {
    "x": -16,
    "z": -9.5,
    "y": 0,
@@ -281,6 +215,42 @@
    "z": -3.5,
    "y": 1.5,
    "kind": "dummy"
+  },
+  {
+   "x": -23,
+   "z": 9,
+   "y": 0,
+   "kind": "pad-smg"
+  },
+  {
+   "x": -23,
+   "z": 6,
+   "y": 0,
+   "kind": "pad-sidearm"
+  },
+  {
+   "x": -23,
+   "z": 3,
+   "y": 0,
+   "kind": "pad-carbine"
+  },
+  {
+   "x": -23,
+   "z": -3,
+   "y": 0,
+   "kind": "pad-scattergun"
+  },
+  {
+   "x": -23,
+   "z": -6,
+   "y": 0,
+   "kind": "pad-longshot"
+  },
+  {
+   "x": -23,
+   "z": -9,
+   "y": 0,
+   "kind": "pad-hammer"
   }
  ],
  "lights": [

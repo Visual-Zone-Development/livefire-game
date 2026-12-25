@@ -860,7 +860,8 @@ def atrium():
 
 def firing_range():
     """The Shooting Range: one firing line, every pickup behind it, and dummies downrange at set
-    distances (some behind cover, some on a platform, some that walk). Mirrored north to south."""
+    distances (some behind cover, some on a platform, some that walk). Mirrored north to south, but for
+    the guns: there is one of each."""
     m = Map('Range', 56, 24)
     W, D = 28, 12
     m.box(-W, W, -D, D, -0.5, 0, 'floor')
@@ -868,16 +869,8 @@ def firing_range():
     m.box(-W - 0.5, -W, -D, D, 0, 6, 'outer-red')
     m.box(W, W + 0.5, -D, D, 0, 6, 'outer-blue')
 
-    # You start at the west end; the pickups sit in a row behind the firing line, and the two guns you
-    # start with in a second row behind it, for taking them back after a swap. Every gun has a pad here
-    # (tests/range.test.mjs): a new gun needs one.
+    # You start at the west end, with the middle clear to walk out; the guns are added after the mirror, below.
     m.point(-25, 0, 0, 'spawn', 'red')
-    m.point(-23, 0, 0, 'pad-longshot')
-    m.point(-23, 3, 0, 'pad-carbine')
-    m.point(-23, 6, 0, 'pad-scattergun')
-    m.point(-23, 9, 0, 'pad-hammer')  # so its reload can be tried without a match (owner, 2026-12-08)
-    m.point(-25.5, 4.5, 0, 'pad-smg')
-    m.point(-25.5, 7.5, 0, 'pad-sidearm')
     m.box(-20.5, -20, 1.5, 9, 0, 1.1, 'cover-waist')  # the firing line, open in the middle
 
     # Dummies: close (for the Scattergun), then 8 m, 20 m, 34 m and 44 m from the line.
@@ -908,7 +901,12 @@ def firing_range():
     m.light(-28, -27.94, 1.45, 10.55, 4, 4.15, 'lamp')
 
     mirror_z(m)
-    check_mirror(m, 'z')
+    # One pad for every gun, never two of the same (owner, 2026-12-25: "has double of some weapons, and doesn't
+    # have the pistol"), in one row behind the firing line, each in front of its own lit frame. Left to right as
+    # you face the targets: the two you start with first. A new gun needs a place here (tests/range.test.mjs).
+    for z, gun in ((9, 'smg'), (6, 'sidearm'), (3, 'carbine'), (-3, 'scattergun'), (-6, 'longshot'), (-9, 'hammer')):
+        m.point(-23, z, 0, f'pad-{gun}')
+    check_mirror(m, 'z', skip_points=('pad-',))
     return m
 
 
