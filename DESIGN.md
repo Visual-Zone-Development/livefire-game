@@ -442,6 +442,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
   - **Less loose cover on Atrium and Bastion** ("For the cover on the maps, go with recommendations"): what went and why is in each map's section. Layout, pickups and every sightline test are unchanged, but for the catwalk's third low wall, which its test no longer lists.
   - **The Range is Blue hour,** with distance lines and lit gun frames ([STYLE.md](STYLE.md#environment-style-range-blue-hour)).
   - **Two more tests moved with the picks:** the one that says no two maps share a look now covers the match maps only, and the cover-seam test samples a block that is still there.
+  - **New store screenshots** of both maps, the Range and Match setup, from real matches (`tools/art/play.mjs`, which can now wait for a kill of yours).
   - **The maps changed,** and the game server reads them: `LIVEFIRE_REF` moves to this version's commit before it is published.
 - 0.63.0 (owner, 2026-12-24, from issues #18, #22 and #25):
   - **Running feels like running** ([First-person sprint](#first-person-sprint)): a carry for each gun, a pump with every stride, a moving view, a wider view (8°, was 5°) and louder steps of your own. Speeds and timings are unchanged.

@@ -1,9 +1,10 @@
 // Takes the store page's screenshots (art/screenshots/) by playing real matches against bots with a
 // scripted controller, switching to High graphics for each picture. npx vite --port 5173 must be running:
-//   node tools/art/play.mjs breakout bastion breakout     Breakout on Bastion   (saves caps/breakout-0.png…)
+//   node tools/art/play.mjs breakout bastion elimination  Breakout on Bastion   (saves caps/breakout-0.png…)
 //   node tools/art/play.mjs tdm atrium tdm                Team Deathmatch on Atrium
 //   node tools/art/play.mjs range x range 45 3            the Shooting range
 //   node tools/art/play.mjs setup atrium tdm              Match setup
+// It takes each kill of yours (holding its popup still) and any fight in view; add 'kills' last for the kills alone.
 // Each run is a different match: pick the best and copy them over art/screenshots/.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -39,6 +40,10 @@ await p.evaluate(() => { __world.look.forcedLight = true
   const g = __game.game, pl = g.player; let stuck = 0, turn = 0, lastP = [0,0]
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
   window.__best = null
+  // a kill's popup stays half way through its time until its picture is taken
+  const F = g.feedback, tick = F.tick.bind(F), award = F.award.bind(F)
+  F.award = (a) => { award(a); window.__popup = 1 }
+  F.tick = (dt, snd) => { tick(dt, snd); if (window.__popup && F.elimination) F.elimination.t = Math.max(0.7, F.elimination.t) }
   const loop = () => { requestAnimationFrame(loop); if (window.__hold || __game.state.screen !== 'playing') return
     const b = pl.body, e = b.eye(), m = g.match.map; let best = null
     const ex = Array.isArray(e) ? e : [e.x, e.y, e.z]
@@ -53,11 +58,18 @@ await p.evaluate(() => { __world.look.forcedLight = true
     __pad.axes[1] = best.see && best.d < 9 ? 0.1 : -1; __pad.axes[0] = turn-- > 0 ? window.__side : best.see ? 0.5 * Math.sin(performance.now() / 900) : 0
     __btn(7, best.see && Math.abs(dy) < 0.12 && best.d < 40); window.__best = { ...best, dy } }
   requestAnimationFrame(loop) })
+const kills = process.argv[7] === 'kills' // only the kills
 const end = Date.now() + +secs * 1000; let n = 0, tries = 0
 while (Date.now() < end && n < +max) {
   await p.waitForTimeout(350)
-  const s = await p.evaluate(() => ({ b: __best, al: !!__game.game.match.mine?.al, ph: __game.game.match.view?.m?.ph, sc: __game.state.screen, err: window.__err, fire: __pad.buttons[7].pressed })); tries++
-  if (s.sc !== 'playing' || !s.al || !s.b?.see || s.b.d > 24 || Math.abs(s.b.dy) > 0.25) { if (tries % 40 === 0) console.log(tag, JSON.stringify(s)); continue }
+  const s = await p.evaluate(() => ({ b: __best, al: !!__game.game.match.mine?.al, ph: __game.game.match.view?.m?.ph, sc: __game.state.screen, kill: !!window.__popup && !!__game.game.feedback.elimination, err: window.__err, fire: __pad.buttons[7].pressed })); tries++
+  if (s.kill && s.al && s.ph === 'live') {
+    await p.evaluate(() => { __world.look.forcedLight = false })
+    await p.waitForFunction(() => __world.look.tier === 'high'); await p.waitForTimeout(700)
+    if (await p.evaluate(() => !!__game.game.match.mine?.al)) await p.screenshot({ path: `${out}${tag}-kill-${n++}.png` })
+    await p.evaluate(() => { window.__popup = 0; __world.look.forcedLight = true }); continue
+  }
+  if (kills || s.sc !== 'playing' || !s.al || !s.b?.see || s.b.d > 24 || Math.abs(s.b.dy) > 0.25) { if (tries % 40 === 0) console.log(tag, JSON.stringify(s)); continue }
   await p.evaluate(() => { __world.look.forcedLight = false }); await p.waitForFunction(() => __world.look.tier === 'high'); await p.waitForTimeout(900)
   await p.screenshot({ path: `${out}${tag}-${n++}.png` }); await p.evaluate(() => { __world.look.forcedLight = true }); await p.waitForTimeout(2200)
 }
