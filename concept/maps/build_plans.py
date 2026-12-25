@@ -193,8 +193,6 @@ def bastion():
     # The run out of the base: a waist-high block to each side of it, clear of the spawns' way forward
     for z0, z1 in ((6, 9), (-9, -6)):
         m.box(-W + 6.5, -W + 7.5, z0, z1, 0, 1.1, 'cover-waist')
-    # The apron between the base and the lanes: head-high blocks either side of the middle, low walls
-    # further on with a gap up the middle, and a crate by each lane's way up
     # The forward post (owner, 2026-12-06: the ground between spawn and middle was barren): a small
     # open-sided building 14 m out on the centre line. Walls toward the base and toward the middle,
     # each with a doorway, the two not in line, so there is no view straight through and down the map;
@@ -208,11 +206,9 @@ def bastion():
     for z0, z1 in ((2, 4), (-4, -2)):
         m.ramp(-34, -28, z0, z1, 0, U, '+x')  # a ramp up to the roof either side of the doorway, from the base side
     m.light(-26.1, -24.9, -0.6, 0.6, 2.65, 2.7, 'lamp')
-    m.box(-24.5, -23.3, 9.5, 10.7, 0, 1.1, 'crate')
-    m.box(-23, -21.8, -9, -7.8, 0, 1.1, 'crate')
-    # Either side of the Core deck, by the underpass
-    for z0, z1 in ((6.5, 8.5), (-8.5, -6.5)):
-        m.box(-3.5, -2.5, z0, z1, 0, 1.1, 'cover-waist')
+    # (Owner, 2026-12-25: the loose crates past the post, the low blocks either side of the underpass, the
+    # short leg of the tunnel mouth's wall and the third low wall on the catwalk and on the tunnel roof
+    # went: they hid nobody that another piece didn't, and were in the way.)
 
     # The upper level (concept/fp-view.png): everything at 3 m joins up. A north catwalk, a balcony off
     # each base with the Carbine in a lit alcove, a raised Core deck over an underpass, and a bridge
@@ -251,8 +247,7 @@ def bastion():
     # 3.5 m long (owner, 2026-12-05): with the spawn walls gone, these break the line from base to base
     m.box(-8.75, -7.25, 4.25, 7.75, 0, 2.4, 'cover-head')
     m.box(-8.75, -7.25, -7.75, -4.25, 0, 2.4, 'cover-head')
-    m.box(-16, -14, -8.5, -8, 0, 1.1, 'cover-waist')  # an L of waist cover in front of the tunnel mouth
-    m.box(-16, -15.5, -8, -6.5, 0, 1.1, 'cover-waist')
+    m.box(-16, -14, -8.5, -8, 0, 1.1, 'cover-waist')  # waist cover in front of the tunnel mouth
 
     # North catwalk (high lane): a 3 m deck flush against the north wall (owner, 2026-12-05: no gap
     # behind it to see or drop through), ramp up near each base; its railing runs between the balconies
@@ -260,7 +255,7 @@ def bastion():
     m.box(-10, -1.5, 13, 13.15, U, 4.1, 'railing')  # open where the north bridge arrives
     # Low walls out from the railing: crouch cover you can see and shoot over (owner, 2026-12-06: the
     # head-high blocks went). They leave a 1.4 m lane along the wall, which is where bots walk.
-    for x in (-10, -5.5, -3):
+    for x in (-10, -5.5):
         m.box(x, x + 0.5, 13.15, 14.6, U, 4.1, 'cover-waist')
     m.ramp(-22, -16, 13, 16, 0, U, '+x')
     for x in (-8, -0.3):
@@ -290,7 +285,6 @@ def bastion():
     m.box(-11.4, -10.2, -9.9, -8.7, 0, 1.2, 'crate')  # clamber onto the roof from mid (1.2 + 2.2 >= 3)
     m.box(-7.5, -7, -12.5, -10.2, U, 4.1, 'cover-waist')  # staggered low walls along the roof
     m.box(-4, -3.5, -16, -13.7, U, 4.1, 'cover-waist')
-    m.box(-2, -0.5, -13.25, -12.75, U, 4.1, 'cover-waist')
     # A Carbine on each tunnel roof (owner, 2026-12-06): the roof joins the other team's catwalk, so it is
     # on the same walkway as their tower's Longshot, at your own end: the gun to contest their sniper with
     m.point(-9.5, -13.5, U, 'pad-carbine')
@@ -755,25 +749,21 @@ def atrium():
         m.box(-3, 0, l0, l1, 0, F, 'platform')
         m.ramp(-13, -3, r0, r1, 0, F, '+x')
 
-    # Between keep and rotunda: a 25 m run, broken every few metres
-    m.box(-26, -25.5, -2.5, 2.5, 0, 1.1, 'cover-waist')
+    # Between keep and rotunda: a 25 m run with blocks to move between. (Owner, 2026-12-25: the low wall
+    # at the foot of the big ramp, the loose crates, the block at the back of the north yard and the one
+    # before the north flank's tall wall went, and the south yard's long block is half as long: they hid
+    # nobody that another piece didn't, and were in the way.)
     m.box(-25, -23.5, 4.5, 6.5, 0, 2.4, 'cover-head')
     m.box(-25, -23.5, -6.5, -4.5, 0, 2.4, 'cover-head')
     m.box(-19, -17.5, 0.5, 3, 0, 2.4, 'cover-head')
-    m.box(-18, -17, -5.5, -4.5, 0, 1.1, 'crate')
-    m.box(-20, -19, 8.5, 9.5, 0, 1.1, 'crate')
-    m.box(-32.5, -31.5, -10.5, -9.5, 0, 1.1, 'crate')
-    m.box(-37, -29, -15, -13.5, 0, 2.4, 'cover-head')  # cover in the yard south of the keep
+    m.box(-37, -33.5, -15, -13.5, 0, 2.4, 'cover-head')  # cover in the yard south of the keep
 
     # The yards beside the keep, and the flanks' open ground
-    m.box(-42, -40, 19, 22, 0, 2.4, 'cover-head')
     m.box(-37, -33.5, 13.5, 15, 0, 2.4, 'cover-head')  # cover in the yard north of the keep
-    m.box(-24, -22.5, 14, 16, 0, 2.4, 'cover-head')
     m.box(-20, -19.5, 11, 19, 0, H, 'wall')  # a tall wall across the north flank: no line down the whole flank
     m.box(-26, -24.5, 9.5, 11.5, 0, 2.4, 'cover-head')
     m.box(-26, -24.5, -11.5, -9.5, 0, 2.4, 'cover-head')
     m.box(-12, -10.5, -14.5, -12.5, 0, 2.4, 'cover-head')  # beside the south walkway ramp, not on it
-    m.box(-6, -5, -15, -14, 0, 1.1, 'crate')
     m.box(-20, -19.5, -18, -11, 0, H, 'wall')  # a tall wall across the terraces: no line down the whole flank
     m.box(-27, -25.5, -21, -19, 0, 2.4, 'cover-head')
 
@@ -870,7 +860,8 @@ def atrium():
 
 def firing_range():
     """The Shooting Range: one firing line, every pickup behind it, and dummies downrange at set
-    distances (some behind cover, some on a platform, some that walk). Mirrored north to south."""
+    distances (some behind cover, some on a platform, some that walk). Mirrored north to south, but for
+    the guns: there is one of each."""
     m = Map('Range', 56, 24)
     W, D = 28, 12
     m.box(-W, W, -D, D, -0.5, 0, 'floor')
@@ -878,12 +869,8 @@ def firing_range():
     m.box(-W - 0.5, -W, -D, D, 0, 6, 'outer-red')
     m.box(W, W + 0.5, -D, D, 0, 6, 'outer-blue')
 
-    # You start at the west end; the pickups sit in a row behind the firing line.
+    # You start at the west end, with the middle clear to walk out; the guns are added after the mirror, below.
     m.point(-25, 0, 0, 'spawn', 'red')
-    m.point(-23, 0, 0, 'pad-longshot')
-    m.point(-23, 3, 0, 'pad-carbine')
-    m.point(-23, 6, 0, 'pad-scattergun')
-    m.point(-23, 9, 0, 'pad-hammer')  # so its reload can be tried without a match (owner, 2026-12-08)
     m.box(-20.5, -20, 1.5, 9, 0, 1.1, 'cover-waist')  # the firing line, open in the middle
 
     # Dummies: close (for the Scattergun), then 8 m, 20 m, 34 m and 44 m from the line.
@@ -899,8 +886,27 @@ def firing_range():
     m.point(24, 0, 1.5, 'dummy')
     m.point(24, 3.5, 1.5, 'dummy')
 
+    # Lights (owner's pick, 2026-12-25: "Blue hour, with the distance lines and lit gun frames"): a white
+    # strip along the top of each side wall; a line across the floor and up both walls at 8, 20, 34 and
+    # 44 m from the firing line, so you always know how far a target is; and lit frames on the wall
+    # behind the guns.
+    LINE = -20
+    m.light(-27.9, 27.9, 11.94, 12, 5.2, 5.4, 'lamp')
+    for d in (8, 20, 34, 44):
+        x = LINE + d
+        m.light(x - 0.1, x + 0.1, 11.94, 12, 0.3, 5.2, 'lamp')
+        m.light(x - 0.05, x + 0.05, -11.9, 11.9, 0, 0.02, 'lamp')
+    for z0, z1 in ((1.45, 1.6), (4.4, 4.5), (7.4, 7.55), (10.4, 10.55)):
+        m.light(-28, -27.94, z0, z1, 0.3, 4, 'lamp')
+    m.light(-28, -27.94, 1.45, 10.55, 4, 4.15, 'lamp')
+
     mirror_z(m)
-    check_mirror(m, 'z')
+    # One pad for every gun, never two of the same (owner, 2026-12-25: "has double of some weapons, and doesn't
+    # have the pistol"), in one row behind the firing line, each in front of its own lit frame. Left to right as
+    # you face the targets: the two you start with first. A new gun needs a place here (tests/range.test.mjs).
+    for z, gun in ((9, 'smg'), (6, 'sidearm'), (3, 'carbine'), (-3, 'scattergun'), (-6, 'longshot'), (-9, 'hammer')):
+        m.point(-23, z, 0, f'pad-{gun}')
+    check_mirror(m, 'z', skip_points=('pad-',))
     return m
 
 
@@ -912,6 +918,9 @@ FILL = {
     'cover-waist': '#c3cad3', 'cover-head': '#e9edf1', 'ramp': '#9fb1c4',
 }
 ORDER = ['floor', 'trench', 'roof', 'catwalk', 'platform', 'tower', 'ramp']
+
+
+START_GUN_MARKS = {'pad-smg': 'SM', 'pad-sidearm': 'SD'}  # S alone is the Scattergun
 
 
 def svg(m):
@@ -964,13 +973,16 @@ def svg(m):
             o.append(f'<path d="M{x} {y - 10} L{x + 8} {y} L{x} {y + 10} L{x - 8} {y} Z" fill="#f6f3ea" stroke="#b48cff" stroke-width="3"/>')
         elif k.startswith('pad-'):
             o.append(f'<circle cx="{x}" cy="{y}" r="8" fill="#ffc845" stroke="#0d141d" stroke-width="1.5"/>')
-            o.append(f'<text x="{x}" y="{y + 4}" font-size="11" font-weight="700" fill="#0d141d" text-anchor="middle">{k[4].upper()}</text>')
+            label = START_GUN_MARKS.get(k) or k[4].upper()
+            o.append(f'<text x="{x}" y="{y + 4}" font-size="{11 if len(label) == 1 else 9}" font-weight="700" fill="#0d141d" text-anchor="middle">{label}</text>')
     # title and legend
     ty = (m.d + 2 * MARGIN) * PX + 28
     o.append(f'<text x="16" y="{ty}" font-size="26" font-weight="700" fill="#eef3f8">{m.name.upper()} · {m.w:g} × {m.d:g} m</text>')
     o.append(f'<text x="16" y="{ty + 26}" font-size="17" fill="#c3cad3">1 m grid (4 m bold) · numbers are top heights in m · dashed = mirror axis</text>')
     ty += 30
     leg = [('#ff5a3c', 'Red spawn / goal'), ('#2f6bff', 'Blue spawn / goal'), ('#f6f3ea', 'Core'), ('#ffc845', 'Pad: C Carbine · S Scattergun · L Longshot · H Hammer'), ('#9fb1c4', 'Ramp (arrow climbs)')]
+    if any(p['kind'] in START_GUN_MARKS for p in m.points):
+        leg.insert(4, ('#ffc845', 'Pad for a starting gun: SM SMG · SD Sidearm'))
     if any(p['kind'] == 'respawn' for p in m.points):
         leg.insert(2, ('#9dffb0', 'Respawn spot (Team Deathmatch, either team)'))
     lx, ly = 16, ty + 22

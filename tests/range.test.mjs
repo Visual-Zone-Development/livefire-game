@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMap } from './helpers.mjs'
 import { Sim, LocalSession } from '../src/core/sim.js'
-import { TUNING } from '../src/core/tuning.js'
+import { TUNING, WEAPONS } from '../src/core/tuning.js'
 
 function range() {
   const net = new LocalSession()
@@ -58,4 +58,19 @@ test('every pickup on the range stays available, and your grenades refill', () =
   run(sim, 0.1)
   assert.equal(net.state.pads[0], 1)
   assert.equal(you.grenades, TUNING.grenade.perRound)
+})
+
+test('the Range has exactly one pad for every gun, in one row between the start and the firing line', () => {
+  const { pads, spawns } = loadMap('range')
+  assert.deepEqual(pads.map((p) => p.weapon).sort(), Object.keys(WEAPONS).sort(), 'one of each (firing_range in concept/maps/build_plans.py)')
+  assert.equal(new Set(pads.map((p) => p.x)).size, 1, 'one row')
+  assert.ok(pads.every((p) => p.x > spawns.red[0].x && p.x < -20.5), 'in front of where you start, none behind you')
+})
+
+test('on the Range, standing at one pad (or where you start) never puts another in reach', () => {
+  const map = loadMap('range')
+  const spots = [...map.pads.map((p) => ({ x: p.x, z: p.z, name: p.weapon })), { ...map.spawns.red[0], name: 'start' }]
+  for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) {
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > TUNING.pickup.range, `${a.name} and ${b.name}`)
+  }
 })

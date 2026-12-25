@@ -24,10 +24,10 @@ test('a shot into a wall, the floor or a ramp finds that surface and faces back 
 test('at a cover seam the material follows the same face as the bullet mark', async () => {
   const { impactMaterial } = await import('../src/render/combat-feel.js')
   const map = loadMap('atrium')
-  const seam = [-26, 0, 0]
+  const seam = [-25, 0, 5.5]
   const side = map.surfaceHit(seam, [1, 0, 0])
   const floor = map.surfaceHit(seam, [0, -1, 0])
-  assert.deepEqual(side, { kind: 'cover-waist', normal: [-1, 0, 0] })
+  assert.deepEqual(side, { kind: 'cover-head', normal: [-1, 0, 0] })
   assert.equal(impactMaterial(side.kind), 'metal')
   assert.equal(impactMaterial(floor.kind), 'masonry')
   assert.equal(map.surfaceHit([-32, 1.5, 0], [0, -1, 0]).kind, 'ramp')

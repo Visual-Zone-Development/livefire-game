@@ -27,9 +27,10 @@ test('every map has a whole environment theme', () => {
   }
 })
 
-test('no two maps share a look: each has its own skyline and its own horizon', () => {
-  assert.equal(new Set(ALL_MAPS.map((n) => THEMES[n].backdrop.kind)).size, ALL_MAPS.length)
-  assert.equal(new Set(ALL_MAPS.map((n) => THEMES[n].sky.horizon)).size, ALL_MAPS.length)
+test('no two match maps share a look: each has its own skyline and its own horizon', () => {
+  const maps = ALL_MAPS.filter((n) => n !== 'range') // the Range borrows Bastion's (owner's pick, 2026-12-25)
+  assert.equal(new Set(maps.map((n) => THEMES[n].backdrop.kind)).size, maps.length)
+  assert.equal(new Set(maps.map((n) => THEMES[n].sky.horizon)).size, maps.length)
 })
 
 test('the world stays readable: walls lighter than floors, nothing in it as vivid as a team colour, haze no thicker than the rules were tuned in', () => {

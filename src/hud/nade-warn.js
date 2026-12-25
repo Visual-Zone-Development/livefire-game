@@ -25,6 +25,17 @@ export function warningLabelRadius(ts = 1) {
   return WARN.ring + WARN.out + WARN.chip + WARN.label * ts
 }
 
+/** Whether any of a warning (its arc, chip or distance) lands in a box { x0, x1, y0, y1 } of the screen. */
+export function warningCrosses(w, box, ts = 1) {
+  const a = w.angle - Math.PI / 2
+  const hits = (r, angle, hw, hh) => {
+    const x = CX + Math.cos(angle) * r, y = CY + Math.sin(angle) * r
+    return x + hw > box.x0 && x - hw < box.x1 && y + hh > box.y0 && y - hh < box.y1
+  }
+  return hits(warningLabelRadius(ts), a, 30 * ts, 15 * ts) || hits(WARN.ring + WARN.out, a, WARN.chip, WARN.chip) ||
+    [-1, -0.5, 0, 0.5, 1].some((k) => hits(WARN.ring, a + k * WARN.half, 7, 7))
+}
+
 export function drawNadeWarnings(ctx, d) {
   for (const w of d.nades ?? []) {
     const a = w.angle - Math.PI / 2 // canvas angles start at 3 o'clock

@@ -5,6 +5,7 @@ import { CX, H, HUD, font, slant, text } from './canvas.js'
 import { drawFeed } from './feed.js'
 import { drawMarkers } from './markers.js'
 import { drawNadeWarnings } from './nade-warn.js'
+import { drawNotice } from './notice.js'
 import { drawCrosshair } from './reticles.js'
 import { drawScoreboard } from './scoreboard.js'
 import { drawSpectating, drawSplash } from './splash.js'
@@ -30,6 +31,7 @@ export function drawHud(ctx, d) {
   }
   ctx.restore()
   ctx.save()
+  if (!d.roster) drawNotice(ctx, d) // under the sight, the damage arcs and the grenade warnings
   if (d.me?.al) {
     drawCrosshair(ctx, d)
     drawDamage(ctx, d)

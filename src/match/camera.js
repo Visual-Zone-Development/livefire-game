@@ -1,6 +1,6 @@
 // Where the camera is in a match, and what the 3D world draws: your eyes; when you go down, a death
 // cam watching your own body fall (like Halo), then a living teammate's eyes. Also the field of view
-// (sprint, slide, zoom, a kill's punch), the gun's own fixed field of view (render/view-fov.js) and
+// (sprint, slide, zoom, a kill's punch), the sprint's bob, the gun's own fixed field of view (render/view-fov.js) and
 // the pose of the gun in your hands.
 //
 //   game.camera.frame(dt)     after the player's update, before world.render
@@ -8,9 +8,11 @@
 import { TUNING, FEEL } from '../core/tuning.js'
 import { beatsBetween } from '../render/fpanim.js'
 import { reloadBeats } from '../render/fp-clips.js'
+import { strideView } from '../render/first-person-feel.js'
 import { gunStretch, movementFov, zoomedFov } from '../render/view-fov.js'
 
 const DEG = Math.PI / 180
+const NO_STRIDE = { lift: 0, side: 0, roll: 0 }
 const DEATH_CAM_TURNS = [0, 1, -1, 2, -2, Math.PI] // sides to try when the view behind the body is blocked
 
 // A brief compression after impact. Peak at 60 ms, capped at 4 cm.
@@ -40,6 +42,7 @@ export class CameraDirector {
     this.prevReload = -1
     this.landAge = 1
     this.landSpeed = 0
+    this.stride = 0 // 0..1, eased: how much of the sprint's bob the view has
   }
 
   frame(dt) {
@@ -69,10 +72,15 @@ export class CameraDirector {
     // Compress at the ledge, then clear the lip. Leave aim angles alone.
     const vault = !calm && !zoom && !down && player.body.clamber
       ? 0.034 * Math.sin(Math.PI * player.body.clamber.t / TUNING.move.clamberTime) : 0
+    // Running: the view takes each footfall. On your own feet only, and gone as soon as you stop, jump or aim.
+    const b = player.body
+    const running = !calm && !zoom && !spectating && !down && b.sprinting && b.ground
+    this.stride += ((running ? 1 : 0) - this.stride) * (1 - Math.exp(-dt * FEEL.sprint.view.rate))
+    const run = calm || spectating || down ? NO_STRIDE : strideView(player.steps * Math.PI, this.stride)
     const shake = calm ? 0 : feedback.kick * 0.012
     const shove = calm || spectating ? [0, 0] : player.shove // a blast's jolt (FEEL.blastShove)
     const t = this.game.time
-    world.setView({ x: cam.x, y: cam.y + eyeHeight - dip - vault, z: cam.z, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
+    world.setView({ x: cam.x + Math.cos(cam.yaw) * run.side, y: cam.y + eyeHeight - dip - vault + run.lift, z: cam.z - Math.sin(cam.yaw) * run.side, roll: run.roll, yaw: cam.yaw + Math.sin(t * 60) * shake + shove[1], pitch: cam.pitch + Math.cos(t * 53) * shake + shove[0], fov: this.fov })
     sound.listen(cam.x, cam.y + eyeHeight, cam.z, cam.yaw, match.map)
 
     const shown = { ...v.p }

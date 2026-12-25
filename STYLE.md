@@ -11,12 +11,12 @@ How the maps, the guns and the soldiers look. Maps first, one block per map; the
 - **The sky is quieter than the teams:** no horizon colour is more than 0.3 from grey.
 - **Fair light:** a match map's sun never leans toward either base (its x is 0), and its skyline is mirrored like the map, so neither team gets a different view.
 - **Depth:** haze no thicker than 0.011, so you see as far as the rules were tuned for. Distance fades to the map's haze colour, which stays dark; the bright part of the sky is the horizon band.
-- **Landmarks:** one far skyline per map, taller than the outer walls, and (except on Grid, which is the same from every side) different to the north and the south, so a glance at the sky says which way you face.
+- **Landmarks:** one far skyline per match map (the Range borrows Bastion's), taller than the outer walls, and (except on Grid, which is the same from every side) different to the north and the south, so a glance at the sky says which way you face.
 - **Life:** a few slow motes in the air around you. Nothing flashes. Off in the light tier.
 - **Cost:** the backdrop is four draw calls and no lights. The light tier keeps the sky and skyline and drops the motes.
 
 ## High-key maps
-The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Circuit** and **Atrium** have it; Relay, Grid and Range follow once Bastion is reviewed, each keeping its own sky, skyline and tints.
+The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Circuit**, **Atrium** and the **Range** have it; Relay and Grid follow if they come back, each keeping its own sky, skyline and tints.
 - **Neutral, not blue** (owner, 2026-12-05: it read darker than the concept): grey surfaces with almost no blue in them, a near-white sun and a neutral grey fill in the bake, and a sky and haze that are a lighter navy rather than near-black. Measured against `concept/fp-view.png` in the same view: mean brightness about 0.41 both, colour much closer (saturation 0.27 against the concept's 0.18; it was 0.48).
 - **Pale and glossy:** the floor is a pale grey, the decks a step lighter, the walls near white. On High and Low the floor and decks reflect the arena itself (a cube captured once from above its middle when the map loads, box-projected onto its walls), so the light strips show in the gloss (`"reflect"` in the theme). The light tier has no reflections; the lightmap carries the look.
 - **Big clean plates:** `"panels": "large"`: walls in 2 × 1 m plates and the floor in 2 m tiles, with thin, light seams (`tools/make_panels.py`), not the 1 m grid of bathroom tiles.
@@ -52,6 +52,8 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Skyline (`arcade`):** north, a long arcade of seven piers under one lit beam, its middle bay raised (80 m); behind each base a single slab tower; south, two low terraces stepping back. Dark slabs on the dark sky, read by their lit lines.
 
 ## Environment style: Circuit, "First light"
+
+(The map is hidden for now; its look and bake stay.)
 - **Feeling on arrival:** dawn over a clean, pale arena: warm low light from the north, a peach horizon, long soft shadows. Bastion's sibling, an hour of the day apart, so the two never look alike in a screenshot.
 - **Palette (warm neutral):** walls `#f0ede9`, outer walls `#e4e1dc`, cover `#d9d5d0`, decks `#c4c0bb`, steel `#9e9a96`, frame `#55524f`, floor `#a8a4a0`, trench `#807c78`; haze `#4f4c5c`.
 - **Sky:** a muted peach horizon `#c9a7a0` under a slate-blue zenith `#3b4a66`.
@@ -65,12 +67,12 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Light:** an overhead light with no lean either way (Grid is mirrored both ways). It is night by its sky, not by its floor: the arena itself is lit about as brightly as the others (the first version was too dark to fight in).
 - **Skyline:** four corner monoliths with lit edges and a ring of floating cubes, the same from every side.
 
-## Environment style: Range, "Calibration"
-- **Feeling on arrival:** a neutral test room; nothing to look at but the targets.
-- **Palette:** walls `#eceef0`, outer walls `#d3d6da`, cover `#c8ccd1`, decks `#81878d`, steel `#8b929b`, frame `#52575e`, floor `#565c64`, trench `#3a3f46`; haze `#232a33`.
-- **Sky:** pale grey horizon `#8d99a8` under slate `#1c232d`.
-- **Light:** plain white, from behind the firing line.
-- **Skyline:** square arches receding downrange, each with a light bar.
+## Environment style: Range, "Blue hour"
+- **Picked** from four looks (owner, 2026-12-25: "Blue hour, with the distance lines and lit gun frames"). It is Bastion's look, so a gun looks on the Range as it does in a match.
+- **Feeling on arrival:** a quiet, well-lit lane at dusk; the lines lead your eye to the targets.
+- **Palette, sky, light and skyline:** Bastion's (above): pale walls, a glossy pale floor, slate blue over a warm horizon, and the keep downrange.
+- **Distance lines:** a white line across the floor and up both walls at **8, 20, 34 and 44 m** from the firing line, where the dummies stand.
+- **Lit gun frames:** six white frames on the wall behind the pads, one for each gun, and a strip along the top of each side wall. All of them are `lights` in the plan, so they cost nothing to draw.
 
 ## Weapon style
 All six weapons use the Blender parts pipeline. Keep the upper faces flat and the barrel housings faceted. Use single-segment bevels for narrow highlights, with diagonal panel breaks and dark vents. Keep the grip, sight and moving parts aligned to the model points.
@@ -79,7 +81,7 @@ All six weapons use the Blender parts pipeline. Keep the upper faces flat and th
 - **A very faint cool rim** on the gun's edges, so a dark gun still reads against a dark map. Never brighter than a soldier's team rim. Off in the light tier; the recolour and glow stay.
 - **Surface finish** uses shared colour and roughness maps from `src/render/gun-surfaces.js`. Brushed metals use 512 px tiles. Coated panels and moulded polymer use separate 256 px tiles. Blender projects each at 160 mm per repeat and bakes highlights on exposed narrow bevels alongside the contact shadows. In first person, a moving highlight follows the metal facets. Baked vertex colours limit it to the exposed surfaces.
 - **Firing effects** use the profiles in `src/render/combat-feel.js`. First-person smoke drifts away from the muzzle. Five ballistic weapons eject pooled cases while the Hammer uses rocket exhaust. Wall sparks follow the surface at a grazing hit. The player’s shot direction and hit results stay under the control of the simulation.
-- **Weapon movement** uses `weaponCarry` in `src/render/first-person-feel.js` for the tucked sprint and delayed muzzle swing. The grip and muzzle follow separate velocity springs in `CarryInertia`. A sharp reversal compresses the stock as the barrel catches up. Firing steadies both, and full zoom suppresses this motion. The support wrist absorbs the shot and the trigger stays held between automatic and burst rounds. The magazine path and wrist turns in `src/render/fp-clips.js` follow the same reload beats as the audio.
+- **Weapon movement** uses `weaponCarry` in `src/render/first-person-feel.js` for the delayed muzzle swing and each gun's own sprint carry (`FEEL.sprint` in `src/core/tuning.js`); `node tools/sprint-strip.mjs <out>` draws the stride as a strip to judge it from. The grip and muzzle follow separate velocity springs in `CarryInertia`. A sharp reversal compresses the stock as the barrel catches up. Firing steadies both, and full zoom suppresses this motion. The support wrist absorbs the shot and the trigger stays held between automatic and burst rounds. The magazine path and wrist turns in `src/render/fp-clips.js` follow the same reload beats as the audio.
 - **First-person hardware** uses the housings built into the models. The Sidearm display travels with the rear of its slide. Adjust the mounts and cycle times in `src/render/weapon-detail.js`. The action stays open on empty and closes on the chamber sound. The Hammer keeps its own rocket animation.
 - **First-person gloves** use the finger keys from the arm GLBs. `fitGlove` in `src/render/finger-poses.js` fits them once per hand. The pads in `src/render/glove-pads.js` share the glove mesh in both views. Each finger has two independently weighted pads with a gap at the hinge and a soft tip. The ribbed cuff and three overlapping shells move with the forearm. The two shells nearest the elbow carry team colours with small exposed metal edges. The index squeezes independently, while the support hand opens on approach and closes around the magazine. Adjust the wrist and palm offsets in `GRIPS` and the hand path in `src/render/fp-clips.js`.
 - **Guns built from parts** include the Hammer, SMG, Sidearm, Carbine, Scattergun and Longshot. Each gun is built in Blender from a parts list with exact sizes (`concept/guns/<code>.json`, built by `tools/blender/gun_build.py`), so its moving parts are separate pieces on nodes: the mag, the bolt or pump, the trigger, the rocket, the rail's coils.

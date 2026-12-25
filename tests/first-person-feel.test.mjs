@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CarryInertia, sprintPose, firingBrace, breathing, localLight, stepWeight, weaponCarry, wristBrace, reverseSwap, swapPose, EXCHANGE } from '../src/render/first-person-feel.js'
+import { CarryInertia, sprintPose, firingBrace, breathing, localLight, stepWeight, weaponCarry, wristBrace, reverseSwap, swapPose, strideView, EXCHANGE } from '../src/render/first-person-feel.js'
+import { FEEL, TUNING, WEAPONS } from '../src/core/tuning.js'
 
 test('breathing stays centred, subtle and disappears at zero weight', () => {
   const low = breathing(3, 1), high = breathing(1, 1)
@@ -206,4 +207,66 @@ test('heavier barrels take longer to settle on a stop at different frame rates',
     assert.ok(stop(1.28, fps) > stop(0.78, fps))
     assert.ok(Math.abs(stop(1.28, fps) - stop(1.28, 20)) < 1e-9)
   }
+})
+
+// ---- the sprint -------------------------------------------------------------------------------------
+const GUNS = Object.keys(WEAPONS)
+const still = breathing(0, 0)
+/** A gun's carry through one whole stride (two steps): the middle it moves about, and how far each way. */
+function overStride(code, sprint, reduced = false) {
+  const poses = Array.from({ length: 48 }, (_, i) => weaponCarry(code, (i / 48) * 2 * Math.PI, 1, sprint, 0, 0, reduced, still, 0))
+  const of = (k) => poses.map((p) => p[k])
+  const mid = {}, travel = {}
+  for (const k in poses[0]) {
+    mid[k] = of(k).reduce((a, v) => a + v, 0) / poses.length
+    travel[k] = Math.max(...of(k)) - Math.min(...of(k))
+  }
+  return { mid, travel }
+}
+
+test('every gun has its sprint in FEEL, and is carried low and turned across the body while you sprint', () => {
+  for (const code of GUNS) {
+    assert.ok(FEEL.sprint.guns[code], `${code} has a sprint carry`)
+    const walk = overStride(code, 0).mid, run = overStride(code, 1).mid
+    assert.ok(run.lift < walk.lift - 0.045, `${code} drops (${run.lift - walk.lift})`)
+    assert.ok(Math.abs(run.yaw - walk.yaw) > 0.25, `${code} turns across the body (${run.yaw - walk.yaw})`)
+    assert.ok(run.roll - walk.roll > 0.2, `${code} cants (${run.roll - walk.roll})`)
+  }
+})
+
+test('every gun swings and bounces clearly more in a sprint than at a walk', () => {
+  for (const code of GUNS) {
+    const walk = overStride(code, 0).travel, run = overStride(code, 1).travel
+    assert.ok(run.lift > 0.03 && run.lift > walk.lift * 2.5, `${code} bounces (${walk.lift} → ${run.lift})`)
+    assert.ok(run.side > 0.05 && run.side > walk.side * 2.5, `${code} swings (${walk.side} → ${run.side})`)
+  }
+})
+
+test('reduced shake keeps the sprint carry and quietens the swing', () => {
+  for (const code of GUNS) {
+    const full = overStride(code, 1), calm = overStride(code, 1, true)
+    assert.ok(Math.abs(calm.mid.yaw - full.mid.yaw) < 1e-9 && Math.abs(calm.mid.roll - full.mid.roll) < 1e-9)
+    assert.ok(Math.abs(calm.mid.lift - full.mid.lift) < 0.02)
+    for (const k of ['side', 'lift']) assert.ok(calm.travel[k] < full.travel[k] * 0.3, `${code} ${k}`)
+  }
+})
+
+test('the view bobs once a footstep in a sprint, lowest just after the boot lands, and sways once a stride', () => {
+  const step = Math.PI // the step clock adds this much between two footfalls (camera.js)
+  const at = (n) => strideView(n * step, 1)
+  const low = Array.from({ length: 100 }, (_, i) => i / 100).reduce((a, n) => (at(n).lift < at(a).lift ? n : a), 0)
+  assert.ok(low > 0 && low < 0.3, `lowest ${low} of a step after the footfall`)
+  for (const n of [0.1, 0.4, 0.8]) {
+    assert.ok(Math.abs(at(n).lift - at(n + 1).lift) < 1e-9, 'the same on either foot')
+    assert.ok(Math.abs(at(n).side + at(n + 1).side) < 1e-9 && Math.abs(at(n).roll + at(n + 1).roll) < 1e-9, 'to the other side on the other foot')
+  }
+  for (let n = 0; n < 2; n += 0.05) {
+    const v = at(n)
+    assert.ok(v.lift <= 0 && v.lift > -0.05 && Math.abs(v.side) < 0.03 && Math.abs(v.roll) < 0.012, 'small enough to run with for a whole match')
+  }
+  assert.deepEqual(Object.values(strideView(1.3, 0)).map(Math.abs), [0, 0, 0], 'nothing at no weight')
+})
+
+test('a sprint widens the view, and a slide wider still', () => {
+  assert.ok(TUNING.look.sprintFov >= 7 && TUNING.look.slideFov > TUNING.look.sprintFov)
 })

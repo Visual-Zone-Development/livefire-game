@@ -11,6 +11,9 @@ export const HIT_STOP = 0.07 // seconds the effects nearly freeze when you get a
 export const POP_STOP = 0.04 // …and, more briefly, when you break a shield
 export const SHARD_TIME = 0.9 // seconds the shards of your own shield fly for when it breaks
 export const FEED_TIME = 6 // seconds a kill stays in the feed
+export const NOTICE_TIME = 1.35 // seconds a kill's popup (its medal) shows
+const NOTICE_READ = 0.8 // a medal another kill talks over sooner than this is shown again after it
+const NOTICE_WAITING = 3 // the most popups that wait their turn
 
 export class Feedback {
   constructor(world) {
@@ -28,7 +31,8 @@ export class Feedback {
     this.impactT = 0
     this.impactRank = 0
     this.damage = [] // angle is the world bearing at impact, independent of later turns
-    this.elimination = null
+    this.elimination = null // the popup for your latest kill: { chain, medal, victim, head, t, aside }
+    this.waiting = [] // the popups behind it, one at a time
     this.multiCue = 0
     this.feed = [] // kill feed lines: { by, to, byTeam, toTeam, head, code, mine, t }
     this.splash = null // a full-screen moment: { kind, t, ... }
@@ -59,6 +63,21 @@ export class Feedback {
     this.impactT = 0.055
     this.impactRank = rank
     return true
+  }
+
+  /**
+   * You got a kill: show its popup. One shows at a time. A growing chain takes over at once (Double, then
+   * Triple), and a medal of another kind it cut short is shown after it; anything else waits its turn.
+   */
+  award({ chain, medal, victim, head }) {
+    const next = { chain, medal, victim, head, t: NOTICE_TIME, aside: false }
+    const now = this.elimination
+    if (now?.medal && chain < 2) this.waiting.push(next)
+    else {
+      if (now?.medal && now.chain < 2 && NOTICE_TIME - now.t < NOTICE_READ) this.waiting.push({ ...now, t: NOTICE_TIME, aside: false })
+      this.elimination = next
+    }
+    this.waiting = this.waiting.slice(-NOTICE_WAITING)
   }
 
   incomingArc(by, angle, kind) {
@@ -100,7 +119,7 @@ export class Feedback {
     this.damage = this.damage.filter((a) => a.t > 0)
     if (this.elimination) {
       this.elimination.t -= dt
-      if (this.elimination.t <= 0) this.elimination = null
+      if (this.elimination.t <= 0) this.elimination = this.waiting.shift() ?? null
     }
     for (const f of this.feed) f.t -= dt
     this.feed = this.feed.filter((f) => f.t > 0)

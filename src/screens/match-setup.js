@@ -104,7 +104,7 @@ export class MatchSetup {
     return `${info.name}: ${info.modes.map((mode) => MODES[mode]).join(', ')} · ${mapTag(this.map)}`
   }
 
-  /** One line for whoever isn't choosing: "Team Deathmatch · Circuit · 4 v 4 · First to 40 kills". */
+  /** One line for whoever isn't choosing: "Team Deathmatch · Atrium · 4 v 4 · First to 40 kills". */
   summary() {
     const { mode, map, size, rules } = this.choice()
     return `${MODES[mode]} · ${MAP_INFO[map].name} · ${size} v ${size} · ${goalLine(mode, rules.scoreLimit)}`

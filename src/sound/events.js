@@ -323,7 +323,7 @@ export const EVENTS = {
   step(m, { own, pos, enemy, run }) {
     // Enemy steps are the loudest of all (no motion tracker: they are how you find people). Boots on
     // metal, eight takes, never the same one twice running.
-    const gain = own ? 0.035 : enemy ? 0.16 : 0.06
+    const gain = own ? (run ? 0.055 : 0.035) : enemy ? 0.16 : 0.06
     const o = m.out(own ? null : pos, { max: run ? 28 : 18, spatial: true, lift: 0.24 })
     const key = own ? 'ownLastStep' : 'lastStep'
     m[key] = nextTake(STEPS.length, m[key])
