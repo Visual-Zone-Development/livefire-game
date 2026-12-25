@@ -138,15 +138,15 @@ export class CarryInertia {
 }
 
 
-// Sprint offsets are in rig units and radians. Heavier barrels trail the
-// footfall longer, with less lateral swing and a longer wrist recovery.
+// Heavier barrels trail the footfall longer, with less lateral swing and a
+// longer wrist recovery. How each is carried in a sprint is FEEL.sprint.
 const handling = {
-  smg:        { delay: 0.38, swing: 1,    lower: 0.055, tuck: 0.034, pitch: 0.21, yaw: 0.49, roll: 0.32, brace: 0.075, recovery: 0.18 },
-  sidearm:    { delay: 0.23, swing: 1.12, lower: 0.046, tuck: 0.065, pitch: 0.31, yaw: 0.26, roll: 0.22, brace: 0.065, recovery: 0.14 },
-  carbine:    { delay: 0.48, swing: 0.88, lower: 0.061, tuck: 0.045, pitch: 0.18, yaw: 0.51, roll: 0.34, brace: 0.058, recovery: 0.19 },
-  scattergun: { delay: 0.61, swing: 0.79, lower: 0.066, tuck: 0.048, pitch: 0.23, yaw: 0.45, roll: 0.29, brace: 0.12,  recovery: 0.31 },
-  longshot:   { delay: 0.74, swing: 0.67, lower: 0.071, tuck: 0.039, pitch: 0.16, yaw: 0.39, roll: 0.23, brace: 0.095, recovery: 0.36 },
-  hammer:     { delay: 0.85, swing: 0.52, lower: 0.043, tuck: 0.018, pitch: 0.14, yaw: 0.18, roll: 0.12, brace: 0.08,  recovery: 0.44 }
+  smg:        { delay: 0.38, swing: 1,    brace: 0.075, recovery: 0.18 },
+  sidearm:    { delay: 0.23, swing: 1.12, brace: 0.065, recovery: 0.14 },
+  carbine:    { delay: 0.48, swing: 0.88, brace: 0.058, recovery: 0.19 },
+  scattergun: { delay: 0.61, swing: 0.79, brace: 0.12,  recovery: 0.31 },
+  longshot:   { delay: 0.74, swing: 0.67, brace: 0.095, recovery: 0.36 },
+  hammer:     { delay: 0.85, swing: 0.52, brace: 0.08,  recovery: 0.44 }
 }
 
 export function wristBrace(code, age, toMag, toHand) {
@@ -157,25 +157,43 @@ export function wristBrace(code, age, toMag, toHand) {
 
 export function weaponCarry(code, phase, stride, sprint, slide, dip, reduced, breath, sprintRate, zoom = 0) {
   const h = handling[code] ?? handling.smg
+  const run = FEEL.sprint.guns[code] ?? FEEL.sprint.guns.smg
+  const add = FEEL.sprint.swing
   const impact = dip * (reduced ? 0.25 : 1)
   const weight = (reduced ? 0.25 : 1) * (1 - zoom * 0.85)
   const step = stride * weight * h.swing
-  const swing = Math.sin(phase - h.delay) * step
+  const pace = stride * weight * run.stride * sprint // the sprint's own share of the swing
+  const swing = Math.sin(phase - h.delay)
   // Fast compression under the leading foot, slower recovery. Keep the
   // second harmonic small so a sprint still reads at phone frame rates.
   const contact = phase * 2 - h.delay - 0.17
-  const rise = (0.82 * Math.cos(contact) + 0.18 * Math.cos(2 * contact)) * step
+  const rise = 0.82 * Math.cos(contact) + 0.18 * Math.cos(2 * contact)
   const transition = unit(sprintRate / 4) * weight
   // Coming out of a sprint, pull the stock inward as the muzzle rises.
   // Fade the tuck before the weapon reaches its firing pose.
   const tuck = Math.max(0, -transition) * Math.min(1, sprint * 3)
+  // Dip on the way down and up, never once it's in the shoulder.
+  const gather = FEEL.sprint.gather * Math.abs(transition) * Math.min(1, sprint * 3)
   return {
-    side: swing * (0.012 + 0.017 * sprint) - sprint * 0.046 - 0.032 * slide - 0.016 * tuck,
-    lift: -(step + rise) * 0.007 - sprint * h.lower - 0.036 * slide + 0.55 * impact,
-    push: 0.012 * rise + breath.lift * 0.9 - sprint * h.tuck - 0.024 * Math.max(0, transition) - 0.018 * tuck - 0.042 * slide + 0.26 * impact,
-    pitch: 0.018 * rise - breath.lift * 1.55 + sprint * h.pitch + 0.048 * transition - 0.78 * impact - 0.055 * slide,
-    yaw: swing * (0.022 + 0.043 * sprint) - sprint * h.yaw - 0.06 * slide,
-    roll: Math.cos(phase) * step * (0.027 + 0.036 * sprint) + sprint * h.roll + 0.28 * impact + 0.066 * tuck
+    side: swing * (step * 0.012 + pace * add.side) - sprint * 0.046 - 0.032 * slide - 0.016 * tuck,
+    lift: -(step + rise * step) * 0.007 - pace * add.lift * rise - sprint * run.lower - gather - 0.036 * slide + 0.55 * impact,
+    push: rise * (0.012 * step - pace * add.push) + breath.lift * 0.9 - sprint * run.tuck - 0.024 * Math.max(0, transition) - 0.018 * tuck - 0.042 * slide + 0.26 * impact,
+    pitch: rise * (0.018 * step + pace * add.pitch) - breath.lift * 1.55 + sprint * run.pitch + 0.048 * transition - 0.78 * impact - 0.055 * slide,
+    yaw: swing * (0.022 * step + pace * add.yaw) - sprint * run.yaw - 0.06 * slide,
+    roll: Math.cos(phase) * (0.027 * step + pace * add.roll) + sprint * run.roll + 0.28 * impact + 0.066 * tuck
+  }
+}
+
+// Your view at a run, on the same step clock as the arms and the footsteps
+// (phase grows by pi a step): down just after each boot lands, and over toward
+// the foot that's taking the weight. Position and lean only, never aim.
+export function strideView(phase, weight) {
+  const { drop, sway, lean } = FEEL.sprint.view
+  const over = Math.sin(phase + 0.35) * weight
+  return {
+    lift: -drop * weight * (0.5 + 0.5 * Math.cos(2 * phase - 0.7)),
+    side: sway * over,
+    roll: -lean * over
   }
 }
 

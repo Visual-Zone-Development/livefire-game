@@ -3,6 +3,7 @@ import { easeOut } from '../core/math.js'
 import { TEAM_COLORS, TEAM_TEXT } from '../core/teams.js'
 import { TUNING } from '../core/tuning.js'
 import { CX, H, HUD, MIN_H, W, diamond, font, text } from './canvas.js'
+import { noticeBox } from './notice.js'
 
 // The round splashes share the menus' look (ui.js): a dark band across the middle, a small accent
 // eyebrow, big letter-spaced caps.
@@ -83,7 +84,7 @@ export function drawSplash(ctx, d) {
     spaced(ctx, 'ENGAGE', CX, 250, { size: 76, ts, spacing: 10 })
   } else if (s.kind === 'banner') {
     ctx.globalAlpha = Math.min(1, s.t * 2)
-    spaced(ctx, s.text, CX, 290, { size: 44, color: s.color ?? HUD.ink, ts })
+    spaced(ctx, s.text, CX, Math.max(290, noticeBox(ts).y1 + 26 * ts), { size: 44, color: s.color ?? HUD.ink, ts }) // under your kill's popup
   } else if (s.kind === 'over') {
     band(ctx, 170, 360, 0.78)
     eyebrow(ctx, s.eyebrow, 206, ts)

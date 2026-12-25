@@ -1,87 +1,151 @@
-import { HUD, font } from './canvas.js'
+// Medal badges: a struck metal crest with the medal's own mark on it (owner's pick, 2026-12-25). The
+// popup in a match (notice.js) and the results screen (screens/results.js) draw the same ones.
+//
+//   drawBadge(ctx, 'triple', 38)                    the badge alone, centred on 0, 0
+//   drawMedal(ctx, { id, name, count }, x, y, r, a, captionWidth)   on the results screen, with its name
+import { HUD, font, glowOff, glowOn } from './canvas.js'
 
-/** A medal badge: a hexagon in the medal's colour with a simple glyph, its name under it. */
-const MEDAL_STYLE = {
-  'first-blood': ['#ff5a3c', 'drop'], triple: ['#ffc845', '3'], double: ['#7fe9ff', '2'], headhunter: ['#ffffff', 'reticle'],
-  multi: ['#ffc845', 'multi'], beatdown: ['#ffb347', 'strike'],
-  grenadier: ['#ffb347', 'frag'], untouchable: ['#9dffb0', 'shield'], top: ['#ffc845', 'star']
+/** The metals: hi, mid and lo light the crest from above. The metal says how hard the medal was. */
+const METAL = {
+  bronze: { hi: '#ffd2a1', mid: '#c97a3d', lo: '#5a2d14' },
+  silver: { hi: '#ffffff', mid: '#9db4c8', lo: '#3a4c5e' },
+  gold: { hi: '#fff3c0', mid: '#f0aa22', lo: '#6d4306' },
+  red: { hi: '#ffc9b8', mid: '#e8442a', lo: '#5d120a' },
+  violet: { hi: '#f0e0ff', mid: '#9c62ff', lo: '#351a6e' }
 }
-export function drawMedal(ctx, m, x, y, r, a, captionWidth = 0) {
-  const [colour, glyph] = MEDAL_STYLE[m.id] ?? ['#ffffff', 'star']
-  ctx.save()
-  ctx.globalAlpha *= a
-  ctx.translate(x, y)
-  ctx.scale(0.6 + 0.4 * a, 0.6 + 0.4 * a)
+/** Each medal's metal and mark. rounds: that many rounds side by side, one a kill. A new medal needs a line here. */
+const STYLE = {
+  'first-blood': { metal: 'red', mark: drop },
+  double: { metal: 'silver', rounds: 2 },
+  triple: { metal: 'gold', rounds: 3 },
+  multi: { metal: 'violet', rounds: 4 },
+  headhunter: { metal: 'silver', mark: sighted },
+  grenadier: { metal: 'bronze', mark: grenade },
+  beatdown: { metal: 'bronze', mark: fist },
+  untouchable: { metal: 'gold', mark: shield },
+  top: { metal: 'violet', mark: crown }
+}
+
+function outline(ctx, points) {
   ctx.beginPath()
-  for (let i = 0; i < 6; i++) {
-    const t = (i / 6) * Math.PI * 2 + Math.PI / 6
-    ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r)
-  }
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   ctx.closePath()
-  ctx.fillStyle = 'rgba(12,18,28,0.9)'
+}
+const crest = (r) => [[-0.86, -0.72], [-0.3, -0.72], [0, -1], [0.3, -0.72], [0.86, -0.72], [0.86, 0.2], [0.5, 0.72], [0, 1], [-0.5, 0.72], [-0.86, 0.2]].map(([x, y]) => [x * r, y * r])
+
+// ---- the marks: each is centred on 0, 0 in the current fill and stroke; u is a tenth of its half size --------
+function rounds(ctx, u, n) {
+  const gap = n > 3 ? 4.3 : 5
+  for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * gap
+    outline(ctx, [[x - 1.6, 6], [x - 1.6, -2], [x, -6.5], [x + 1.6, -2], [x + 1.6, 6]].map(([a, b]) => [a * u, b * u]))
+    ctx.fill()
+  }
+}
+function drop(ctx, u) {
+  ctx.beginPath()
+  ctx.moveTo(0, -7 * u)
+  ctx.bezierCurveTo(2 * u, -3 * u, 5 * u, -u, 5 * u, 2.4 * u)
+  ctx.arc(0, 2.4 * u, 5 * u, 0, Math.PI)
+  ctx.bezierCurveTo(-5 * u, -u, -2 * u, -3 * u, 0, -7 * u)
   ctx.fill()
-  ctx.lineWidth = 4
-  ctx.strokeStyle = colour
-  ctx.shadowColor = colour
-  ctx.shadowBlur = captionWidth ? 14 : 0
+}
+/** A helmet between the four posts of a sight. */
+function sighted(ctx, u) {
+  ctx.beginPath()
+  ctx.arc(0, 0, 4 * u, Math.PI, 0)
+  for (const [x, y] of [[4, 3], [2, 4.6], [-2, 4.6], [-4, 3]]) ctx.lineTo(x * u, y * u)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillRect(-0.8 * u, -8 * u, 1.6 * u, 2.6 * u)
+  ctx.fillRect(-0.8 * u, 5.4 * u, 1.6 * u, 2.6 * u)
+  ctx.fillRect(-8 * u, -0.8 * u, 2.6 * u, 1.6 * u)
+  ctx.fillRect(5.4 * u, -0.8 * u, 2.6 * u, 1.6 * u)
+}
+export function grenade(ctx, u) {
+  ctx.beginPath()
+  ctx.arc(-0.6 * u, 1.6 * u, 4.7 * u, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillRect(-2.4 * u, -5.4 * u, 3.6 * u, 3 * u)
+  ctx.lineWidth = 1.9 * u
+  ctx.beginPath()
+  ctx.moveTo(u, -5.4 * u)
+  ctx.lineTo(5 * u, -3.6 * u)
+  ctx.lineTo(5.6 * u, 0.6 * u)
   ctx.stroke()
-  ctx.shadowBlur = 0
-  ctx.fillStyle = colour
-  ctx.strokeStyle = colour
-  ctx.lineWidth = 3
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  if (glyph === 'strike') {
-    for (const offset of [-0.2, 0.2]) {
-      ctx.beginPath()
-      ctx.moveTo(-r * 0.45, r * (offset - 0.18))
-      ctx.lineTo(0, r * (offset + 0.12))
-      ctx.lineTo(r * 0.45, r * (offset - 0.18))
-      ctx.stroke()
-    }
-  } else if (glyph === 'multi' || glyph === '2' || glyph === '3') {
-    ctx.font = font(700, r)
-    ctx.fillText(`×${glyph === 'multi' ? m.chain : glyph}`, 0, 2, r * 1.45)
-  } else if (glyph === 'reticle') {
-    ctx.beginPath()
-    ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2)
-    ctx.moveTo(-r * 0.6, 0); ctx.lineTo(r * 0.6, 0)
-    ctx.moveTo(0, -r * 0.6); ctx.lineTo(0, r * 0.6)
-    ctx.stroke()
-  } else if (glyph === 'drop') {
-    ctx.beginPath()
-    ctx.moveTo(0, -r * 0.5)
-    ctx.quadraticCurveTo(r * 0.45, 0, 0, r * 0.45)
-    ctx.quadraticCurveTo(-r * 0.45, 0, 0, -r * 0.5)
-    ctx.fill()
-  } else if (glyph === 'frag') {
-    ctx.beginPath()
-    ctx.arc(0, r * 0.08, r * 0.34, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillRect(-r * 0.12, -r * 0.48, r * 0.24, r * 0.2)
-  } else if (glyph === 'shield') {
-    ctx.beginPath()
-    ctx.moveTo(0, -r * 0.5)
-    ctx.lineTo(r * 0.4, -r * 0.3)
-    ctx.lineTo(r * 0.3, r * 0.2)
-    ctx.lineTo(0, r * 0.5)
-    ctx.lineTo(-r * 0.3, r * 0.2)
-    ctx.lineTo(-r * 0.4, -r * 0.3)
-    ctx.closePath()
-    ctx.stroke()
-  } else {
-    ctx.beginPath()
-    for (let i = 0; i < 10; i++) {
-      const t = (i / 10) * Math.PI * 2 - Math.PI / 2
-      const rr = i % 2 ? r * 0.22 : r * 0.5
-      ctx.lineTo(Math.cos(t) * rr, Math.sin(t) * rr)
-    }
+}
+export function fist(ctx, u) {
+  for (let i = 0; i < 4; i++) ctx.fillRect((-4.8 + i * 2.5) * u, -5 * u, 2 * u, 4 * u)
+  ctx.fillRect(-4.8 * u, -0.4 * u, 9.5 * u, 5.2 * u)
+  ctx.fillRect(-6.8 * u, 0, 2.4 * u, 3 * u)
+}
+function shield(ctx, u) {
+  const face = [[0, -6.6], [5.6, -4.2], [4.6, 2.4], [0, 6.8], [-4.6, 2.4], [-5.6, -4.2]]
+  ctx.lineWidth = 1.9 * u
+  outline(ctx, face.map(([x, y]) => [x * u, y * u]))
+  ctx.stroke()
+  outline(ctx, face.map(([x, y]) => [x * u * 0.5, y * u * 0.52]))
+  ctx.fill()
+}
+function crown(ctx, u) {
+  outline(ctx, [[-6, 4.6], [-6.6, -3.4], [-3, 0], [0, -6], [3, 0], [6.6, -3.4], [6, 4.6]].map(([x, y]) => [x * u, y * u]))
+  ctx.fill()
+}
+
+/** A medal's badge, r from its middle to its tips, centred on 0, 0. flash: 0..1, how white it is as it lands. */
+export function drawBadge(ctx, id, r, flash = 0) {
+  const s = STYLE[id] ?? STYLE.top, m = METAL[s.metal]
+  const mark = () => (s.rounds ? rounds(ctx, r * 0.066, s.rounds) : s.mark(ctx, r * 0.066))
+  ctx.save()
+  ctx.lineJoin = 'miter'
+  ctx.lineCap = 'butt'
+  const rim = ctx.createLinearGradient(0, -r, 0, r)
+  rim.addColorStop(0, m.hi)
+  rim.addColorStop(0.45, m.mid)
+  rim.addColorStop(1, m.lo)
+  outline(ctx, crest(r))
+  ctx.fillStyle = rim
+  glowOn(ctx, 'rgba(0,0,0,0.7)', r * 0.3)
+  ctx.fill()
+  glowOff(ctx)
+  // the struck face inside the rim: light from the top left, a hard line across it
+  const face = ctx.createLinearGradient(-r, -r, r, r)
+  face.addColorStop(0, m.mid)
+  face.addColorStop(0.5, m.lo)
+  face.addColorStop(1, m.mid)
+  outline(ctx, crest(r * 0.83))
+  ctx.fillStyle = face
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)'
+  ctx.lineWidth = r * 0.05
+  ctx.stroke()
+  // the mark: its shadow, then itself lit from above
+  ctx.fillStyle = ctx.strokeStyle = 'rgba(0,0,0,0.55)'
+  ctx.translate(0, r * 0.06)
+  mark()
+  ctx.translate(0, -r * 0.06)
+  const lit = ctx.createLinearGradient(0, -r * 0.6, 0, r * 0.6)
+  lit.addColorStop(0, '#ffffff')
+  lit.addColorStop(1, m.hi)
+  ctx.fillStyle = ctx.strokeStyle = lit
+  mark()
+  if (flash > 0) {
+    outline(ctx, crest(r))
+    ctx.fillStyle = `rgba(255,255,255,${flash})`
     ctx.fill()
   }
   ctx.restore()
-  if (!captionWidth) return
+}
+
+/** A medal on the results screen: its badge at x, y, growing in as a goes from 0 to 1, and its name (and how many) under it. */
+export function drawMedal(ctx, m, x, y, r, a, captionWidth) {
   ctx.save()
   ctx.globalAlpha *= a
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(0.6 + 0.4 * a, 0.6 + 0.4 * a)
+  drawBadge(ctx, m.id, r)
+  ctx.restore()
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = font(700, 20)

@@ -44,7 +44,7 @@ test('Bastion: no spawn sees an enemy spawn', () => {
 test('Bastion: the walkways\' low walls hide someone crouched behind them from the far end', () => {
   // owner, 2026-12-06: the head-high blocks on the walkways went; low walls took their place
   const crouched = [1.0, 0.7]
-  for (const x of [-10, -5.5, -3]) assert.equal(sees({ x: 11, y: U, z: 13.9 }, { x: x - 0.4, y: U, z: 13.9 }, crouched), false, `behind the catwalk wall at x ${x}`)
+  for (const x of [-10, -5.5]) assert.equal(sees({ x: 11, y: U, z: 13.9 }, { x: x - 0.4, y: U, z: 13.9 }, crouched), false, `behind the catwalk wall at x ${x}`)
   assert.equal(sees({ x: 15, y: U, z: -14.5 }, { x: -4.4, y: U, z: -14.8 }, crouched), false, 'behind the tunnel roof\'s wall')
 })
 

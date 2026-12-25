@@ -10,7 +10,8 @@ import { MAP_NAMES } from '../core/maps.js'
 import { MODES, goalLine } from '../core/rules.js'
 import { traceShot, aimDir, reticleRange } from '../core/weapons.js'
 import { drawHud } from '../hud/hud.js'
-import { nadeWarnings } from '../hud/nade-warn.js'
+import { nadeWarnings, warningCrosses } from '../hud/nade-warn.js'
+import { noticeBox } from '../hud/notice.js'
 import { STATES } from '../hud/reticles.js'
 import { drawRoster } from '../hud/roster.js'
 import { edgeSpot } from '../hud/markers.js'
@@ -47,10 +48,15 @@ export function drawMatchHud(game) {
   feedback.hudT = game.time
   feedback.sprintK += ((live && player.body.sprinting ? 1 : 0) - feedback.sprintK) * step
   feedback.lungeK += ((live && player.canLunge ? 1 : 0) - feedback.lungeK) * step
+  const ts = settings.data.textScale ?? 1
+  const nades = mine.al ? nadeWarnings(player.body, player.body.yaw, v.g, TUNING.grenade.radius) : []
+  // The popup gives way to a grenade warning, and stays aside so it doesn't jump back and forth.
+  const popup = feedback.elimination
+  if (popup && !popup.aside) popup.aside = nades.some((w) => warningCrosses(w, noticeBox(ts), ts))
   drawHud(ctx, {
     compact: game.world.compactCombat,
     t: game.time,
-    ts: settings.data.textScale ?? 1,
+    ts,
     reduced: !!settings.data.reducedShake,
     sway: feedback.sway,
     me: mine,
@@ -75,7 +81,7 @@ export function drawMatchHud(game) {
     hitFlash: feedback.hitFlash,
     yaw: player.body.yaw,
     damage: feedback.damage,
-    nades: mine.al ? nadeWarnings(player.body, player.body.yaw, v.g, TUNING.grenade.radius) : [],
+    nades,
     elimination: feedback.elimination,
     feed: feedback.feed,
     markers: markers(game, v),

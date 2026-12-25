@@ -1,105 +1,93 @@
-// The kill feed, top right, under the pause button and clear of the score on the brow.
+// The kill feed, top right, under the pause button.
 import { FEED_TIME } from '../match/feedback.js'
 import { TEAM_TEXT } from '../core/teams.js'
 import { easeOut as ease } from '../core/math.js'
-import { HUD, CX, CY, W, font, slant, text } from './canvas.js'
-import { warningLabelRadius } from './nade-warn.js'
+import { HUD, W, font } from './canvas.js'
+import { fist, grenade } from './medals.js'
+import { noticeBox } from './notice.js'
 import { ICONS, icon } from './icons.js'
 
-import { MEDALS } from '../core/medals.js'
-import { drawMedal } from './medals.js'
+/** right: from the screen's edge; top: the first line's top edge; line, gap: each line's height (it grows for the largest text) and the space under it; lean: how far a plate leans; fill: the killer's half, in their team's colour (deep enough for white type). */
+export const FEED = { right: 48, top: 93, line: 38, gap: 4, lean: 8, most: 4, icon: 22, plate: 'rgba(8,13,22,0.84)', fill: { red: '#d93a20', blue: '#2f5fe0' } }
+const MARKS = { frag: grenade, melee: fist } // what isn't a gun has its medal's mark
 
-const awardTitles = new Map(MEDALS.map(m => [m.id, m.name.toUpperCase()]))
-const FEED_LINE = 'rgba(255,255,255,0.22)' // a plate's outline
+const iconWidth = (code) => (MARKS[code] ? FEED.icon * 1.15 : ICONS[code]?.naturalWidth ? (ICONS[code].naturalWidth / ICONS[code].naturalHeight) * FEED.icon : 0)
 
-/** Kill feed: an outlined plate a line with the killer, the weapon's silhouette and the victim; each line slides in from the right. */
+/**
+ * A leaning plate a line in two halves (owner's pick, 2026-12-25): the killer's filled in their team's
+ * colour, then on the dark the weapon, a sight if it was a headshot, and the victim. No killer (your
+ * own grenade): the dark half alone. Yours is outlined in the accent. Each slides in from the right.
+ */
 export function drawFeed(ctx, d) {
-  const ts = d.ts ?? 1
-  const notice = d.elimination
-  if (notice && d.live) {
-    const { chain, head, t, medal, victim } = notice
-    const title = chain >= 4 ? chain + '× MULTI KILL' : awardTitles.get(medal) ?? (chain === 3 ? 'TRIPLE KILL' :
-      chain === 2 ? 'DOUBLE KILL' : head ? 'HEADSHOT' : 'ELIMINATION')
-    const detail = [head && medal ? 'HEADSHOT' : '', victim].filter(Boolean).join(' · ')
-    // Reserve space for the grenade's distance label even as it turns past the notice.
-    const clearance = warningLabelRadius(ts) + 44 * ts
-    const x = CX - clearance - (d.reduced ? 0 : Math.max(0, t - 1.2) * 100)
-    const y = CY + 56
-    const badge = medal ? 62 * ts : 0
-    ctx.save()
-    ctx.globalAlpha = Math.min(1, t / 0.26)
-    ctx.font = font(600, 22, ts)
-    const subWidth = Math.min(240 * ts, ctx.measureText(detail).width)
-    ctx.font = font(700, 28, ts)
-    const width = Math.min(x - 32, Math.max(ctx.measureText(title).width, subWidth) + 36 + badge)
-    const h = (detail || medal ? 64 : 40) * ts
-    slant(ctx, x - width, y - h / 2, width, h)
-    ctx.fillStyle = 'rgba(6,14,23,0.8)'
-    ctx.fill()
-    if (medal) drawMedal(ctx, { id: medal, chain }, x - 36 * ts, y, 26 * ts, 1)
-    ctx.textAlign = 'right'
-    ctx.textBaseline = 'middle'
-    const right = x - 18 - badge, max = width - 36 - badge
-    if (detail) {
-      ctx.font = font(600, 22, ts)
-      ctx.fillStyle = HUD.energy
-      ctx.fillText(detail, right, y + 14 * ts, max)
-    }
-    ctx.font = font(700, 28, ts)
-    ctx.fillStyle = chain >= 3 ? HUD.gold : HUD.ink
-    ctx.fillText(title, right, y - (detail ? 10 * ts : 0), max)
-    ctx.restore()
-  }
-  ;(d.feed ?? []).slice(-4).forEach((f, i) => {
-    const y = 112 + i * 42
+  const ts = d.ts ?? 1, F = FEED
+  const right = W - F.right
+  const line = Math.round(F.line * Math.max(1, ts * 0.82))
+  const room = right - F.lean / 2 - noticeBox(ts).x1 // the names squeeze before a line reaches the popup
+  ;(d.feed ?? []).slice(-F.most).forEach((f, i) => {
+    const y = F.top + line / 2 + i * (line + F.gap)
     const age = FEED_TIME - f.t // feed entries count down from FEED_TIME
-    const k = ease(age / 0.2)
-    const x = W - 64 + (1 - k) * 60
+    const k = d.reduced ? 1 : ease(age / 0.2)
     ctx.save()
     ctx.globalAlpha = Math.min(1, f.t) * k
     ctx.font = font(700, 26, ts)
-    const toS = f.to
-    const toW = ctx.measureText(toS).width
-    const iconH = 22
-    const iconW = f.code && ICONS[f.code]?.naturalWidth ? (ICONS[f.code].naturalWidth / ICONS[f.code].naturalHeight) * iconH : f.code === 'frag' || f.code === 'melee' ? 22 : 0
-    const headW = f.head ? 28 : 0
-    const byW = ctx.measureText(f.by).width
-    const total = byW + 14 + iconW + headW + 14 + toW
-    // an outlined plate, as on the design canvas: darker than the other plates (names are coloured
-    // text, and need the contrast); a line of yours is outlined in the accent
-    slant(ctx, x - total - 16, y - 19, total + 26, 38, 8)
-    ctx.fillStyle = 'rgba(10,15,24,0.74)'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    const iw = iconWidth(f.code), hw = f.head ? 28 : 0
+    let bw = f.by ? ctx.measureText(f.by).width : 0
+    let tw = ctx.measureText(f.to).width
+    const rest = 16 + (bw ? 14 : 0) + iw + hw + (iw || hw ? 14 : 0) + 16
+    const squeeze = Math.min(1, (room - rest) / (bw + tw))
+    bw *= squeeze
+    tw *= squeeze
+    const x1 = right + (1 - k) * 60, x0 = x1 - rest - bw - tw
+    const plate = (a, b) => {
+      const l = F.lean / 2, top = y - line / 2
+      ctx.beginPath()
+      ctx.moveTo(a + l, top)
+      ctx.lineTo(b + l, top)
+      ctx.lineTo(b - l, top + line)
+      ctx.lineTo(a - l, top + line)
+      ctx.closePath()
+    }
+    plate(x0, x1)
+    ctx.fillStyle = F.plate
     ctx.fill()
-    ctx.strokeStyle = f.mine ? HUD.accent : FEED_LINE
-    ctx.lineWidth = f.mine ? 1.6 : 1.2
-    ctx.stroke()
-    text(ctx, toS, x, y, { size: 26, weight: 700, color: TEAM_TEXT[f.toTeam], align: 'right', ts })
-    let cx = x - toW - 14
-    if (f.head) {
-      ctx.strokeStyle = HUD.ink
+    let x = x0 + 16
+    if (bw) {
+      plate(x0, x + bw + 8)
+      ctx.fillStyle = F.fill[f.byTeam] ?? 'rgba(255,255,255,0.16)'
+      ctx.fill()
+      ctx.fillStyle = HUD.ink
+      ctx.fillText(f.by, x, y + 1, bw)
+      x += bw + 14
+    }
+    if (f.mine) {
+      plate(x0, x1)
+      ctx.strokeStyle = HUD.accent
+      ctx.lineWidth = 1.8
+      ctx.stroke()
+    }
+    ctx.fillStyle = ctx.strokeStyle = HUD.ink
+    if (MARKS[f.code]) {
+      ctx.save()
+      ctx.translate(x + iw / 2, y)
+      MARKS[f.code](ctx, F.icon * 0.076)
+      ctx.restore()
+    } else if (iw) icon(ctx, f.code, x, y, F.icon, HUD.ink, 'left')
+    x += iw
+    if (hw) {
+      // a sight: a headshot
+      const c = x + hw / 2 + 1
       ctx.lineWidth = 2
       ctx.beginPath()
-      ctx.arc(cx - 10, y, 8, 0, Math.PI * 2)
-      ctx.moveTo(cx - 10, y - 12); ctx.lineTo(cx - 10, y + 12)
-      ctx.moveTo(cx - 22, y); ctx.lineTo(cx + 2, y)
+      ctx.arc(c, y, 8, 0, Math.PI * 2)
+      ctx.moveTo(c, y - 12); ctx.lineTo(c, y + 12)
+      ctx.moveTo(c - 12, y); ctx.lineTo(c + 12, y)
       ctx.stroke()
-      cx -= headW
+      x += hw
     }
-    if (f.code === 'melee') {
-      // a fist: four knuckles over a palm
-      ctx.fillStyle = HUD.ink
-      for (let k = 0; k < 4; k++) ctx.fillRect(cx - 20 + k * 5, y - 9, 4, 6)
-      ctx.fillRect(cx - 20, y - 2, 19, 10)
-      ctx.fillRect(cx - 24, y - 1, 5, 6)
-    } else if (f.code === 'frag') {
-      ctx.fillStyle = HUD.ink
-      ctx.beginPath()
-      ctx.arc(cx - 9, y + 1, 8, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillRect(cx - 12, y - 11, 6, 5)
-    } else if (iconW) icon(ctx, f.code, cx, y, iconH, HUD.ink)
-    cx -= iconW + 14
-    text(ctx, f.by, cx, y, { size: 26, weight: 700, color: f.mine ? HUD.ink : (TEAM_TEXT[f.byTeam] ?? HUD.ink), align: 'right', ts })
+    ctx.fillStyle = f.to === 'You' ? HUD.ink : TEAM_TEXT[f.toTeam] ?? HUD.ink
+    ctx.fillText(f.to, x + (iw || hw ? 14 : 0), y + 1, tw)
     ctx.restore()
   })
 }

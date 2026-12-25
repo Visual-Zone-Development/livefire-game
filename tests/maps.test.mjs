@@ -4,8 +4,8 @@ import { MAP_INFO, MAP_NAMES, DEFAULT_MAP, TEAM_SIZES, matchMap, mapsFor, mapPla
 import { MODES } from '../src/core/rules.js'
 import { loadMap } from './helpers.mjs'
 
-test('Bastion, Circuit and Atrium are offered for a match, and Bastion is the default', () => {
-  assert.deepEqual(MAP_NAMES, { bastion: 'Bastion', circuit: 'Circuit', atrium: 'Atrium' })
+test('Bastion and Atrium are offered for a match, and Bastion is the default', () => {
+  assert.deepEqual(MAP_NAMES, { bastion: 'Bastion', atrium: 'Atrium' })
   assert.equal(DEFAULT_MAP, 'bastion')
 })
 
@@ -16,10 +16,11 @@ test('hidden maps are kept, so they can come back', () => {
 test('a saved map that is no longer offered falls back to Bastion', () => {
   assert.equal(matchMap('relay'), 'bastion')
   assert.equal(matchMap('grid'), 'bastion')
+  assert.equal(matchMap('circuit'), 'bastion')
   assert.equal(matchMap(undefined), 'bastion')
   assert.equal(matchMap('toString'), 'bastion')
   assert.equal(matchMap('bastion'), 'bastion')
-  assert.equal(matchMap('circuit'), 'circuit')
+  assert.equal(matchMap('atrium'), 'atrium')
 })
 
 test('every map is marked with the game types it plays and the players it suits', () => {
@@ -35,7 +36,6 @@ test('every map is marked with the game types it plays and the players it suits'
 
 test('a map can play one game type or several', () => {
   assert.deepEqual(MAP_INFO.bastion.modes, ['elimination'])
-  assert.deepEqual(MAP_INFO.circuit.modes, ['tdm'])
   assert.deepEqual(MAP_INFO.atrium.modes, ['elimination', 'tdm'])
   assert.equal(mapPlays('atrium', 'tdm'), true)
   assert.equal(mapPlays('bastion', 'tdm'), false)
@@ -44,7 +44,7 @@ test('a map can play one game type or several', () => {
 
 test('each game type lists its maps, the one laid out for it first, and none is left without a map', () => {
   assert.deepEqual(mapsFor('elimination'), ['bastion', 'atrium'])
-  assert.deepEqual(mapsFor('tdm'), ['circuit', 'atrium'])
+  assert.deepEqual(mapsFor('tdm'), ['atrium'])
   for (const mode of Object.keys(MODES)) assert.ok(mapsFor(mode).length >= 1, `${mode} has a map`)
 })
 
@@ -53,7 +53,7 @@ test("a map's players decide its team sizes and its tag", () => {
   assert.deepEqual(teamSizes('atrium'), [3, 4])
   assert.deepEqual(teamSizes('bastion'), [2, 3, 4])
   assert.equal(mapTag('atrium'), '6–8 players')
-  assert.equal(mapTag('circuit'), '4–8 players')
+  assert.equal(mapTag('bastion'), '4–8 players')
 })
 
 test('a map marked for Team Deathmatch has spots to come back at beyond the two bases', () => {

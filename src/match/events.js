@@ -235,11 +235,12 @@ export class MatchEvents {
     const by = match.view.p?.[data.by]
     const to = match.view.p?.[data.to]
     if (data.by === me && chain) {
-      feedback.elimination = { chain, medal: tally.lastMedal(me), victim: to?.n, head: data.head, t: 1.35 }
+      feedback.award({ chain, medal: tally.lastMedal(me), victim: to?.n, head: data.head })
       // A grenade can settle several kills in the same frame.
       if (chain > 1) feedback.multiCue = Math.max(feedback.multiCue, chain)
     }
-    feedback.feed.push({ by: data.by === me ? 'You' : by?.n ?? '', to: data.to === me ? 'You' : to?.n ?? '', byTeam: by?.t, toTeam: to?.t, head: data.head, code: data.code, mine: data.by === me || data.to === me, t: FEED_TIME })
+    // Your own grenade has no killer to name: the line is just you.
+    feedback.feed.push({ by: data.by === data.to ? '' : data.by === me ? 'You' : by?.n ?? '', to: data.to === me ? 'You' : to?.n ?? '', byTeam: by?.t, toTeam: to?.t, head: data.head, code: data.code, mine: data.by === me || data.to === me, t: FEED_TIME })
     if (to) sound.play('death', { pos: [to.x, to.y + 1, to.z] })
     if (data.to === me && by && data.by !== me) feedback.killer = { id: data.by, name: by.n, t: 3 }
   }

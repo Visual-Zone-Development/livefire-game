@@ -6,16 +6,16 @@
 // setup offers a map only for its game types, and team sizes only within its players.
 //
 //   MAP_INFO.atrium → { name: 'Atrium', modes: ['elimination', 'tdm'], players: [6, 8] }
-//   mapsFor('tdm')              → ['circuit', 'atrium']    the first is the one the mode turns to
+//   mapsFor('elimination')      → ['bastion', 'atrium']    the first is the one the mode turns to
 //   mapPlays('bastion', 'tdm')  → false
 //   teamSizes('atrium')         → [3, 4]
 //   mapTag('atrium')            → '6–8 players'
 //
-// Bastion, Circuit and Atrium are offered. Relay and Grid are hidden for now (owner, 5 Dec 2026):
-// they stay in MAPS, with their plans, themes and bakes, so they come back by adding them here.
+// Bastion and Atrium are offered. Relay and Grid (owner, 5 Dec 2026) and Circuit (owner, 21 Dec 2026)
+// are hidden for now: they stay in MAPS, with their plans, themes and bakes, so they come back by
+// adding them here. Circuit's line was { name: 'Circuit', modes: ['tdm'], players: [4, 8] }, first in tdm.
 export const MAP_INFO = {
   bastion: { name: 'Bastion', modes: ['elimination'], players: [4, 8] },
-  circuit: { name: 'Circuit', modes: ['tdm'], players: [4, 8] },
   atrium: { name: 'Atrium', modes: ['elimination', 'tdm'], players: [6, 8] }
 }
 export const MAP_NAMES = Object.fromEntries(Object.entries(MAP_INFO).map(([id, info]) => [id, info.name]))

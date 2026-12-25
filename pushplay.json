@@ -3,8 +3,12 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.61.0",
+  "version": "0.64.0",
   "whatsNew": {
+    "0.64.0": "New medal badges pop up under your shield bar, and the kill feed shows each killer in their team's colour. Atrium and Bastion lose the crates and low walls that got in the way. The Shooting Range has a new look, with lines marking 8, 20, 34 and 44 metres.",
+    "0.63.0": "Sprinting feels like sprinting: each gun has its own running carry, it pumps with your stride, and your view and footsteps run with you. Every gun now has a pad on the Shooting Range. Circuit is away for now, so Team Deathmatch is on Atrium.",
+    "0.62.0": "Online matches now run on a PushPlay server instead of one player's device, so nobody has the host's advantage, and the match carries on if the player who started it leaves.",
+    "0.61.1": "Joining an online match on a 120 or 144 Hz screen no longer drops you a few seconds after you start moving.",
     "0.61.0": "A cleaner pause menu. Restart audio has moved to Settings, in case your sound ever cuts out and doesn't come back by itself.",
     "0.60.2": "When sound cuts out during a match, the game now restarts it by itself where your device reports the gaps. Matches start with much shorter freezes on browsers that can't prepare graphics in the background.",
     "0.60.1": "When sound cuts out during a match, the game now restarts it by itself where your device reports the gaps. A device that has needed a restart keeps more sound ready from then on.",
@@ -20,11 +24,7 @@
     "0.55.0": "Atrium has a redesigned central ring, numbered supports and new ramp markings. Phones use lighter explosion effects and automatically try to recover if audio playback stalls.",
     "0.54.0": "On lower phone graphics settings, repeated hits from each attacker now refresh one direction marker. Shield effects take less work to draw, and overlapping impact sounds and controller vibrations are grouped.",
     "0.53.0": "Phones now adjust resolution sooner when frames slow down. Lower graphics settings simplify distant soldiers and reduce particles during crowded fights. The pause screen also shows main-thread timing.",
-    "0.52.0": "Redesigned menus and controller prompts, updated all six weapons and raised soldiers’ shoulders when aiming. Phones now start on lighter graphics, adjust resolution during play and show frame timing when paused.",
-    "0.51.0": "Updated all six weapons with new models and finishes. Soldiers wear slimmer armour and articulated gloves, shift their weight while strafing and crouching, and keep their weapons steady between shots.",
-    "0.50.0": "The SMG and Sidearm have moving parts, built-in ammo counters and new reloads. Try the updated armour, shields, explosions and sound on a refreshed Bastion.",
-    "0.49.1": "The first time you use a controller that could have A at the bottom or on the right (an 8BitDo in its Switch mode), the game asks you to press A, and remembers it. Change it later with Swap A/B and X/Y on the Controller page",
-    "0.49.0": "Play on your phone or tablet with a controller: pair one, press any button and you're in. Hold your phone sideways; it asks you to turn it if you don't"
+    "0.52.0": "Redesigned menus and controller prompts, updated all six weapons and raised soldiers’ shoulders when aiming. Phones now start on lighter graphics, adjust resolution during play and show frame timing when paused."
   },
   "entry": {
     "web": "index.html"

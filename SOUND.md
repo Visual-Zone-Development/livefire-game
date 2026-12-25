@@ -56,7 +56,7 @@ Each weapon's character:
 - **Shield breaks** play at the selected effects volume without changing the world mix.
 
 ## Footsteps (core information)
-- **Movement** layers a short gear rattle behind alternating recorded boots, with a low impact on sprints and a delayed settling sound after landing. Local boots have their own cadence. Surface-specific recordings remain planned.
+- **Movement** layers a short gear rattle behind alternating recorded boots, with a low impact on sprints and a delayed settling sound after landing. Local boots have their own cadence, and are louder in a sprint than at a walk (0.055 against 0.035), so you hear yourself running. Surface-specific recordings remain planned.
 - **Enemy footsteps:**
 
 | Movement | Audible within |

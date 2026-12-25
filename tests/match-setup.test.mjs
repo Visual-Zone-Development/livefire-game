@@ -24,13 +24,13 @@ test('a first visit offers Breakout on Bastion, 4 v 4, with its rounds and round
   assert.equal(setup.summary(), 'Breakout · Bastion · 4 v 4 · First to 5 rounds')
 })
 
-test('choosing Team Deathmatch brings its own rules and the map made for it', () => {
+test('choosing Team Deathmatch brings its own rules and a map that plays it', () => {
   const setup = new MatchSetup({})
   set(setup, 'mode', 'tdm')
   assert.deepEqual(rows(setup), ['Start', 'Mode', 'Map', 'Teams', 'Bots', 'Kills to win', 'Time limit', 'Respawn', 'Back'])
-  assert.equal(setup.choice().map, 'circuit')
+  assert.equal(setup.choice().map, 'atrium')
   assert.deepEqual(setup.choice().rules, { mode: 'tdm', scoreLimit: 40, timeLimit: 480, respawn: 5 })
-  assert.equal(setup.summary(), 'Team Deathmatch · Circuit · 4 v 4 · First to 40 kills')
+  assert.equal(setup.summary(), 'Team Deathmatch · Atrium · 4 v 4 · First to 40 kills')
 })
 
 const offered = (setup, id) => setup.menu.items.find((i) => i.id === id).options.map((o) => o.label)
@@ -39,7 +39,7 @@ test('the Map row offers only the maps marked for the mode, each with its player
   const setup = new MatchSetup({})
   assert.deepEqual(offered(setup, 'map'), ['Bastion · 4–8 players', 'Atrium · 6–8 players'])
   set(setup, 'mode', 'tdm')
-  assert.deepEqual(offered(setup, 'map'), ['Circuit · 4–8 players', 'Atrium · 6–8 players'])
+  assert.deepEqual(offered(setup, 'map'), ['Atrium · 6–8 players'])
 })
 
 test('a map that plays both modes stays chosen when the mode changes', () => {
@@ -68,9 +68,16 @@ test('the screen can say what the chosen map is marked for', () => {
 })
 
 test('a saved map that is not marked for the saved mode gives way to one that is', () => {
-  assert.equal(new MatchSetup({ saved: { mode: 'tdm', map: 'bastion' } }).choice().map, 'circuit')
-  assert.equal(new MatchSetup({ saved: { mode: 'elimination', map: 'circuit' } }).choice().map, 'bastion')
+  assert.equal(new MatchSetup({ saved: { mode: 'tdm', map: 'bastion' } }).choice().map, 'atrium')
   assert.equal(new MatchSetup({ saved: { mode: 'tdm', map: 'atrium', size: 2 } }).choice().size, 4)
+})
+
+test('a saved match on Circuit, hidden since 21 December 2026, opens on a map that plays its mode', () => {
+  const tdm = new MatchSetup({ saved: { mode: 'tdm', map: 'circuit', size: 2, rules: { tdm: { scoreLimit: 60 } } } }).choice()
+  assert.equal(tdm.map, 'atrium')
+  assert.equal(tdm.size, 4, 'Atrium takes 3 v 3 or 4 v 4')
+  assert.equal(tdm.rules.scoreLimit, 60, 'the rules stay as they were saved')
+  assert.equal(new MatchSetup({ saved: { mode: 'elimination', map: 'circuit' } }).choice().map, 'bastion')
 })
 
 test('what you set is what the match gets, and each mode remembers its own rules', () => {
@@ -80,8 +87,8 @@ test('what you set is what the match gets, and each mode remembers its own rules
   set(setup, 'scoreLimit', 60)
   set(setup, 'timeLimit', 900)
   set(setup, 'respawn', 8)
-  set(setup, 'size', 2)
-  assert.deepEqual(setup.choice(), { mode: 'tdm', map: 'circuit', size: 2, skill: 'normal', rules: { mode: 'tdm', scoreLimit: 60, timeLimit: 900, respawn: 8 } })
+  set(setup, 'size', 3)
+  assert.deepEqual(setup.choice(), { mode: 'tdm', map: 'atrium', size: 3, skill: 'normal', rules: { mode: 'tdm', scoreLimit: 60, timeLimit: 900, respawn: 8 } })
   // Saved, and back next time, with Breakout's own number kept beside it
   const next = new MatchSetup({ saved: saved(setup) })
   assert.deepEqual(next.choice(), setup.choice())
