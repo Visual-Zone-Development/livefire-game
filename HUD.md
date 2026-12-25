@@ -48,8 +48,21 @@ The HUD uses a minimum 1280 × 800 drawing space and expands to fit the window. 
 - **Prompts** (centred, above the bottom band):
   - These show the real button for the input you're using right now, from the kit's `prompts.js` glyphs. They never hard-code a button name.
   - Example: "Hold (X) to take Carbine". The same prompt shows over a gun a dead soldier dropped.
-- **Elimination notices** show one confirmed award and the victim’s callsign left of the grenade warnings for 1.35 seconds. Kills within four seconds upgrade the badge to a double, triple or higher count. The results tally retains one triple for a chain of three or more.
-- **Kill feed** (`src/hud/feed.js`): top right, starting 112 px down, under the pause button; 4 lines at most. Each is an outlined slanted plate, as on the design canvas, holding the killer, the weapon's silhouette (a grenade glyph for frags, a crosshair for a headshot) and the victim, names in bold team colours. The canvas drew an arrow between the names; the game keeps the weapon there, because it says more (owner's pick, 2026-12-06). Each line slides in from the right over 0.2 s. Your own lines are outlined in the accent, with "You" in white.
+- **Medal popups** (`src/hud/notice.js`, badges in `src/hud/medals.js`; owner's pick, 2026-12-25: "Forged metal; fading band; under the shield bar; unfold"): each kill of yours shows for 1.35 seconds, centred under the shield bar and just below its status words.
+  - **The badge** is a struck metal crest with the medal's own mark: rounds side by side for a Double, Triple and Multi Kill, a drop, a helmet in a sight, a grenade, a fist. The metal says how hard it was: bronze (Grenadier, Beat Down), silver (Double, Headhunter), gold (Triple, Untouchable), red (First Blood) and violet (Multi Kill, Top Fragger). The results screen draws the same badges. A new medal needs a line in `STYLE`.
+  - **The words** are the medal's name and the victim's (with "Headshot" if it was one), on a dark band that fades out at both ends. A kill with no medal is the words alone: ELIMINATION or HEADSHOT.
+  - **It unfolds:** the badge lands with a small flash, then the words open out from the middle. With Reduced shake it is simply there.
+  - **One at a time** (`Feedback.award`): a growing chain takes over at once (Double, then Triple), and a medal of another kind that it cut short, such as First Blood, is shown after it. Anything else waits its turn, three at most. The results tally keeps one Triple for a chain of three or more.
+  - **It gives way to a grenade warning:** if one ahead of you would share its space, the popup moves to the left of the warnings and stays there until it ends. It is drawn under the sight, the damage arcs and the warnings, follows the text size up to 1.25×, and the "ONE ENEMY REMAINING" banner sits below it.
+
+  ![Each medal's popup in a match](concept/hud/medal-popups.webp)
+- **Kill feed** (`src/hud/feed.js`, sizes in `FEED`; owner's pick, 2026-12-25: "two halves; gun, then a sight; your lines: accent outline; slide"): top right, starting 93 px down, under the pause button; 4 lines at most, newest last.
+  - **Two halves:** a leaning plate with the killer's half filled in their team's colour, their name in white, and the rest dark: the weapon's silhouette (the medal's grenade or fist for a frag or a punch), a sight after it for a headshot, and the victim in their team's colour. The weapon stays between the names (owner's pick, 2026-12-06).
+  - **No killer** (your own grenade, or a player who has left): the dark half alone, with the weapon and the victim.
+  - **Yours** are outlined in the accent, with "You" in white. Each line slides in from the right over 0.2 s.
+  - The lines grow a little for the largest text, and long names squeeze before a line can reach the medal popup.
+
+  ![The kill feed, with every kind of line](concept/hud/kill-feed.webp)
 - **Live grenade warning** (`src/hud/nade-warn.js`, sizes in `WARN`; owner's pick, 2026-12-06): while a live grenade is within its blast radius of you (5 m), a pulsing accent arc on a ring 150 px round the reticle points at it, with a grenade chip outside the ring and the distance in metres beyond that. It shows the two nearest at most, and whoever threw them: your own hurts you too. It shows grenades only, never a soldier, so the no-motion-tracker rule stands.
 - **Ping** (`drawPing` in `src/hud/markers.js`, placed by `edgeSpot`): a diamond marker your team sees for 5 s, with a short sound.
   - **A spot:** an open diamond in your team's colour, with its distance under it ("24 m").
@@ -98,7 +111,7 @@ Drawn by `src/hud/ui.js` over the kit's menus (which still handle every input), 
 | `visor` | `#f4f6fa` | default HUD lines, text and reticles (white; it was cyan `#7fe9ff` until the cover-art pass) |
 | `visor-dim` | `#f4f6fa` at 50% | inactive / background lines, labels |
 | `accent` | `#ff5a3c` | grenades, RELOADING, your kill-feed lines, prompt edges (the menus' accent) |
-| `glass` | `#0a0f18` at 55%, 1.5 px white 16% edge | prompts; kill-feed and prompt chips |
+| `glass` | `#0a0f18` at 55%, 1.5 px white 16% edge | prompts; prompt chips |
 | `shield` | `#dbe9ff` | shield segments, shield hit markers; the visor's shield crackle and flash stay cyan-blue (the shield is blue energy on the cover) |
 | `health` | `#ffb347` | health bars, low shield, health hit markers |
 | `danger` | `#ff4d5e` | low ammo, timer ≤ 10 s, enemy marker |

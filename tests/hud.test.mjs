@@ -213,28 +213,6 @@ test('crossfire leaves a visible gap between close bearings without narrowing re
   assert.ok(spans[0][1] < spans[2][0])
 })
 
-test('multikill labels leave room for grenade distances at every text size', async () => {
-  const { drawFeed } = await import('../src/hud/feed.js')
-  const { CX } = await import('../src/hud/canvas.js')
-  const { WARN } = await import('../src/hud/nade-warn.js')
-  const distance = WARN.ring + WARN.out + WARN.chip + WARN.label
-  const labels = []
-  const ctx = {
-    save() {}, restore() {}, translate() {}, scale() {}, stroke() {}, fill() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {},
-    measureText() { return { width: 340 } },
-    fillText(title, right, y, width) { labels.push({ title, right, width }) }
-  }
-  for (const ts of [1, 1.25, 1.5]) {
-    drawFeed(ctx, { live: true, ts, elimination: { chain: 3, medal: 'triple', victim: 'Kestrel', head: true, t: 1.35 } })
-    const { title, right, width } = labels.at(-1)
-    assert.equal(labels.at(-3).title, '×3')
-    assert.equal(labels.at(-2).title, 'HEADSHOT · Kestrel')
-    assert.equal(title, 'TRIPLE KILL')
-    assert.ok(right - width > 32)
-    assert.ok(right < CX - distance - 40 * ts)
-  }
-})
-
 test('tracker turns with the player and drops dead, distant, still and crouching contacts', async () => {
   const { MotionTracker } = await import('../src/hud/tracker.js')
   const tracker = new MotionTracker()
