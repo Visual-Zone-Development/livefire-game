@@ -436,6 +436,8 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- Unreleased:
+  - **Text size reaches the match results** (issue #32): the labels, team scores, player rows and medal names grow with it. At the larger sizes the columns close up and four or more medals go in two rows with their names beside them. A long name shrinks to fit and is never cut. Normal looks as it did.
 - 0.64.1 (owner, 2026-12-25: "The shooting range has double of some weapons, and doesn't have the pistol, fix that"):
   - **One of each gun on the Range,** in one row behind the firing line, each in front of its own lit frame: SMG, Sidearm, Carbine, then Scattergun, Longshot, Hammer, with the middle clear to walk out. The pads were mirrored north to south, so every gun but the Longshot was there twice, and the SMG's and Sidearm's were behind the start, where they were missed. The rest of the Range is still mirrored.
   - As everywhere, a pad offers a gun only when you aren't carrying it.

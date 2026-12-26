@@ -88,7 +88,7 @@ function glyph(ctx, name, x, y) {
   ctx.restore()
 }
 
-export function brand(ctx, x, y, label, home = false) {
+export function brand(ctx, x, y, label, home = false, ts = 1) {
   ctx.save()
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
@@ -109,17 +109,17 @@ export function brand(ctx, x, y, label, home = false) {
     ctx.fillRect(x + 190, y - 11, 2, 22)
   }
   ctx.fillStyle = '#d1deed'
-  ctx.font = font(700, 17)
+  ctx.font = font(700, 17, ts)
   ctx.letterSpacing = '2.5px'
   ctx.fillText(label.toUpperCase(), x + (home ? 62 : 214), y + 1)
   ctx.restore()
 }
 
-export function header(ctx, x, y, { eyebrow = '', title = '', sub = '', size = 66 }) {
+export function header(ctx, x, y, { eyebrow = '', title = '', sub = '', size = 66, ts = 1 }) {
   ctx.save()
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  if (eyebrow) brand(ctx, x, Math.max(32, y - 49), eyebrow)
+  if (eyebrow) brand(ctx, x, Math.max(32, y - 49), eyebrow, false, ts)
   ctx.font = font(700, size)
   ctx.letterSpacing = '1px'
   ctx.fillStyle = UI.ink

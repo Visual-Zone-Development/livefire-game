@@ -6,7 +6,7 @@ const help = {
   music: 'Adjust the music independently of gunfire, footsteps and other sound effects.',
   sfx: 'Change the volume of weapons, movement and menu sounds.',
   reducedShake: 'Soften camera shake from impacts and explosions.',
-  textScale: 'Adjust the size of text in the combat HUD.',
+  textScale: 'Adjust the size of text in the combat HUD and on the match results.',
   quality: 'Use Low for smoother play on less powerful hardware. High enables additional lighting effects.',
   controls: 'Adjust look speed, field of view and controller settings.',
   look: 'Adjust how fast you turn left and right with the mouse or keyboard.',

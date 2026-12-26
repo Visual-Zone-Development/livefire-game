@@ -407,7 +407,7 @@ function draw() {
   if (!showingMatch && atHome(state)) homeArt.draw(ctx, W, H)
   if (state.screen === 'results') {
     if (game.resultsAt < 0) game.resultsAt = game.time
-    drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: settings.data.reducedShake ? 2 : game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '' })
+    drawResults(ctx, { view: match.view, myId: match.myId, tally: game.tally, menu: menus.results, age: settings.data.reducedShake ? 2 : game.time - game.resultsAt, mode: MODES[match.view?.m?.md] ?? '', map: MAP_NAMES[match.view?.m?.map] ?? '', ts: settings.data.textScale ?? 1 })
     footer(game, [['a', 'Choose']])
   } else {
     if (showingMatch && state.screen !== 'paused' && state.screen !== 'howto') drawMatchHud(game) // the pause panel and the card cover the match: no ghost HUD under their text
