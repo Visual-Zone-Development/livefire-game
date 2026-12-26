@@ -5,7 +5,7 @@ import { atHome, cover } from '../src/screens/home-art.js'
 test('the home picture stays behind the pages opened from the title, and nowhere else', () => {
   assert.equal(atHome({ screen: 'title' }), true)
   assert.equal(atHome({ screen: 'howto', howToFrom: 'title' }), true)
-  for (const screen of ['settings', 'controls', 'controller']) {
+  for (const screen of ['settings', 'controls', 'reticle', 'controller']) {
     assert.equal(atHome({ screen, from: 'title' }), true)
     assert.equal(atHome({ screen, from: 'paused' }), false)
   }

@@ -7,6 +7,7 @@ import { TUNING } from '../core/tuning.js'
 import { PAD_DEFAULTS } from '../core/aim.js'
 import { MatchSetup } from './match-setup.js'
 import { setupLook, settingsLook } from './menu-layout.js'
+import { PREVIEW_TOP } from './reticle-preview.js'
 import { W } from '../hud/canvas.js'
 
 /** Menus sit in a column on the left, over the title shot's open side. */
@@ -14,7 +15,7 @@ export const LEFT = 80
 export const column = (width) => ({ x: LEFT + width / 2, width, height: 58, gap: 10 })
 
 /** Where match setup's menu and its map panel start (px from the top). */
-export const SETUP_TOP = 196
+export const SETUP_TOP = 210
 
 /** One line about the selected title item, under the menu. */
 export const TITLE_DESC = {
@@ -28,8 +29,10 @@ export const TITLE_DESC = {
 
 /** A page of up to ten value rows: a little tighter than the main menus, so Back clears the hints. */
 export const tallColumn = (width) => ({ ...column(width), height: 50, gap: 5, y: 158 })
+/** Match setup's preset tabs, across the top of its rows (y: under the title). */
+export const presetTabs = (y) => ({ x: LEFT, y, w: 240, h: 44, gap: 10 })
 /** Match setup's rows: up to nine of them beside the map panel. */
-export const setupColumn = () => ({ ...column(440), look: setupLook, y: SETUP_TOP })
+export const setupColumn = () => ({ ...column(440), look: setupLook, y: SETUP_TOP, tabs: presetTabs(148) })
 
 /**
  * The results screen's buttons, bottom right as on the design canvas. Their place follows the
@@ -106,10 +109,21 @@ export function createMenus({ settings, audio }) {
       holdOrToggle('crouchToggle', 'Crouch'),
       holdOrToggle('zoomToggle', 'Zoom'),
       holdOrToggle('keySprintToggle', 'Keyboard sprint'), // a controller's own is on its page
+      { id: 'reticle', label: 'Reticle' }, // opens the Reticle page
       { id: 'controller', label: 'Controller' }, // opens the Controller page
       { id: 'back', label: 'Back' }
     ],
     tallColumn(680)
+  )
+  // How large the reticle draws and how dark its outline is, beside a live preview (reticle-preview.js).
+  const reticle = createMenu(
+    [
+      item({ id: 'reticleSize', label: 'Size', type: 'choice', value: 'normal', options: [{ value: 'normal', label: 'Normal' }, { value: 'large', label: 'Large' }, { value: 'xl', label: 'Extra large' }] }),
+      item({ id: 'reticleOutline', label: 'Outline', type: 'choice', value: 'normal', options: [{ value: 'normal', label: 'Normal' }, { value: 'strong', label: 'Strong' }] }),
+      { id: 'reset', label: 'Reset to normal' },
+      { id: 'back', label: 'Back' }
+    ],
+    { ...column(400), y: PREVIEW_TOP, height: 56, gap: 4 }
   )
   // Everything the stick does (aim.js padLookRates, stickShape and aimAssist read these).
   const controller = createMenu(
@@ -128,5 +142,14 @@ export function createMenus({ settings, audio }) {
     ],
     tallColumn(680)
   )
-  return { title, setup, pause, results, settingsScreen, controls, controller }
+  return { title, setup, pause, results, settingsScreen, controls, reticle, controller }
+}
+
+/** The Reticle page's Reset: both rows back to Normal, as if the player had changed them. */
+export function resetReticle(menu) {
+  for (const it of menu.items) {
+    if (it.type !== 'choice') continue
+    it.value = 'normal'
+    it.onChange(it.value)
+  }
 }

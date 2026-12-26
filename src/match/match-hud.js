@@ -12,7 +12,7 @@ import { traceShot, aimDir, reticleRange } from '../core/weapons.js'
 import { drawHud } from '../hud/hud.js'
 import { nadeWarnings, warningCrosses } from '../hud/nade-warn.js'
 import { noticeBox } from '../hud/notice.js'
-import { STATES } from '../hud/reticles.js'
+import { STATES, reticleLook } from '../hud/reticles.js'
 import { drawRoster } from '../hud/roster.js'
 import { edgeSpot } from '../hud/markers.js'
 import { HUD, font, W, H } from '../hud/canvas.js'
@@ -71,6 +71,7 @@ export function drawMatchHud(game) {
     range: player.zoom > 1 && FEEL.scope[w.code]?.fine ? scopeRange(game) : null,
     ads: player.adsT, // 0..1, eased: the scope's dim fades in with the zoom
     code: w.code,
+    look: reticleLook(settings.data), // the player's reticle size and outline
     bloom: player.bloom,
     onEnemy: under === 'enemy',
     onMate: under === 'mate',

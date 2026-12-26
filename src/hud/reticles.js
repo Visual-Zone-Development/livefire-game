@@ -10,6 +10,29 @@ import { drawScope } from './scope.js'
 /** Reticle strokes: line width, the dark halo under them (px each side) and its colour, the dot. */
 export const RETICLE = { line: 1.8, halo: 1, haloColour: 'rgba(5,10,18,0.55)', dot: 1.6 }
 /**
+ * Settings → Controls → Reticle: how large everything on the sight draws, and the dark outline under
+ * it (RETICLE's own is Normal). Only the drawing changes: where shots go and how far a reticle opens
+ * for its size do not.
+ */
+export const SIZES = { normal: 1, large: 1.35, xl: 1.7 }
+export const OUTLINES = { normal: { halo: RETICLE.halo, haloColour: RETICLE.haloColour }, strong: { halo: 1.8, haloColour: 'rgba(5,10,18,0.9)' } }
+/** The player's choice as drawing numbers: { size, strong, halo, haloColour }. Anything unknown is Normal. */
+export function reticleLook({ reticleSize, reticleOutline } = {}) {
+  const outline = Object.hasOwn(OUTLINES, reticleOutline ?? '') ? reticleOutline : 'normal'
+  return { size: Object.hasOwn(SIZES, reticleSize ?? '') ? SIZES[reticleSize] : 1, strong: outline === 'strong', ...OUTLINES[outline] }
+}
+const NORMAL = reticleLook()
+/** Run draw with the space scaled round the aim point, so the centre never moves. */
+function scaled(ctx, size, draw) {
+  ctx.save()
+  ctx.translate(CX, CY)
+  ctx.scale(size, size)
+  ctx.translate(-CX, -CY)
+  draw()
+  ctx.restore()
+}
+
+/**
  * Each gun's reticle at rest, and how far it opens at full bloom (px, 1280×800). r: the brackets'
  * radius, half: half the angle each bracket spans (degrees), d: the centre diamond's half-size.
  */
@@ -21,6 +44,15 @@ export const SHAPES = {
   longshot: { g: 18, open: 12, post: 12, low: 8 }, // far posts round a bare dot
   hammer: { r: 30, open: 4, half: 32, d: 2.2, chevron: 5 }, // a wide ring in four arcs (the blast you'll make) round a dot and a low chevron
   zoomRing: 40
+}
+/** How far a gun's reticle reaches above and below its centre at rest and Normal size (px, halo included). */
+export function reticleReach(code) {
+  const S = SHAPES[code] ?? SHAPES.smg
+  const edge = RETICLE.line / 2 + OUTLINES.strong.halo
+  if (code === 'sidearm') return { up: S.to + edge, down: S.to + edge }
+  if (code === 'carbine') return { up: S.r + S.tick + edge, down: S.r + S.chevron * 2 + edge }
+  if (code === 'longshot') return { up: RETICLE.dot + edge, down: S.g + S.low + edge }
+  return { up: S.r + edge, down: S.r + edge }
 }
 /**
  * What the reticle says besides where the shots go. lunge: the two chevrons that close in when a
@@ -62,21 +94,25 @@ export function drawCrosshair(ctx, d) {
   ctx.globalAlpha = s.alpha
   ctx.strokeStyle = c
   ctx.fillStyle = c
-  drawReticle(ctx, d.code ?? 'smg', s.bloom, d.zoom > 1)
+  drawReticle(ctx, d.code ?? 'smg', s.bloom, d.zoom > 1, d.look)
   ctx.restore()
-  if (d.lunge > 0) drawLunge(ctx, d.lunge)
+  if (d.lunge > 0) drawLunge(ctx, d.lunge, d.look)
   drawHitMarker(ctx, d)
 }
 
 /** A melee would lunge: two red chevrons close in on the reticle from the sides (k 0..1, eased in). */
-export function drawLunge(ctx, k) {
+export function drawLunge(ctx, k, look = NORMAL) {
+  scaled(ctx, look.size, () => lungeShape(ctx, k, look))
+}
+
+function lungeShape(ctx, k, look) {
   const { gap, size } = STATES.lunge
   const g = gap + (1 - k) * 14
   ctx.save()
   ctx.globalAlpha = k
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  for (const [width, colour] of [[RETICLE.line + 0.6 + RETICLE.halo * 2, RETICLE.haloColour], [RETICLE.line + 0.6, HUD.danger]]) {
+  for (const [width, colour] of [[RETICLE.line + 0.6 + look.halo * 2, look.haloColour], [RETICLE.line + 0.6, HUD.danger]]) {
     ctx.lineWidth = width
     ctx.strokeStyle = colour
     ctx.beginPath()
@@ -94,11 +130,15 @@ export function drawLunge(ctx, k) {
  * One reticle per weapon; each opens up with spread (bloom 0..1): brackets round a diamond for the
  * SMG, an open diamond with four ticks for the Sidearm, tight brackets with a top tick and a burst
  * chevron for the Carbine, four wide arcs for the Scattergun, and a bare dot with far posts for the
- * unzoomed Longshot.
+ * unzoomed Longshot. look: the player's size and outline (reticleLook).
  */
-export function drawReticle(ctx, code, bloom, zoomed) {
+export function drawReticle(ctx, code, bloom, zoomed, look = NORMAL) {
+  scaled(ctx, look.size, () => reticleShape(ctx, code, bloom, zoomed, look))
+}
+
+function reticleShape(ctx, code, bloom, zoomed, look) {
   const colour = ctx.strokeStyle
-  const R = RETICLE
+  const R = { ...RETICLE, halo: look.halo, haloColour: look.haloColour }
   const rad = (deg) => (deg * Math.PI) / 180
   // Draw a path twice: a fine dark halo, then the colour.
   const both = (path, cap = 'round') => {
@@ -235,19 +275,22 @@ export function popShards(age) {
  * white ring.
  */
 export function drawHitMarker(ctx, d) {
-  if (d.hitTail) drawMarker(ctx, d.hitTail, false)
-  drawMarker(ctx, d.hit, true)
+  const look = d.look ?? NORMAL
+  scaled(ctx, look.size, () => {
+    if (d.hitTail) drawMarker(ctx, d.hitTail, false, look)
+    drawMarker(ctx, d.hit, true, look)
+  })
 }
 
-function drawMarker(ctx, h, ticks) {
+function drawMarker(ctx, h, ticks, look) {
   if (!h || h.t <= 0) return
   const k = MARKER[h.kind] ?? MARKER.shield
   const pop = markerScale(h.age ?? 0, h.size ?? 1)
   ctx.save()
   ctx.globalAlpha = Math.min(1, h.t / MARKER.fadeOut)
   const ring = (r, line, colour) => {
-    ctx.lineWidth = line + RETICLE.halo * 2
-    ctx.strokeStyle = RETICLE.haloColour
+    ctx.lineWidth = line + look.halo * 2
+    ctx.strokeStyle = look.haloColour
     ctx.beginPath()
     ctx.arc(CX, CY, r * pop, 0, Math.PI * 2)
     ctx.stroke()
@@ -263,8 +306,8 @@ function drawMarker(ctx, h, ticks) {
       ctx.moveTo(CX + sx * a * pop, CY + sy * a * pop)
       ctx.lineTo(CX + sx * b * pop, CY + sy * b * pop)
     }
-    ctx.lineWidth = k.line + RETICLE.halo * 2
-    ctx.strokeStyle = RETICLE.haloColour
+    ctx.lineWidth = k.line + look.halo * 2
+    ctx.strokeStyle = look.haloColour
     ctx.stroke()
     ctx.lineWidth = k.line
     ctx.strokeStyle = k.colour
@@ -279,8 +322,8 @@ function drawMarker(ctx, h, ticks) {
       ctx.moveTo(CX + Math.cos(a) * s.inner, CY + Math.sin(a) * s.inner)
       ctx.lineTo(CX + Math.cos(a) * s.outer, CY + Math.sin(a) * s.outer)
     }
-    ctx.lineWidth = k.line + RETICLE.halo * 2
-    ctx.strokeStyle = RETICLE.haloColour
+    ctx.lineWidth = k.line + look.halo * 2
+    ctx.strokeStyle = look.haloColour
     ctx.stroke()
     ctx.lineWidth = k.line
     ctx.strokeStyle = k.shardColour

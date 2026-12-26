@@ -6,7 +6,7 @@
 //   art.draw(ctx, W, H)                fills the window, keeping the ring in view
 //   atHome(state)                      the title, and the pages opened from it
 
-const PAGES = ['settings', 'controls', 'controller']
+const PAGES = ['settings', 'controls', 'reticle', 'controller']
 const BACKDROP = '#0a1019' // the picture's own dark, until it has loaded
 // What stays in view when the window's shape cuts some of the picture off: the ring, whose
 // far side reaches the picture's right edge.

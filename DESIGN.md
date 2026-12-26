@@ -149,6 +149,13 @@ stateDiagram-v2
 ### Match settings
 Chosen in Match setup (Play vs bots) or by the host in the online room ("Match settings"). Beside Match setup's rows, the chosen map's floor plan fills the right side with every gun labelled on the pad it sits on (owner's pick, 2026-12-08); the map is chosen on its row like every other setting. Settings are remembered per mode, so switching mode and back loses nothing. Options are `TUNING.options`, defaults in bold. The Map row offers only the maps marked for the mode, each with its players ("Atrium · 6–8 players"), and the Teams row only the sizes the map is marked for; the line above the rows says everything the chosen map is marked for. Changing mode keeps your map if it plays the new mode, and otherwise turns to the one laid out for it.
 
+**Presets** (`src/screens/presets.js`) are tabs over the rows: X (R on a keyboard) steps through them, or click or tap one. A preset sets every row but Bots, which stays yours. Changing any other row makes it Custom, starting from the preset; going back to Custom from an unchanged preset brings your own setup back. The tab is remembered.
+
+| Preset | Mode | Map | Teams | To win | Clock | Respawn |
+|---|---|---|---|---|---|---|
+| Quick Breakout | Breakout | Bastion | 2 v 2 | 3 rounds | 1:30 a round | (none) |
+| TDM Warm-up | Team Deathmatch | Atrium | 4 v 4 | 25 kills | 5:00 | 3 s |
+
 | Setting | Breakout | Team Deathmatch |
 |---|---|---|
 | Map | **Bastion**, Atrium | **Atrium** |
@@ -439,6 +446,9 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - Unreleased:
   - **Text size reaches the match results** (issue #32): the labels, team scores, player rows and medal names grow with it. At the larger sizes the columns close up and four or more medals go in two rows with their names beside them. A long name shrinks to fit and is never cut. Normal looks as it did.
   - **Hold or toggle for crouch, zoom and keyboard sprint** (the part of issue #10 that doesn't need the kit): three rows on the Controls page, all on Hold as before; crouch and zoom apply to every device. A toggle lets go by itself when you die, respawn or a round starts. A toggled crouch also ends when you jump, sprint or slide; a toggled zoom ends when you sprint, swap guns or take a hit. Two quick presses are the Longshot's second level. Remapping still waits on the kit.
+  - **Reticle size and outline** (issue #35; owner, 2026-12-26, option B of the canvas "Livefire: reticle, presets and drills options"): Controls opens a **Reticle** page: Size (Normal, Large 1.35×, Extra large 1.7×), Outline (Normal, Strong) and Reset, beside all six guns' reticles on a bright wall and in a dark corner. It covers the melee chevrons, the hit markers and the scopes too. Only the drawing changes: spread, aim assist and where shots go do not. Normal looks as it did.
+  - **Match presets** (issue #34; owner, same day, option C): Quick Breakout, TDM Warm-up and Custom are tabs above Match setup and the online room's Match settings ([Match settings](#match-settings)). The room now also shows everyone the clock and the respawn wait.
+  - **Shooting Range drills** (issue #31) are dropped for now (owner, same day: "Skip the drills for now").
 - 0.64.1 (owner, 2026-12-25: "The shooting range has double of some weapons, and doesn't have the pistol, fix that"):
   - **One of each gun on the Range,** in one row behind the firing line, each in front of its own lit frame: SMG, Sidearm, Carbine, then Scattergun, Longshot, Hammer, with the middle clear to walk out. The pads were mirrored north to south, so every gun but the Longshot was there twice, and the SMG's and Sidearm's were behind the start, where they were missed. The rest of the Range is still mirrored.
   - As everywhere, a pad offers a gun only when you aren't carrying it.

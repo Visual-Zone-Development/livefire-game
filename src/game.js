@@ -21,7 +21,7 @@ import { createSettings } from './save.js'
 import { createLobby } from './lobby.js'
 import { createNet } from './net.js'
 import { LobbyScreen } from './screens/lobby-screen.js'
-import { createMenus, resultsMenu, setupColumn } from './screens/menus.js'
+import { createMenus, resetReticle, resultsMenu, setupColumn } from './screens/menus.js'
 import { moveGraphicsToQuality } from './screens/saved-settings.js'
 import { MatchSetup } from './screens/match-setup.js'
 import { updateOptions } from './screens/menu-layout.js'
@@ -75,7 +75,7 @@ const settings = createSettings(ID, phone ? { quality: 'low' } : {})
 // Relay became the default map in 0.9.0: move a saved choice over once, then leave it to the player.
 if (settings.data.mapSet !== 2) Object.assign(settings.data, { map: DEFAULT_MAP, mapSet: 2 })
 settings.data.map = matchMap(settings.data.map) // a saved map that's hidden now (Relay, Grid) becomes Bastion
-const DEFAULTS = { look: 5, lookY: 5, invert: false, sprintToggle: true, keySprintToggle: false, crouchToggle: false, zoomToggle: false, aimAssist: true, rumble: true, fov: TUNING.look.fov, faceButtons: 'auto', ...PAD_DEFAULTS }
+const DEFAULTS = { look: 5, lookY: 5, invert: false, sprintToggle: true, keySprintToggle: false, crouchToggle: false, zoomToggle: false, reticleSize: 'normal', reticleOutline: 'normal', aimAssist: true, rumble: true, fov: TUNING.look.fov, faceButtons: 'auto', ...PAD_DEFAULTS }
 for (const [key, value] of Object.entries(DEFAULTS)) settings.data[key] ??= value
 // The Controller page's Swap A/B and X/Y: on Auto, input.js asks which button is A on a controller that could have it either way.
 if (!['auto', 'on', 'off'].includes(settings.data.faceButtons)) settings.data.faceButtons = 'auto'
@@ -336,7 +336,7 @@ function updateScreen(dt) {
         settings.save?.()
         state.screen = 'settings'
         menus.settingsScreen.menu.select('controls')
-      } else if (choice === 'controller') state.screen = 'controller'
+      } else if (choice === 'controller' || choice === 'reticle') state.screen = choice
       break
     }
     case 'controller':
@@ -346,6 +346,16 @@ function updateScreen(dt) {
         menus.controls.select('controller')
       }
       break
+    case 'reticle': {
+      const choice = menus.reticle.update(input, dt)
+      if (choice === 'reset') resetReticle(menus.reticle)
+      if (choice === 'back') {
+        settings.save?.()
+        state.screen = 'controls'
+        menus.controls.select('reticle')
+      }
+      break
+    }
     case 'lobby': {
       if (input.pressed('menu')) {
         pause()
@@ -383,7 +393,7 @@ function inMatch() {
   if (!match.session) return false
   const s = state.screen
   const overMatch = (s === 'paused' || (s === 'howto' && state.howToFrom === 'paused')) && state.resumeTo === 'playing'
-  return s === 'playing' || s === 'results' || overMatch || (['settings', 'controls', 'controller'].includes(s) && state.from === 'paused')
+  return s === 'playing' || s === 'results' || overMatch || (['settings', 'controls', 'reticle', 'controller'].includes(s) && state.from === 'paused')
 }
 
 function drawWorld(dt, elapsed) {

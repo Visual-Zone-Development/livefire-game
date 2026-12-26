@@ -13,6 +13,7 @@ const help = {
   lookY: 'Adjust how fast you look up and down with the mouse or keyboard.',
   fov: 'A wider view shows more of the arena and makes distant targets appear smaller.',
   invert: 'Reverse the vertical direction of your aim.',
+  reticle: 'Make the reticle larger or give it a darker outline, and see it on light and dark.',
   controller: 'Fine-tune stick response, aim assist and button layout.',
   padLook: 'Adjust horizontal aim speed on the right stick.',
   padLookY: 'Adjust vertical aim speed on the right stick.',

@@ -32,6 +32,31 @@ export function shade(ctx, W, H, title) {
   ctx.fillRect(0, 0, W, H)
 }
 
+/** A strip of tabs [{ id, label, x, y, w, h }]: the current one white over a straight accent edge. */
+export function drawTabs(ctx, tabs, current) {
+  ctx.save()
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.letterSpacing = '0px'
+  ctx.font = font(700, 23)
+  for (const t of tabs) {
+    const on = t.id === current
+    ctx.fillStyle = on ? UI.ink : 'rgba(8,14,24,0.8)'
+    ctx.fillRect(t.x, t.y, t.w, t.h)
+    if (on) {
+      ctx.fillStyle = UI.accent
+      ctx.fillRect(t.x, t.y + t.h - 4, t.w, 4)
+    } else {
+      ctx.strokeStyle = UI.line
+      ctx.lineWidth = 1.5
+      ctx.strokeRect(t.x + 0.75, t.y + 0.75, t.w - 1.5, t.h - 1.5)
+    }
+    ctx.fillStyle = on ? UI.dark : UI.ink
+    ctx.fillText(t.label, t.x + t.w / 2, t.y + t.h / 2, t.w - 20)
+  }
+  ctx.restore()
+}
+
 /** A frosted-glass panel with its top-right corner cut. */
 export function panel(ctx, x, y, w, h, { fill = UI.glass, cut = 22 } = {}) {
   ctx.save()
