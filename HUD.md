@@ -56,6 +56,11 @@ The HUD uses a minimum 1280 × 800 drawing space and expands to fit the window. 
   - **It gives way to a grenade warning:** if one ahead of you would share its space, the popup moves to the left of the warnings and stays there until it ends. It is drawn under the sight, the damage arcs and the warnings, follows the text size up to 1.25×, and the "ONE ENEMY REMAINING" banner sits below it.
 
   ![Each medal's popup in a match](concept/hud/medal-popups.webp)
+- **Team Deathmatch milestones** (`src/hud/milestone.js`, when in `src/match/milestones.js`; owner's pick, 2026-12-26, option B of the canvas's "Team Deathmatch cues" page): a short line just above the score, on a band that fades at both ends, with a box round the number it is about.
+  - **A team is 5 kills from the limit:** "YOUR TEAM · 5 TO WIN" or "ENEMY TEAM · 5 TO WIN", in that team's colour, with its bar and kills boxed. The count follows the score while the line shows. Once per team.
+  - **The final minute:** "ONE MINUTE LEFT" in amber, with the clock boxed. Once.
+  - **One at a time,** 3 seconds each; the clock's goes first. The match ending drops them, a paused practice match holds them, and joining late skips what already happened.
+  - While you're down the line sits above the respawn band. It gives way to the full scoreboard with the score. Reduced shake skips its opening.
 - **Kill feed** (`src/hud/feed.js`, sizes in `FEED`; owner's pick, 2026-12-25: "two halves; gun, then a sight; your lines: accent outline; slide"): top right, starting 93 px down, under the pause button; 4 lines at most, newest last.
   - **Two halves:** a leaning plate with the killer's half filled in their team's colour, their name in white, and the rest dark: the weapon's silhouette (the medal's grenade or fist for a frag or a punch), a sight after it for a headshot, and the victim in their team's colour. The weapon stays between the names (owner's pick, 2026-12-06).
   - **No killer** (your own grenade, or a player who has left): the dark half alone, with the weapon and the victim.

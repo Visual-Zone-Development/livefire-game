@@ -118,6 +118,9 @@ export function spectatingTitle({ watching, matesAlive, killer = null }) {
   return killer ? `KILLED BY ${killer}` : "YOU'RE DOWN"
 }
 
+/** The top of the band you see while you're down: it grows for the respawn wait and the switch hint. */
+export const spectatingTop = (s) => H - MIN_H + 684 - (s.seconds != null ? 72 : 0) - (s.hint ? 40 : 0) - 54
+
 export function drawSpectating(ctx, d) {
   const s = d.spectating
   ctx.save()
@@ -131,7 +134,7 @@ export function drawSpectating(ctx, d) {
   ctx.translate(0, H - MIN_H)
   const countdown = s.seconds != null
   const ts = Math.min(d.ts ?? 1, 1.25)
-  const top = 684 - (countdown ? 72 : 0) - (s.hint ? 40 : 0) - 54
+  const top = spectatingTop(s) - (H - MIN_H)
   ctx.fillRect(0, top, W, 698 - top)
   if (countdown) {
     const label = s.seconds > 0 ? `RESPAWN IN ${s.seconds}` : 'RESPAWNING'

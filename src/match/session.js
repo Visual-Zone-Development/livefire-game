@@ -137,6 +137,7 @@ export class MatchSession {
     const practicePaused = state.mode !== 'online' && state.screen !== 'playing'
     if (this.sim && this.session?.isHost && !practicePaused) this.sim.update(dt)
     this.session?.update?.()
+    if (!practicePaused) this.game.feedback.milestones.update(this.view?.m, dt)
   }
 
   #useLocalSession() {
