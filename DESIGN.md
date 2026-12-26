@@ -443,7 +443,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
-- Unreleased:
+- 0.65.0:
   - **Text size reaches the match results** (issue #32): the labels, team scores, player rows and medal names grow with it. At the larger sizes the columns close up and four or more medals go in two rows with their names beside them. A long name shrinks to fit and is never cut. Normal looks as it did.
   - **Hold or toggle for crouch, zoom and keyboard sprint** (the part of issue #10 that doesn't need the kit): three rows on the Controls page, all on Hold as before; crouch and zoom apply to every device. A toggle lets go by itself when you die, respawn or a round starts. A toggled crouch also ends when you jump, sprint or slide; a toggled zoom ends when you sprint, swap guns or take a hit. Two quick presses are the Longshot's second level. Remapping still waits on the kit.
   - **Reticle size and outline** (issue #35; owner, 2026-12-26, option B of the canvas "Livefire: reticle, presets and drills options"): Controls opens a **Reticle** page: Size (Normal, Large 1.35×, Extra large 1.7×), Outline (Normal, Strong) and Reset, beside all six guns' reticles on a bright wall and in a dark corner. It covers the melee chevrons, the hit markers and the scopes too. Only the drawing changes: spread, aim assist and where shots go do not. Normal looks as it did.
