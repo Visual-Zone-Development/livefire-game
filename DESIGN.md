@@ -443,6 +443,8 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- Unreleased:
+  - **Other soldiers crouch-walk backwards without sliding** (issue #42): the legs could not turn far enough to face a backwards move, so the feet walked sideways while the body went back, slipping up to 4.4 m/s. Past 105° from the aim the legs now face the other way and the crouch walk plays in reverse; the slip is at most 0.3 m/s in all eight directions, and a test measures it standing, crouched and sprinting. Only how others are drawn: nothing about movement changed.
 - 0.66.0:
   - **Team Deathmatch says when it is nearly over** (the on-screen part of issue #38; owner, 2026-12-26: "Cues B"): a line by the score when either team is 5 kills from the limit, and at one minute left ([HUD.md](HUD.md)). The countdown already names the mode and its kill goal, so the start has no new line. No announcer lines yet: recording them costs money.
 - 0.65.0:

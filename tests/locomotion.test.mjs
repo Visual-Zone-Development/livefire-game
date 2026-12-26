@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { TUNING } from '../src/core/tuning.js'
 import { JumpPose, gait, turnToward, GAIT, chestBlade, BLADE, Legs, bodyLean } from '../src/render/locomotion.js'
 
 const file = JSON.parse(readFileSync(new URL('../assets/models/strides.json', import.meta.url), 'utf8'))
@@ -321,4 +322,53 @@ test('small aim corrections during a backpedal keep the same leading leg', () =>
   const start = step(1)
   for (let i = 0; i < 30; i++) assert.equal(step(i % 2 ? 0.2 : -0.2).clip, start.clip)
   assert.notEqual(step(-3).clip, start.clip)
+})
+
+/** How fast a planted foot slides over the floor (m/s): the body's velocity less the clip's own. */
+function slip({ vx, vz, clip, rate, legYaw }) {
+  const along = rate * strides[clip], way = legYaw + (dirs[clip] * Math.PI) / 180
+  return Math.hypot(vx - along * Math.sin(way), vz - along * Math.cos(way))
+}
+
+test('feet do not slide in any of the eight directions, at a walk, crouched, or sprinting forward', () => {
+  const { walk, crouchSpeed, sprint } = TUNING.move
+  for (const [speed, how, ways] of [[walk, {}, 8], [crouchSpeed, { crouch: true }, 8], [sprint, { sprint: true }, 2]]) {
+    for (let i = 0; i < ways; i++) {
+      const a = (i * Math.PI) / 4, v = { vx: speed * Math.sin(a), vz: speed * Math.cos(a) }
+      const g = gait({ ...v, aimYaw: 0, ...how }, strides, dirs)
+      assert.ok(slip({ ...v, ...g }) <= 0.35, `${JSON.stringify(how)} at ${i * 45} degrees slides ${slip({ ...v, ...g }).toFixed(2)} m/s`)
+      assert.ok(Math.abs(g.twist) <= GAIT.maxTwist + 1e-9 && close(Math.sin(g.legYaw + g.twist), 0), 'the chest still faces the aim')
+    }
+  }
+})
+
+test('crouch-walking backwards plays the walk in reverse with the legs facing the aim', () => {
+  const g = gait({ vz: -3, crouch: true }, strides, dirs)
+  assert.equal(g.clip, GAIT.clips.crouch)
+  assert.ok(g.rate < 0 && close(g.twist, 0))
+  assert.ok(gait({ vz: 3, crouch: true }, strides, dirs).rate > 0)
+  assert.ok(gait({ vz: -3 }, strides, dirs).rate > 0, 'standing, a backpedal has its own clip')
+})
+
+test('a crouched sideways walk that wavers never flicks the legs round', () => {
+  for (const from of [0, Math.PI]) {
+    const legs = new Legs()
+    legs.place(0)
+    const step = (a) => legs.step({ vx: 3 * Math.sin(a), vz: 3 * Math.cos(a), crouch: true }, 1 / 60, strides, dirs)
+    for (let i = 0; i < 60; i++) step(from)
+    const way = Math.sign(step(Math.PI / 2).rate)
+    for (let i = 0; i < 60; i++) assert.equal(Math.sign(step(Math.PI / 2 + (i % 2 ? 0.2 : -0.2)).rate), way)
+  }
+})
+
+test('standing up, or stopping, ends the reversed walk', () => {
+  const legs = new Legs()
+  legs.place(0)
+  legs.step({ vz: -3, crouch: true }, 1 / 60, strides, dirs)
+  assert.ok(legs.reverse)
+  assert.ok(legs.step({ vz: -3 }, 1 / 60, strides, dirs).rate > 0)
+  assert.ok(!legs.reverse)
+  legs.step({ vz: -3, crouch: true }, 1 / 60, strides, dirs)
+  assert.equal(legs.step({ crouch: true }, 1 / 60, strides, dirs).rate, 0)
+  assert.ok(!legs.reverse)
 })
