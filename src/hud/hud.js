@@ -4,6 +4,7 @@ import { drawTracker } from './tracker.js'
 import { CX, H, HUD, font, slant, text } from './canvas.js'
 import { drawFeed } from './feed.js'
 import { drawMarkers } from './markers.js'
+import { drawMilestone } from './milestone.js'
 import { drawNadeWarnings } from './nade-warn.js'
 import { drawNotice } from './notice.js'
 import { drawCrosshair } from './reticles.js'
@@ -31,6 +32,7 @@ export function drawHud(ctx, d) {
   }
   ctx.restore()
   ctx.save()
+  if (!d.roster) drawMilestone(ctx, d) // gives way with the score it points at
   if (!d.roster) drawNotice(ctx, d) // under the sight, the damage arcs and the grenade warnings
   if (d.me?.al) {
     drawCrosshair(ctx, d)

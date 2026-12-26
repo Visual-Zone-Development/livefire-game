@@ -85,6 +85,7 @@ export function drawMatchHud(game) {
     nades,
     elimination: feedback.elimination,
     feed: feedback.feed,
+    milestone: feedback.milestones.now,
     markers: markers(game, v),
     contacts: live ? feedback.tracker.update(v.p, String(match.myId), player.body, game.time) : null,
     location: m.range ? 'RANGE' : (MAP_NAMES[m.map] ?? m.map ?? '').toUpperCase(),

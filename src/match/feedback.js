@@ -4,6 +4,7 @@
 
 import { MotionTracker } from '../hud/tracker.js'
 import { HitPredictor } from './hit-predict.js'
+import { Milestones } from './milestones.js'
 
 /** Which hit marker wins when several land at once (a Scattergun blast). */
 export const MARKER_RANK = { shield: 1, health: 2, pop: 3, kill: 4 }
@@ -36,6 +37,7 @@ export class Feedback {
     this.multiCue = 0
     this.feed = [] // kill feed lines: { by, to, byTeam, toTeam, head, code, mine, t }
     this.splash = null // a full-screen moment: { kind, t, ... }
+    this.milestones = new Milestones() // Team Deathmatch's calls by the score (MatchSession updates it, so a paused match holds them)
     this.sway = [0, 0] // the HUD's lag behind fast turns (px)
     this.killer = null // { id, name, t }: who killed you, marked for a few seconds
     this.kick = 0 // camera shake, 0..1
