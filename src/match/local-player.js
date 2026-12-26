@@ -3,6 +3,7 @@
 //
 //   game.player.update(dt)   once a frame while playing: look, move, melee, zoom, guns, grenade, report
 //   game.player.zoom         the zoom in use (1 = none)
+import { Latch } from './latch.js'
 import { TUNING, AIM, FEEL } from '../core/tuning.js'
 import { clamp, clamp01 } from '../core/math.js'
 import { Body } from '../core/body.js'
@@ -46,12 +47,16 @@ export class LocalPlayer {
     this.life = 0 // the life you're playing, echoed to the host (wire.js lf)
     this.shotsFired = 0 // your fire counter (every copy plays a shot when it rises)
     this.sprintOn = false
+    this.crouching = new Latch() // hold or toggle, as set on the Controls page
     // zoom
+    this.zooming = new Latch()
+    this.zoomOnT = 9 // seconds since you zoomed in
     this.zoomHeld = false
     this.zoomBlocked = false // damage knocks you out of zoom until you press it again
     this.zoomStep = 1 // the Longshot's level (1: 5x, 2: 10x)
     this.zoomWas = false
     this.zoomOffT = 9
+    this.zoomDeeper = false // this frame's press asked for the second level
     this.adsT = 0 // 0..1 eased toward zoomed, for the gun and the scope's dim
     // guns
     this.holdX = 0 // seconds Reload has been held (a hold takes a pickup)
@@ -121,6 +126,13 @@ export class LocalPlayer {
     this.shove[1] -= S.yaw * k * side
   }
 
+  /** Stand up and lower the gun: whatever was toggled on doesn't outlive a life or a round. */
+  #letGo() {
+    this.crouching.release()
+    this.zooming.release()
+    this.zoomHeld = false
+  }
+
   /** Took a hit (from MatchEvents): the recharge waits again, and you drop out of zoom. */
   wasHit() {
     this.lastHit = 0
@@ -160,7 +172,7 @@ export class LocalPlayer {
     this.life = lf
     this.sprintOn = false
     this.spectate = 0
-    this.zoomHeld = false
+    this.#letGo()
     this.zoomBlocked = false
     this.meleeT = -1
     this.nadeT = 0
@@ -303,23 +315,47 @@ export class LocalPlayer {
   /** Alive in a live round: everything you can do. */
   #act(dt, mine) {
     const { input, settings, controls, match } = this.game
-    // Hold Shift on a keyboard. A controller sprint toggles off on stopping, aiming or firing.
-    if (input.mode === 'gamepad' && settings.data.sprintToggle) {
+    // Hold or toggle, a choice each for keyboard and controller. A toggled sprint ends on stopping, aiming or firing.
+    if (input.mode === 'gamepad' ? settings.data.sprintToggle : settings.data.keySprintToggle) {
       if (input.pressed('ls')) this.sprintOn = !this.sprintOn
       if (-input.y < 0.3) this.sprintOn = false
     } else this.sprintOn = input.held('ls')
 
+    this.#latches()
     const lunge = this.#melee(dt)
     const swinging = this.meleeT >= 0 && this.meleeT < TUNING.melee.swing
     const trigger = (input.held('rt') || controls.fire) && !swinging
     // Pulling the optic up must release a latched sprint in the same step.
-    const aiming = (input.held('lt') || controls.zoom) && !this.zoomBlocked && this.arsenal.current.def.zoom > 1
+    const aiming = this.zooming.on && !this.zoomBlocked && this.arsenal.current.def.zoom > 1
     if (trigger || aiming) this.sprintOn = false
     this.#move(dt, { lunge, firing: trigger })
     this.#updateZoom(dt)
     this.#guns(dt, trigger, swinging)
     this.#grenade(input, mine)
     this.#recharge(dt, mine)
+  }
+
+  /**
+   * Crouch and zoom, held or toggled. A toggle lets go by itself when you do what it would stop:
+   * sprinting ends both and a jump (or a slide, in #move) ends the crouch.
+   */
+  #latches() {
+    const { input, settings: { data }, controls } = this.game
+    const running = input.pressed('ls')
+    if (data.crouchToggle && (running || input.pressed('a'))) this.crouching.release()
+    this.crouching.tick(input.held('b'), data.crouchToggle)
+
+    const { zooming } = this
+    // A hit knocks you out of zoom until the next press.
+    if (data.zoomToggle && (running || this.zoomBlocked)) {
+      zooming.release()
+      this.zoomBlocked = false
+    }
+    const was = zooming.on
+    zooming.tick(input.held('lt') || controls.zoom, data.zoomToggle)
+    // A second press straight after the first is the Longshot's second level, as a double tap is when held.
+    this.zoomDeeper = data.zoomToggle && was && zooming.pressed && this.zoomStep === 1 && this.zoomOnT < ZOOM_TAP && !!this.arsenal.current.def.zoom2
+    if (this.zoomDeeper) zooming.on = true
   }
 
   /**
@@ -360,7 +396,7 @@ export class LocalPlayer {
   /** Dead, or the round isn't live: stand still (or spectate). */
   #idle(alive, live) {
     const { input } = this.game
-    this.zoomHeld = false
+    this.#letGo()
     if (this.nadeHeld) {
       // a grenade you hadn't let go of stays on your belt
       this.nadeHeld = false
@@ -407,13 +443,13 @@ export class LocalPlayer {
   }
 
   #move(dt, { lunge, firing }) {
-    const { input, sound, match } = this.game
+    const { input, sound, match, settings } = this.game
     const b = this.body
     b.step({
       mx: input.x,
       mz: -input.y,
       sprint: this.sprintOn,
-      crouch: input.held('b'),
+      crouch: this.crouching.on,
       crouchPressed: input.pressed('b'),
       jump: input.pressed('a'),
       jumpHeld: input.held('a'),
@@ -422,7 +458,10 @@ export class LocalPlayer {
     }, dt, match.map)
     const ev = b.events
     if (ev.jumped || ev.clambered) sound.play('jump', { own: true })
-    if (ev.slid) sound.play('slide', { own: true })
+    if (ev.slid) {
+      sound.play('slide', { own: true })
+      if (settings.data.crouchToggle) this.crouching.release() // the slide ends on your feet
+    }
     if (ev.landed) {
       sound.play('land', { own: true, hard: ev.landed > 10 })
       this.landedNow = ev.landed
@@ -445,14 +484,16 @@ export class LocalPlayer {
 
   /**
    * Zoom (right mouse, LT, K): damage knocks you out until you press it again. The Longshot: let go
-   * and zoom again within ZOOM_TAP seconds for its second level (10x).
+   * and zoom again within ZOOM_TAP seconds for its second level (10x). Toggled, that's two quick presses.
    */
   #updateZoom(dt) {
-    const { input, controls, sound } = this.game
+    const { sound } = this.game
     const zoomLevel = this.zoom
-    const held = input.held('lt') || controls.zoom
+    const held = this.zooming.on
     if (!held) this.zoomBlocked = false
     if (held && !this.zoomWas) this.zoomStep = this.zoomStep === 1 && this.zoomOffT < ZOOM_TAP ? 2 : 1
+    if (this.zoomDeeper) this.zoomStep = 2
+    this.zoomOnT = held && this.zoomWas ? this.zoomOnT + dt : 0
     this.zoomOffT = held ? 0 : this.zoomOffT + dt
     this.zoomWas = held
     this.zoomHeld = held && !this.body.sprinting
@@ -463,7 +504,7 @@ export class LocalPlayer {
 
   /** Pick up (hold Reload at a pad or over a dropped gun), reload (tap it), swap, and fire. */
   #guns(dt, trigger, swinging) {
-    const { input, controls, sound, match } = this.game
+    const { input, controls, sound, match, settings } = this.game
     const near = this.nearPickup()
     let reload = false
     if (input.held('x')) {
@@ -487,6 +528,7 @@ export class LocalPlayer {
     if (before !== this.arsenal.current) {
       this.bloom = 0
       this.zoomStep = 1
+      if (settings.data.zoomToggle) this.zooming.release()
       sound.play('swap')
     }
     if (this.arsenal.current.reloading && hadMag === before.mag && reload) sound.play('reload', {})

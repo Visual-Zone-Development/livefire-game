@@ -168,9 +168,9 @@ Fast and fluid, with Halo's weight in the air. These are starting values, kept i
 | Move | Spec |
 |---|---|
 | Walk | 7.45 m/s, 125 m/s² acceleration and 180 m/s² braking (about 101 ms to reverse at full speed) |
-| Sprint | 9.1 m/s (1.22× walk). Toggle or hold, set in Settings. Firing or using a scope cancels a sprint. Sprint holds your shield recharge and widens the view by up to 8° through a running jump. How it looks and sounds from inside: [First-person sprint](#first-person-sprint). |
+| Sprint | 9.1 m/s (1.22× walk). Toggle or hold, set in Settings for controller and keyboard apart. Firing or using a scope cancels a sprint. Sprint holds your shield recharge and widens the view by up to 8° through a running jump. How it looks and sounds from inside: [First-person sprint](#first-person-sprint). |
 | Jump | about 1.4 m high, a floaty Halo arc (gravity 16 m/s², about 0.84 s in the air), with stronger lateral steering and retained sprint momentum. Players can jump for 75 ms after walking off a ledge or queue a jump 100 ms before landing. Grenades and ragdolls fall at 22 m/s² |
-| Crouch | 3.2 m/s, lower profile, steadier aim |
+| Crouch | 3.2 m/s, lower profile, steadier aim. Hold or toggle, set in Settings; a toggled crouch ends on a jump, a sprint or a slide (`src/match/latch.js`) |
 | Slide | crouch while sprinting, or within 0.35 s of letting go of sprint: a boost to about 12.5 m/s that decays over about 0.8 s. You can shoot, and you can jump out of it. 1 s cooldown. Holding crouch from the final 120 ms of a fast jump queues a landing slide. The view widens by up to 11° and eases back as speed drops. |
 | Clamber | jump at a ledge up to 2.2 m above your feet to pull up onto it in 0.3 s |
 | Zoom | no aim-down-sights slowdown. Every gun but the SMG and Scattergun zooms (Sidearm 2×, Carbine 2×, Longshot 5×; let go and zoom again within 0.3 s for 10×). The gun rises to your eye. Damage knocks you out of zoom |
@@ -392,7 +392,7 @@ Sample-based, spatial and adaptive. The full spec, with an event table, is in [S
 **Phase 2 (after the first release)**
 - **Weapons:** the Lance (its map to be chosen, now Circuit is hidden), then the five guns rebuilt to the Hammer's standard ([Coming](#coming-two-more-power-weapons-not-built-yet)).
 - **Sound:** music (#33) and Team Deathmatch's announcer lines (they cost money: the owner's go-ahead first).
-- **Options:** remapping and hold or toggle (#34), colour-blind team colours (#35).
+- **Options:** remapping (#10), colour-blind team colours (#35).
 - **More:** medals for standout kills (#37), a fixed time step (#36), Relay and Grid back in the map list, the third-person animation upgrades (#18, #24) and the concept's soldier and guns (#16, #19, #20).
 
 **Stretch**
@@ -438,6 +438,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 ## Changelog
 - Unreleased:
   - **Text size reaches the match results** (issue #32): the labels, team scores, player rows and medal names grow with it. At the larger sizes the columns close up and four or more medals go in two rows with their names beside them. A long name shrinks to fit and is never cut. Normal looks as it did.
+  - **Hold or toggle for crouch, zoom and keyboard sprint** (the part of issue #10 that doesn't need the kit): three rows on the Controls page, all on Hold as before; crouch and zoom apply to every device. A toggle lets go by itself when you die, respawn or a round starts. A toggled crouch also ends when you jump, sprint or slide; a toggled zoom ends when you sprint, swap guns or take a hit. Two quick presses are the Longshot's second level. Remapping still waits on the kit.
 - 0.64.1 (owner, 2026-12-25: "The shooting range has double of some weapons, and doesn't have the pistol, fix that"):
   - **One of each gun on the Range,** in one row behind the firing line, each in front of its own lit frame: SMG, Sidearm, Carbine, then Scattergun, Longshot, Hammer, with the middle clear to walk out. The pads were mirrored north to south, so every gun but the Longshot was there twice, and the SMG's and Sidearm's were behind the start, where they were missed. The rest of the Range is still mirrored.
   - As everywhere, a pad offers a gun only when you aren't carrying it.

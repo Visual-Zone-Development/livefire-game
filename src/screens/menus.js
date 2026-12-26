@@ -96,12 +96,16 @@ export function createMenus({ settings, audio }) {
     }
   })
   const speed = (id, label, value = 5) => item({ id, label, type: 'range', value, min: 1, max: 10, step: 1, format: (v) => `${v}` })
+  const holdOrToggle = (id, label, value = false) => item({ id, label, type: 'choice', value, options: [{ value: true, label: 'Toggle' }, { value: false, label: 'Hold' }] })
   const controls = createMenu(
     [
       speed('look', 'Mouse / key look speed'),
       speed('lookY', 'Up and down speed'),
       item({ id: 'fov', label: 'Field of view', type: 'range', value: TUNING.look.fov, min: 65, max: 110, step: 1, format: (v) => `${v}°` }),
       item({ id: 'invert', label: 'Invert look', type: 'toggle', value: false }),
+      holdOrToggle('crouchToggle', 'Crouch'),
+      holdOrToggle('zoomToggle', 'Zoom'),
+      holdOrToggle('keySprintToggle', 'Keyboard sprint'), // a controller's own is on its page
       { id: 'controller', label: 'Controller' }, // opens the Controller page
       { id: 'back', label: 'Back' }
     ],
@@ -116,7 +120,7 @@ export function createMenus({ settings, audio }) {
       item({ id: 'padAccel', label: 'Look acceleration', type: 'choice', value: PAD_DEFAULTS.padAccel, options: [{ value: 'off', label: 'Off' }, { value: 'low', label: 'Low' }, { value: 'normal', label: 'Normal' }, { value: 'high', label: 'High' }] }),
       item({ id: 'deadzone', label: 'Stick dead zone', type: 'range', value: PAD_DEFAULTS.deadzone, min: 0, max: 25, step: 1, format: (v) => `${v}%` }),
       item({ id: 'aimAssist', label: 'Aim assist', type: 'toggle', value: true }),
-      item({ id: 'sprintToggle', label: 'Sprint', type: 'choice', value: true, options: [{ value: true, label: 'Toggle' }, { value: false, label: 'Hold' }] }),
+      holdOrToggle('sprintToggle', 'Sprint', true),
       item({ id: 'rumble', label: 'Rumble', type: 'toggle', value: true }),
       // Auto: input.js asks which button is A on a controller that could have it either way (an 8BitDo in its Switch mode).
       item({ id: 'faceButtons', label: 'Swap A/B and X/Y', type: 'choice', value: 'auto', options: [{ value: 'auto', label: 'Auto' }, { value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], onChange: (v) => input.setFaceButtons(v) }),

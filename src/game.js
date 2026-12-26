@@ -75,7 +75,7 @@ const settings = createSettings(ID, phone ? { quality: 'low' } : {})
 // Relay became the default map in 0.9.0: move a saved choice over once, then leave it to the player.
 if (settings.data.mapSet !== 2) Object.assign(settings.data, { map: DEFAULT_MAP, mapSet: 2 })
 settings.data.map = matchMap(settings.data.map) // a saved map that's hidden now (Relay, Grid) becomes Bastion
-const DEFAULTS = { look: 5, lookY: 5, invert: false, sprintToggle: true, aimAssist: true, rumble: true, fov: TUNING.look.fov, faceButtons: 'auto', ...PAD_DEFAULTS }
+const DEFAULTS = { look: 5, lookY: 5, invert: false, sprintToggle: true, keySprintToggle: false, crouchToggle: false, zoomToggle: false, aimAssist: true, rumble: true, fov: TUNING.look.fov, faceButtons: 'auto', ...PAD_DEFAULTS }
 for (const [key, value] of Object.entries(DEFAULTS)) settings.data[key] ??= value
 // The Controller page's Swap A/B and X/Y: on Auto, input.js asks which button is A on a controller that could have it either way.
 if (!['auto', 'on', 'off'].includes(settings.data.faceButtons)) settings.data.faceButtons = 'auto'
