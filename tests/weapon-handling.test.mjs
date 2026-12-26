@@ -27,7 +27,7 @@ test('draw time gates both swaps and pickups to the first ready frame', () => {
 })
 
 test('rapid fire starts firmly, settles and repeats after a pause', () => {
-  for (const code of ['smg', 'carbine']) {
+  for (const code of ['smg', 'carbine', 'anvil']) {
     const r = new Recoil()
     r.fire(code, -1)
     const first = [...r.velocity]
@@ -171,4 +171,53 @@ test('aiming a sidearm releases a latched sprint and footsteps keep pace with th
   assert.equal(player.sprintOn, false)
   assert.ok(steps.length > 5)
   steps.forEach((phase, i) => assert.ok(phase >= i && phase < i + 0.15))
+})
+
+/** Holds the trigger (or not) for so many seconds and returns the gun in hand. */
+function hold(a, seconds, trigger, fps = 60) {
+  for (let i = 0; i < Math.round(seconds * fps); i++) a.tick(1 / fps, { trigger, triggerPressed: trigger && i === 0 })
+  return a.current
+}
+
+test('the Anvil opens wide, tightens over a second of fire and loosens when you let go, at any frame rate', () => {
+  const { spread, settle } = WEAPONS.anvil
+  for (const fps of rates) {
+    const a = new Arsenal('anvil', 'smg')
+    assert.equal(a.current.spreadNow(), spread, 'wide on the first round')
+    const half = hold(a, settle.time / 2, true, fps).spreadNow()
+    assert.ok(Math.abs(half - (spread + settle.to) / 2) < 0.003, `half way at ${fps} fps: ${half}`)
+    assert.ok(Math.abs(hold(a, settle.time, true, fps).spreadNow() - settle.to) < 1e-9, 'and no tighter than its best')
+    assert.ok(Math.abs(hold(a, settle.rest + 0.3, false, fps).spreadNow() - spread) < 1e-9, 'wide again soon after')
+  }
+})
+
+test('putting the Anvil away loses what it had settled', () => {
+  const a = new Arsenal('anvil', 'smg')
+  hold(a, 2, true)
+  a.tick(1 / 60, { swap: true })
+  hold(a, 1, false)
+  a.tick(1 / 60, { swap: true })
+  assert.equal(a.current.code, 'anvil')
+  assert.equal(a.current.spreadNow(), WEAPONS.anvil.spread)
+})
+
+test('no other gun settles, slows you, or changes spread but by zooming', () => {
+  for (const [code, d] of Object.entries(WEAPONS)) {
+    if (code === 'anvil') continue
+    const w = hold(new Arsenal(code, code === 'smg' ? 'sidearm' : 'smg'), 0.5, true)
+    assert.equal(w.pace, 1, code)
+    assert.equal(w.spreadNow(true), d.spread, code)
+    assert.equal(w.spreadNow(false), d.pellets ? d.spread : d.hipSpread ?? d.spread, code)
+  }
+})
+
+test('firing the Anvil slows your walk without flickering between rounds, and only while it fires', () => {
+  const a = new Arsenal('anvil', 'smg')
+  assert.equal(a.current.pace, 1)
+  a.tick(1 / 60, { trigger: true })
+  for (let i = 0; i < 60; i++) {
+    a.tick(1 / 60, { trigger: true })
+    assert.equal(a.current.pace, WEAPONS.anvil.fireWalk, `frame ${i}`)
+  }
+  assert.equal(hold(a, 0.4, false).pace, 1)
 })

@@ -93,6 +93,8 @@ A gun's own reload is an entry in `FP_CLIPS` (`fp-clips.js`):
 - **Each beat lands on its motion.** `magOut` goes where the part starts to move, not after.
 - **A shove reads as a shove:** an open palm (`flat` about 0.6), a kick of the gun forward (`push` and `pitch`), then a small bounce of the hand (`off`).
 - **Show what changed:** ammo-driven parts (`rocketsShown`) leave as they're fired and come back with the fresh clip.
+- **The hand shows past its own cuff.** Reaching up to the top of the gun, the forearm covers the hand. Turn the wrist in (`turn` about `[-0.5, 0.9, 0.3]` on the Anvil's cover) and keep the gun low, then check which side of the part the hand is on.
+- **Spent and fresh look different.** Hide the rounds on the way out and show them on the way in, tied to the ammo (`beltShown`, the Ranger's `rounds` node), or it reads as the same magazine put back.
 - Check the yaw sign on screen: positive yaw turns the muzzle right, so the rear swings left.
 
 ## 4. Judge it: strips and the critic

@@ -34,7 +34,7 @@ Every shot is assembled at runtime from layers, so the same gun sounds right up 
 
 - **Variation:** each layer has **3–5 round-robin variations**, picked without repeating the last one, plus **±3% pitch** and **±1 dB** randomisation.
 - **Automatic fire:** the SMG uses a looped body layer while the trigger is held, with a separate tail on release. This avoids the machine-gun effect of the same sample repeated 15 times a second.
-- **Reloads:** each step (mag out, mag in, charge) is its own sound, timed to the animation (the beats are `RELOAD_BEATS` in `src/render/fpanim.js`, or a gun's own in `src/render/fp-clips.js`: the Hammer's clip handle clicks as it unlocks, the clip comes out and goes in, and the handle locks). A reload is audible to enemies within 10 m, which is a deliberate tell.
+- **Reloads:** each step (mag out, mag in, charge) is its own sound, timed to the animation (the beats are `RELOAD_BEATS` in `src/render/fpanim.js`, or a gun's own in `src/render/fp-clips.js`: the Hammer's clip handle clicks as it unlocks, the clip comes out and goes in, and the handle locks; the Anvil's cover latch clicks, the box comes out and goes in, and the cover claps shut). A reload is audible to enemies within 10 m, which is a deliberate tell.
 - **Empty:** a dry click.
 
 Each weapon's character:
@@ -44,6 +44,8 @@ Each weapon's character:
 | SMG | fast, papery, high-mid buzz | short |
 | Sidearm | a hand cannon: a hard high crack over a deep sub thump, with a long tail | medium-heavy |
 | Carbine | three tight, punchy cracks with a mid "thump" | medium, slapback |
+| Ranger | one hard, dry crack with a short thump under it: heavier than the Carbine, far short of the Longshot | long, thin |
+| Anvil | a heavy, slow chug, lower than the SMG's buzz | medium, low |
 | Scattergun | heavy boom, no pump after it (owner's call, 2026-11-20) | long, low |
 | Longshot | huge crack with an electric whine as it charges | very long, rolling |
 | Hammer | a launch, not a bang: the .50 slowed right down under the Saiga for the shove out of the tube, a deep thump, no crack. The rocket's flyby whoosh and its blast are the frag's explosion, larger (still to come: a whoosh of its own) | very long, low |
@@ -140,7 +142,7 @@ Priority runs from 1 (never cut) to 4 (cut first). The "Range" column is the max
 
 | Event | Layers / sound | Priority | Range | Bus |
 |---|---|---|---|---|
-| Fire SMG / Sidearm / Carbine / Scattergun / Longshot / Hammer | mech, body, sub (own), tail by distance, room | 1 own / 2 enemy | 80 (Longshot 150) | weapons |
+| Fire SMG / Sidearm / Carbine / Ranger / Anvil / Scattergun / Longshot / Hammer | mech, body, sub (own), tail by distance, room | 1 own / 2 enemy | 80 (Longshot 150) | weapons |
 | Distant gunfire (`shot`'s far tail, `FAR` in `events.js`) | past 25 m the close shot fades (by up to 60%) under a single shot recorded from mid distance with its echo, all distant by 45 m; at most one every 0.09 s; none for the Hammer | 2 | 200 | weapons |
 | Dry fire | click | 1 | 6 | weapons |
 | Reload (per step) | mag out, mag in, charge (the Hammer: unlock, clip out, clip in, lock) | 1 own / 3 enemy | 10 | weapons |

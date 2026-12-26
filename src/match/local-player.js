@@ -17,14 +17,15 @@ import { rowView, inputRow } from '../core/wire.js'
 import { pingAim } from '../core/pings.js'
 
 /** How much each shot blooms the reticle (decays over about half a second). */
-const BLOOM = { smg: 0.21, sidearm: 0.45, carbine: 0.25, scattergun: 0.9, longshot: 1, hammer: 1 }
+const BLOOM = { smg: 0.21, sidearm: 0.45, carbine: 0.25, ranger: 0.6, anvil: 0, scattergun: 0.9, longshot: 1, hammer: 1 }
 /** Controller rumble per shot: [strong motor, weak motor, ms]. */
 const RUMBLE = {
   smg: [0.08, 0.34, 30], sidearm: [0.48, 0.28, 65], carbine: [0.26, 0.42, 44],
+  ranger: [0.6, 0.36, 80], anvil: [0.3, 0.36, 40],
   scattergun: [0.92, 0.75, 115], longshot: [1, 0.44, 155], hammer: [0.94, 0.68, 215]
 }
 /** How much heavier each gun's muzzle flash and light are than the SMG's. */
-const HEAVY = { sidearm: 1.3, scattergun: 1.6, longshot: 1.8, hammer: 2.2 }
+const HEAVY = { sidearm: 1.3, ranger: 1.4, anvil: 1.25, scattergun: 1.6, longshot: 1.8, hammer: 2.2 }
 const ZOOM_TAP = 0.3 // seconds: let go and zoom again this fast for the Longshot's 10x
 const STRIDE = TUNING.move.stepLength
 
@@ -454,7 +455,8 @@ export class LocalPlayer {
       jump: input.pressed('a'),
       jumpHeld: input.held('a'),
       lunge,
-      firing
+      firing,
+      pace: this.arsenal.current.pace
     }, dt, match.map)
     const ev = b.events
     if (ev.jumped || ev.clambered) sound.play('jump', { own: true })
@@ -575,7 +577,7 @@ export class LocalPlayer {
       let wallEffects = 0
       const landed = new Map() // id → { dmg, n, head }
       for (let k = 0; k < (d.pellets ?? 1); k++) {
-        const spread = d.pellets ? d.spread : zoomLevel > 1 ? d.spread : d.hipSpread ?? d.spread
+        const spread = w.spreadNow(zoomLevel > 1)
         const scattered = spreadDir(aim, b.sprinting ? spread * TUNING.weapons.sprintSpread : spread)
         const dir = magnetize(eye, scattered, Math.min(d.range, assistRange(w.code, zoomLevel > 1)), targets, map, magnetAngle(w.code, zoomLevel > 1))
         const hit = traceShot(eye, dir, d.range, targets, map)

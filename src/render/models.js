@@ -45,6 +45,8 @@ const WEAPON_URLS = {
   smg: url('gun_smg.glb'),
   sidearm: url('gun_sidearm.glb'),
   carbine: url('gun_carbine.glb'),
+  ranger: url('gun_ranger.glb'),
+  anvil: url('gun_anvil.glb'),
   scattergun: url('gun_scattergun.glb'),
   longshot: url('gun_longshot.glb'),
   hammer: url('gun_hammer.glb')
@@ -52,7 +54,7 @@ const WEAPON_URLS = {
 const ARM_URLS = { right: url('fp_arm_right.glb'), left: url('fp_arm_left.glb') }
 
 /** Real lengths (metres) the Blender step scaled each gun to. */
-export const GUN_LENGTH = { smg: 0.62, sidearm: 0.3, carbine: 0.86, scattergun: 0.82, longshot: 1.3 }
+export const GUN_LENGTH = { smg: 0.62, sidearm: 0.3, carbine: 0.86, ranger: 1.13, anvil: 1.11, scattergun: 0.82, longshot: 1.3 }
 
 /**
  * Keep Meshy's PBR materials close to the matte concept art (the studio environment map in look.js
@@ -319,7 +321,7 @@ export class ModelLibrary {
         m.useRoughnessFromMetallicTextureGreen = true
         m.roughness = surface.roughness
       }
-      if (['smg', 'carbine', 'longshot'].includes(code) && m.name === 'glass') {
+      if (['smg', 'carbine', 'longshot', 'ranger', 'anvil'].includes(code) && m.name === 'glass') {
         m.alpha = 0.32
         m.transparencyMode = 2 // PBR alpha blend for sight lenses
       }

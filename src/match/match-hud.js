@@ -72,7 +72,8 @@ export function drawMatchHud(game) {
     ads: player.adsT, // 0..1, eased: the scope's dim fades in with the zoom
     code: w.code,
     look: reticleLook(settings.data), // the player's reticle size and outline
-    bloom: player.bloom,
+    // a gun that settles shows its real spread: open at rest, closing as you hold the trigger
+    bloom: player.arsenal.current.def.settle ? 1 - player.arsenal.current.held : player.bloom,
     onEnemy: under === 'enemy',
     onMate: under === 'mate',
     sprint: feedback.sprintK,

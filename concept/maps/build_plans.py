@@ -206,6 +206,9 @@ def bastion():
     for z0, z1 in ((2, 4), (-4, -2)):
         m.ramp(-34, -28, z0, z1, 0, U, '+x')  # a ramp up to the roof either side of the doorway, from the base side
     m.light(-26.1, -24.9, -0.6, 0.6, 2.65, 2.7, 'lamp')
+    # A Ranger on each post's roof (owner, 2026-12-26: "Build the Ranger ... on Bastion"): the two roofs look at
+    # each other down the centre line, 50 m apart over the Core deck, which is the range the gun is for
+    m.point(-25.25, 0, U, 'pad-ranger')
     # (Owner, 2026-12-25: the loose crates past the post, the low blocks either side of the underpass, the
     # short leg of the tunnel mouth's wall and the third low wall on the catwalk and on the tunnel roof
     # went: they hid nobody that another piece didn't, and were in the way.)
@@ -889,22 +892,22 @@ def firing_range():
     # Lights (owner's pick, 2026-12-25: "Blue hour, with the distance lines and lit gun frames"): a white
     # strip along the top of each side wall; a line across the floor and up both walls at 8, 20, 34 and
     # 44 m from the firing line, so you always know how far a target is; and lit frames on the wall
-    # behind the guns.
+    # behind the guns (eight of them since the Ranger and the Anvil, 2026-12-26: narrower, the same look).
     LINE = -20
     m.light(-27.9, 27.9, 11.94, 12, 5.2, 5.4, 'lamp')
     for d in (8, 20, 34, 44):
         x = LINE + d
         m.light(x - 0.1, x + 0.1, 11.94, 12, 0.3, 5.2, 'lamp')
         m.light(x - 0.05, x + 0.05, -11.9, 11.9, 0, 0.02, 'lamp')
-    for z0, z1 in ((1.45, 1.6), (4.4, 4.5), (7.4, 7.55), (10.4, 10.55)):
+    for z0, z1 in ((1.45, 1.6), (3.95, 4.05), (6.45, 6.55), (8.95, 9.05), (11.4, 11.55)):
         m.light(-28, -27.94, z0, z1, 0.3, 4, 'lamp')
-    m.light(-28, -27.94, 1.45, 10.55, 4, 4.15, 'lamp')
+    m.light(-28, -27.94, 1.45, 11.55, 4, 4.15, 'lamp')
 
     mirror_z(m)
     # One pad for every gun, never two of the same (owner, 2026-12-25: "has double of some weapons, and doesn't
     # have the pistol"), in one row behind the firing line, each in front of its own lit frame. Left to right as
     # you face the targets: the two you start with first. A new gun needs a place here (tests/range.test.mjs).
-    for z, gun in ((9, 'smg'), (6, 'sidearm'), (3, 'carbine'), (-3, 'scattergun'), (-6, 'longshot'), (-9, 'hammer')):
+    for z, gun in ((10.25, 'smg'), (7.75, 'sidearm'), (5.25, 'carbine'), (2.75, 'ranger'), (-2.75, 'anvil'), (-5.25, 'scattergun'), (-7.75, 'longshot'), (-10.25, 'hammer')):
         m.point(-23, z, 0, f'pad-{gun}')
     check_mirror(m, 'z', skip_points=('pad-',))
     return m
@@ -980,7 +983,7 @@ def svg(m):
     o.append(f'<text x="16" y="{ty}" font-size="26" font-weight="700" fill="#eef3f8">{m.name.upper()} · {m.w:g} × {m.d:g} m</text>')
     o.append(f'<text x="16" y="{ty + 26}" font-size="17" fill="#c3cad3">1 m grid (4 m bold) · numbers are top heights in m · dashed = mirror axis</text>')
     ty += 30
-    leg = [('#ff5a3c', 'Red spawn / goal'), ('#2f6bff', 'Blue spawn / goal'), ('#f6f3ea', 'Core'), ('#ffc845', 'Pad: C Carbine · S Scattergun · L Longshot · H Hammer'), ('#9fb1c4', 'Ramp (arrow climbs)')]
+    leg = [('#ff5a3c', 'Red spawn / goal'), ('#2f6bff', 'Blue spawn / goal'), ('#f6f3ea', 'Core'), ('#ffc845', 'Pad: C Carbine · R Ranger · A Anvil · S Scattergun · L Longshot · H Hammer'), ('#9fb1c4', 'Ramp (arrow climbs)')]
     if any(p['kind'] in START_GUN_MARKS for p in m.points):
         leg.insert(4, ('#ffc845', 'Pad for a starting gun: SM SMG · SD Sidearm'))
     if any(p['kind'] == 'respawn' for p in m.points):

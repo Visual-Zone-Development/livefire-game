@@ -8,6 +8,7 @@
 //             crouchPressed       crouch pressed this frame (starts a slide from a sprint)
 //             jump, jumpHeld      jump pressed this frame / held
 //             firing              trigger held: stops a sprint
+//             pace                × your ground speed (weapons.js Weapon.pace: a heavy gun under fire), 1 if left out
 //             lunge               { dist, dir: [x, z] } a melee lunge at someone (melee.js)
 //   body.push(vx, vy, vz)         a blast throws the body (velocity added; it slides or flies for a moment)
 //   body.events: { jumped, landed, slid, clambered } set for this step only
@@ -260,7 +261,7 @@ export class Body {
     const M = TUNING.move
     // Crouch (stay crouched while there's no room to stand).
     this.crouch = (!!c.crouch && this.ground) || (this.crouch && map.collides(this.x, this.y, this.z, TUNING.body.radius, TUNING.body.height))
-    const target = this.crouch ? M.crouchSpeed : this.sprinting ? M.sprint : M.walk
+    const target = (this.crouch ? M.crouchSpeed : this.sprinting ? M.sprint : M.walk) * (c.pace ?? 1)
     const tx = wx * target, tz = wz * target
     if (this.ground) {
       const ax = tx - this.vx, az = tz - this.vz

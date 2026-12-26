@@ -11,6 +11,8 @@ const GUN_SHAPES = {
   smg: { len: 0.5, h: 0.14, barrel: 0.12, mag: [0.06, 0.2], scope: 0.05 },
   sidearm: { len: 0.32, h: 0.13, barrel: 0.04, mag: [0.06, 0.12], scope: 0.06 },
   carbine: { len: 0.78, h: 0.14, barrel: 0.16, mag: [0.06, 0.18], scope: 0.09, band: true },
+  ranger: { len: 1.05, h: 0.13, barrel: 0.2, mag: [0.06, 0.14], scope: 0.11, band: true },
+  anvil: { len: 1.1, h: 0.17, barrel: 0.2, mag: [0.12, 0.15], scope: 0.06, band: true },
   scattergun: { len: 0.72, h: 0.2, barrel: 0.1, mag: [0.1, 0.08], scope: 0, band: true },
   longshot: { len: 1.25, h: 0.13, barrel: 0.35, mag: [0.07, 0.14], scope: 0.12, band: true, band2: true },
   hammer: { len: 1.05, h: 0.24, barrel: 0.06, mag: [0.12, 0.1], scope: 0.08, band: true, band2: true }

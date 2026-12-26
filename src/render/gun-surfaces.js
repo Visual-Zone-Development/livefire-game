@@ -4,6 +4,7 @@ export const surfaces = {
   gunmetal: { finish: 'brushed', roughness: 0.49, tint: [0.88, 0.98, 1.08] },
   steel: { finish: 'brushed', roughness: 0.39, tint: [1.17, 1.14, 1.08] },
   dark: { finish: 'brushed', roughness: 0.61, tint: [0.62, 0.68, 0.76] },
+  brass: { finish: 'brushed', roughness: 0.47 },
   olive: { finish: 'coated', roughness: 0.69, tint: [1.48, 1.38, 0.93] },
   polymer: { finish: 'moulded', roughness: 0.92 }
 }

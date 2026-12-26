@@ -52,6 +52,15 @@ test('sprinting covers more ground than walking', () => {
   assert.ok(sprint.z - walk.z > 1.5, `sprint ${sprint.z.toFixed(2)} vs walk ${walk.z.toFixed(2)}`)
 })
 
+test('a heavy gun under fire slows the walk by its pace, and the walk comes back after', () => {
+  const map = loadMap('bastion')
+  const body = new Body(-13.5, 0, -7, FORWARD_Z)
+  run(body, map, 0.6, { mz: 1, pace: 0.6 })
+  assert.ok(Math.abs(Math.hypot(body.vx, body.vz) - TUNING.move.walk * 0.6) < 0.05)
+  run(body, map, 0.6, { mz: 1 })
+  assert.ok(Math.abs(Math.hypot(body.vx, body.vz) - TUNING.move.walk) < 0.05)
+})
+
 test('a slide only starts from a sprint, boosts speed and then decays', () => {
   const map = loadMap('bastion')
   const walker = run(new Body(-13.5, 0, -7, FORWARD_Z), map, 0.5, { mz: 1 })

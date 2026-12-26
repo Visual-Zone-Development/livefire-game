@@ -5,6 +5,8 @@ export const muzzleProfiles = {
   smg:        { life: 0.046, width: 0.82, rgb: [1, 0.81, 0.48] },
   sidearm:    { life: 0.054, width: 0.94, rgb: [1, 0.92, 0.71] },
   carbine:    { life: 0.05,  width: 0.72, rgb: [1, 0.96, 0.85] },
+  ranger:     { life: 0.06,  width: 0.8,  rgb: [1, 0.95, 0.8] },
+  anvil:      { life: 0.05,  width: 1.02, rgb: [1, 0.78, 0.45] },
   scattergun: { life: 0.083, width: 1.24, rgb: [1, 0.65, 0.31] },
   longshot:   { life: 0.07,  width: 0.64, rgb: [0.88, 0.96, 1] },
   hammer:     { life: 0.095, width: 1.12, rgb: [1, 0.72, 0.4] }
@@ -189,6 +191,8 @@ export const discharge = {
   smg:        { back: 0.34, length: 0.023, diameter: 0.010, smoke: 0.11, opacity: 0.18 },
   sidearm:    { back: 0.15, length: 0.027, diameter: 0.012, smoke: 0.14, opacity: 0.25 },
   carbine:    { back: 0.53, length: 0.041, diameter: 0.011, smoke: 0.14, opacity: 0.19 },
+  ranger:     { back: 0.56, length: 0.048, diameter: 0.012, smoke: 0.17, opacity: 0.26 },
+  anvil:      { back: 0.62, length: 0.046, diameter: 0.012, smoke: 0.15, opacity: 0.2 },
   scattergun: { back: 0.47, length: 0.056, diameter: 0.019, smoke: 0.23, opacity: 0.38 },
   longshot:   { back: 0.86, length: 0.059, diameter: 0.014, smoke: 0.21, opacity: 0.34 }
 }

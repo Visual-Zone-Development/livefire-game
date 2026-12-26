@@ -7,7 +7,7 @@ globalThis.document ??= { addEventListener() {}, createElement: () => ({ getCont
 const { CX, CY, HUD } = await import('../src/hud/canvas.js')
 const { SIZES, drawCrosshair, drawReticle, reticleLook } = await import('../src/hud/reticles.js')
 const { WEAPONS } = await import('../src/core/tuning.js')
-const { previewBox, previewRows } = await import('../src/screens/reticle-preview.js')
+const { previewBox, previewRows, previewStep } = await import('../src/screens/reticle-preview.js')
 const { reticleReach } = await import('../src/hud/reticles.js')
 const { createMenus, resetReticle } = await import('../src/screens/menus.js')
 
@@ -104,19 +104,24 @@ test("the Longshot's scope keeps its cross in place, with thicker lines and an o
   assert.ok(scope(strong).some((k) => k.colour === strong.haloColour))
 })
 
-test('the preview fits all six guns at Extra large, without touching, on every window shape', () => {
+test('the preview fits every gun at Extra large, without touching each other or the labels, on every window shape', () => {
   for (const [w, h] of [[1280, 800], [1422, 800], [1867, 800], [1280, 960]]) {
     const box = previewBox(w, h)
     assert.ok(box.x >= 540 && box.x + box.w <= w - 80 && box.w >= 600)
     const rows = previewRows(box.y, box.h)
     assert.deepEqual(rows.map((r) => r.code).sort(), [...guns].sort())
-    let bottom = box.y + 40
-    for (const { code, y } of rows) {
-      const r = reticleReach(code)
-      assert.ok(y - r.up * SIZES.xl >= bottom - 0.01, `${code} at ${w}×${h}`)
-      bottom = y + r.down * SIZES.xl
+    const open = box.w / 2 - 62 // each half, less its side of the labels down the middle
+    const marks = rows.map(({ code, y, side }) => {
+      const r = reticleReach(code), x = open / 2 + side * previewStep(box.w)
+      return { code, y, left: x - r.side * SIZES.xl, right: x + r.side * SIZES.xl, top: y - r.up * SIZES.xl, bottom: y + r.down * SIZES.xl }
+    })
+    for (const [i, a] of marks.entries()) {
+      const what = `${a.code} at ${w}×${h}`
+      assert.ok(a.top >= box.y + 40 - 0.01 && a.bottom <= box.y + box.h + 0.01, `${what}: under the caption, inside the box`)
+      assert.ok(a.left >= 0 && a.right <= open, `${what}: clear of the edge and the labels`)
+      if (i) assert.ok(a.y - marks[i - 1].y >= 32, `${what}: its label is clear of the one above`)
+      for (const b of marks.slice(i + 1)) assert.ok(a.right < b.left || b.right < a.left || a.bottom <= b.top + 0.01 || b.bottom <= a.top + 0.01, `${what} and ${b.code}`)
     }
-    assert.ok(bottom <= box.y + box.h)
   }
 })
 

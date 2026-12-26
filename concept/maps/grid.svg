@@ -193,6 +193,6 @@
 <rect x="16" y="816" width="16" height="16" fill="#ff5a3c"/><text x="38" y="830" font-size="17" fill="#c3cad3">Red spawn / goal</text>
 <rect x="190.4" y="816" width="16" height="16" fill="#2f6bff"/><text x="212.4" y="830" font-size="17" fill="#c3cad3">Blue spawn / goal</text>
 <rect x="373.20000000000005" y="816" width="16" height="16" fill="#f6f3ea"/><text x="395.20000000000005" y="830" font-size="17" fill="#c3cad3">Core</text>
-<rect x="16" y="844" width="16" height="16" fill="#ffc845"/><text x="38" y="858" font-size="17" fill="#c3cad3">Pad: C Carbine · S Scattergun · L Longshot · H Hammer</text>
-<rect x="501.20000000000005" y="844" width="16" height="16" fill="#9fb1c4"/><text x="523.2" y="858" font-size="17" fill="#c3cad3">Ramp (arrow climbs)</text>
+<rect x="16" y="844" width="16" height="16" fill="#ffc845"/><text x="38" y="858" font-size="17" fill="#c3cad3">Pad: C Carbine · R Ranger · A Anvil · S Scattergun · L Longshot · H Hammer</text>
+<rect x="16" y="872" width="16" height="16" fill="#9fb1c4"/><text x="38" y="886" font-size="17" fill="#c3cad3">Ramp (arrow climbs)</text>
 </svg>

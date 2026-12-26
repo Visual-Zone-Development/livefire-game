@@ -86,7 +86,7 @@ export const TUNING = {
     killsToWin: 40,
     time: 480, // the clock: when it runs out the team with more kills wins
     respawn: 5, // seconds from dying to standing again
-    padBack: { carbine: 30, scattergun: 30, longshot: 90, hammer: 90 } // seconds after a pickup is taken until it is back on its pad
+    padBack: { carbine: 30, ranger: 30, anvil: 30, scattergun: 30, longshot: 90, hammer: 90 } // seconds after a pickup is taken until it is back on its pad
   },
 
   // What whoever sets a match up can choose (rules.js; Match setup and the online room offer these).
@@ -119,7 +119,8 @@ export const TUNING = {
   // Guns in general (each gun's own numbers are in WEAPONS below).
   weapons: {
     swapTime: 0.35, // seconds to ready a heavy weapon
-    drawTime: { sidearm: 0.25, smg: 0.28, carbine: 0.30, scattergun: 0.32 },
+    drawTime: { sidearm: 0.25, smg: 0.28, carbine: 0.30, scattergun: 0.32, ranger: 0.32, anvil: 0.45 },
+    sustain: 0.1, // seconds past its fire gap that a gun still counts as firing (its settle and fireWalk), so neither flickers between shots
     sprintSpread: 2, // × a gun's spread for a shot fired while sprinting
     pressBuffer: 0.12 // seconds a semi-auto press during cycling, draw or reload is kept, to fire the moment it's ready
   },
@@ -222,7 +223,7 @@ export const TUNING = {
   // aren't bent. Owner's call: the first values (2.4x these) felt too strong.
   // The Longshot only ever fires with magnetism scoped, so its 0.4 is 0.2 in use (owner's ask,
   // 2026-12-06: better assist for the sniper): about 14 cm of forgiveness at 40 m.
-  magnet: { smg: 0.5, sidearm: 0.3, carbine: 0.3, scattergun: 0, longshot: 0.4, hammer: 0 },
+  magnet: { smg: 0.5, sidearm: 0.3, carbine: 0.3, ranger: 0.3, anvil: 0.3, scattergun: 0, longshot: 0.4, hammer: 0 },
 
   // Weapon pads, and what a soldier drops when they die (the gun in hand, the grenades left).
   pickup: {
@@ -330,7 +331,7 @@ export const AIM = {
   // its rockets yourself. The Longshot's applies only scoped (WEAPONS.longshot.scopedAssist).
   // Owner, 2026-12-09: "the ranges are too long, I can use the sidearm across most maps"; they were
   // SMG 26, Sidearm 50, Carbine 60, Scattergun 14, Longshot 90.
-  range: { smg: 18, sidearm: 30, carbine: 40, scattergun: 10, longshot: 70, hammer: 0 },
+  range: { smg: 18, sidearm: 30, carbine: 40, ranger: 40, anvil: 30, scattergun: 10, longshot: 70, hammer: 0 },
   // A red reticle for a gun with no assist (the reticle still tells you a rocket can reach them).
   redRange: { hammer: 30 },
   zoomPower: 0.5, // stick and arrow-key look slows by zoom^-this while zoomed (the mouse has its own, in local-player.js)
@@ -359,6 +360,14 @@ export const WEAPONS = {
   // A battle rifle (owner's call, 2026-11-19: stronger than the Sidearm): 3 bursts break a full
   // shield, the 4th to the head kills (~0.90 s).
   carbine: { name: 'Carbine', auto: false, dmg: 8, burst: 3, burstGap: 0.06, fireGap: 0.3, mag: 36, reserve: 72, spread: 0.004, hipSpread: 0.009, zoom: 2, reload: 1.8, range: 140, head: 'kill', pickup: true },
+  // A marksman's rifle (owner, 2026-12-26, off the concept page): one careful shot at a time. 3 body shots
+  // break a full shield and the 4th to the head kills (0.99 s); 5 body shots kill (1.32 s). It loses to the
+  // Carbine up close, and past the Carbine's 40 m its 3x scope and exact shot win.
+  ranger: { name: 'Ranger', auto: false, dmg: 24, fireGap: 0.33, mag: 12, reserve: 24, spread: 0.0015, hipSpread: 0.012, zoom: 3, reload: 2, range: 200, head: 'kill', pickup: true },
+  // A support gun (owner, 2026-12-26, off the same page): 13 hits kill (1.2 s) with no headshot bonus. It opens
+  // wide and tightens the longer you hold the trigger (settle: from the first spread to the second over so many
+  // seconds of fire; it loosens again in `rest` seconds off the trigger), and you walk at fireWalk of your speed.
+  anvil: { name: 'Anvil', auto: true, dmg: 9, fireGap: 0.1, mag: 60, reserve: 60, spread: 0.045, settle: { to: 0.012, time: 1, rest: 0.5 }, fireWalk: 0.6, zoom: 0, reload: 3.5, range: 90, falloff: [30, 45, 0.6], head: null, pickup: true },
   scattergun: { name: 'Scattergun', auto: false, dmg: 15, pellets: 10, fireGap: 0.7, mag: 6, reserve: 6, spread: 0.07, zoom: 0, reload: 2.4, range: 20, falloff: [4, 9, 0.15], head: null, pickup: true },
   // Unscoped (owner's call, 2026-11-20): it shoots exactly where the reticle is, with no aim assist or
   // magnetism (scopedAssist); scoped, both work as on the other guns. A body shot does 80 (was 100,
@@ -370,7 +379,7 @@ export const WEAPONS = {
 }
 export const WEAPON_CODES = Object.keys(WEAPONS)
 /** The letter each gun's pad shows on match setup's map (build_plans.py writes the same; no two pickups share one). */
-export const GUN_TAGS = { smg: 'M', sidearm: 'P', carbine: 'C', scattergun: 'S', longshot: 'L', hammer: 'H' }
+export const GUN_TAGS = { smg: 'M', sidearm: 'P', carbine: 'C', ranger: 'R', anvil: 'A', scattergun: 'S', longshot: 'L', hammer: 'H' }
 export const LOADOUT = ['smg', 'sidearm']
 
 export const BOT_SKILL = {
@@ -397,6 +406,9 @@ export const GRIPS = {
   smg: { hip: [0.171, -0.213, 0.46], butt: [0, 0.015, -0.31], grip: [0, -0.043, -0.078], fore: [0, -0.039, 0.181], mag: [0, -0.078, 0.053], sight: [0, 0.134, 0.018], muzzle: [0, 0.053, 0.31], handR: { rot: [0.035, 0.19, 0], off: [0.033, -0.006, -0.028] }, handL: { rot: [-0.1, 0.06, 0.15], off: [-0.034, -0.009, -0.022] } },
   sidearm: { grip: [0, -0.048, -0.1], fore: [-0.03, -0.075, -0.095], mag: [0, -0.13, -0.108], sight: [0, 0.08, -0.115], muzzle: [0, 0.038, 0.15], hip: [0.118, -0.16, 0.40], reloadTilt: 0.92, handR: { rot: [0, 0.16, 0], off: [0.029, -0.002, -0.019] }, handL: { off: [0, 0.012, 0.01] } }, // two-handed: the left hand wraps under the right on the grip
   carbine: { hip: [0.185, -0.252, 0.52], butt: [0, 0.01, -0.43], grip: [0, -0.079, -0.059], fore: [0, -0.015, 0.267], mag: [0, -0.119, -0.188], sight: [0, 0.178, 0.03], muzzle: [0, 0.054, 0.425], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
+  // The Ranger and the Anvil: their points are their models' (concept/guns/<code>.json "points").
+  ranger: { hip: [0.186, -0.252, 0.525], butt: [0, 0, -0.42], grip: [0, -0.075, -0.018], fore: [0, -0.016, 0.3], mag: [0, -0.1, 0.143], sight: [0, 0.136, 0.05], muzzle: [0, 0.05, 0.705], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0] } },
+  anvil: { hip: [0.2, -0.262, 0.5], butt: [0, 0, -0.39], grip: [0, -0.079, -0.038], fore: [0, -0.06, 0.33], mag: [0, -0.115, 0.14], sight: [0, 0.17, 0.04], muzzle: [0, 0.05, 0.72], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [-0.1, 0.06, 0.15], off: [-0.034, -0.009, -0.022] } }, // the left hand on its upright fore-grip
   scattergun: { butt: [0, 0, -0.41], grip: [0, -0.066, -0.141], fore: [0, -0.01, 0.15], mag: [0, -0.09, 0.047], sight: [0, 0.113, -0.057], muzzle: [0, 0.075, 0.401], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.031] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.04, 0.06] } },
   longshot: { hip: [0.188, -0.253, 0.529], butt: [0, -0.02, -0.65], grip: [0, -0.105, -0.329], fore: [0, -0.04, 0.0], mag: [0, -0.105, -0.15], sight: [0, 0.142, -0.164], muzzle: [0, 0.037, 0.635], handR: { rot: [0, 0.36, 0], off: [0.032, 0, -0.043] }, handL: { rot: [0, 0, 1.1], off: [-0.012, -0.045, 0] } },
   // The Hammer's points are its model's (concept/guns/hammer.json "points", in the game's axes: x, z, -y); tests/gun-build.test.mjs keeps them in step.
@@ -435,6 +447,7 @@ export const FEEL = {
   scope: {
     carbine: { r: 225, dim: 0.62 },
     hammer: { r: 225, dim: 0.62 },
+    ranger: { r: 270, dim: 0.74 },
     longshot: { r: 340, dim: 0.97, fine: true }
   },
   // Aim down sights: where the gun's sight point goes, relative to the eye (rig units), as you zoom.
@@ -443,6 +456,7 @@ export const FEEL = {
   ads: {
     sidearm: { eye: [0, -0.012, 0.32] },
     carbine: { eye: [0, -0.01, 0.16] },
+    ranger: { eye: [0, -0.01, 0.16] },
     longshot: { eye: [0, -0.01, 0.16] },
     hammer: { eye: [0, -0.01, 0.2] }
   },
@@ -469,6 +483,8 @@ export const FEEL = {
       smg: { lower: 0.066, tuck: 0.034, pitch: 0.21, yaw: 0.49, roll: 0.32, stride: 1 },
       sidearm: { lower: 0.062, tuck: 0.065, pitch: 0.31, yaw: 0.3, roll: 0.26, stride: 1.12 },
       carbine: { lower: 0.072, tuck: 0.045, pitch: 0.18, yaw: 0.51, roll: 0.34, stride: 0.94 },
+      ranger: { lower: 0.075, tuck: 0.043, pitch: 0.17, yaw: 0.47, roll: 0.31, stride: 0.88 },
+      anvil: { lower: 0.1, tuck: 0.036, pitch: 0.2, yaw: 0.4, roll: 0.28, stride: 0.76 },
       scattergun: { lower: 0.076, tuck: 0.048, pitch: 0.23, yaw: 0.47, roll: 0.31, stride: 0.88 },
       longshot: { lower: 0.08, tuck: 0.039, pitch: 0.16, yaw: 0.43, roll: 0.27, stride: 0.82 },
       hammer: { lower: 0.12, tuck: 0.03, pitch: 0.2, yaw: 0.36, roll: 0.27, stride: 0.74 }
@@ -485,6 +501,8 @@ export const FEEL = {
     smg: { gunSpring: 1050, pushSpring: 1450, kick: [0.006, 0.004, 0.052, 0.073], roll: 0.017, side: 0.0025, shake: 0.05 },
     sidearm: { gunSpring: 950, pushSpring: 920, kick: [0.023, 0.006, 0.102, 0.36], roll: 0.056, side: 0.01, shake: 0.35 },
     carbine: { gunSpring: 940, pushSpring: 1250, kick: [0.006, 0.002, 0.038, 0.053], roll: 0.012, side: 0.003, shake: 0.05 }, // per round, three a burst (owner's call: the first values were too much)
+    ranger: { gunSpring: 760, pushSpring: 860, kick: [0.026, 0.005, 0.105, 0.2], roll: 0.032, side: 0.007, shake: 0.32 },
+    anvil: { gunSpring: 900, pushSpring: 1150, kick: [0.007, 0.005, 0.062, 0.06], roll: 0.02, side: 0.004, shake: 0.09 }, // ten a second: heavy in the hands, light on the view
     scattergun: { kick: [0.05, 0.01, 0.145, 0.42], roll: 0.079, side: 0.018, shake: 0.7 },
     longshot: { kick: [0.06, 0.008, 0.162, 0.37], roll: 0.055, side: 0.014, shake: 0.8 },
     // the gun's own kick is its firing clip (fp-clips.js HAMMER_FIRE); the springs add the view's jolt and a little shake on top
@@ -502,6 +520,8 @@ export const FEEL = {
     smg: { pitch: 0.05, push: 0.015, lean: 0 },
     sidearm: { pitch: 0.14, push: 0.02, lean: 0 },
     carbine: { pitch: 0.05, push: 0.015, lean: 0 },
+    ranger: { pitch: 0.11, push: 0.03, lean: 0.02 },
+    anvil: { pitch: 0.05, push: 0.022, lean: 0.01 },
     scattergun: { pitch: 0.2, push: 0.05, lean: 0.05 },
     longshot: { pitch: 0.16, push: 0.04, lean: 0.04 },
     hammer: { pitch: 0.3, push: 0.1, lean: 0.12 }

@@ -144,6 +144,8 @@ const handling = {
   smg:        { delay: 0.38, swing: 1,    brace: 0.075, recovery: 0.18 },
   sidearm:    { delay: 0.23, swing: 1.12, brace: 0.065, recovery: 0.14 },
   carbine:    { delay: 0.48, swing: 0.88, brace: 0.058, recovery: 0.19 },
+  ranger:     { delay: 0.56, swing: 0.8,  brace: 0.075, recovery: 0.26 },
+  anvil:      { delay: 0.8,  swing: 0.58, brace: 0.05,  recovery: 0.32 },
   scattergun: { delay: 0.61, swing: 0.79, brace: 0.12,  recovery: 0.31 },
   longshot:   { delay: 0.74, swing: 0.67, brace: 0.095, recovery: 0.36 },
   hammer:     { delay: 0.85, swing: 0.52, brace: 0.08,  recovery: 0.44 }

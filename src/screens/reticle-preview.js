@@ -1,5 +1,5 @@
 // The Reticle page's right side (design canvas 'Livefire: reticle, presets and drills options', Reticle
-// B; owner's pick 2026-12-26): all six guns' reticles at the size and outline chosen, each on a bright
+// B; owner's pick 2026-12-26): every gun's reticles at the size and outline chosen, each on a bright
 // wall and in a dark corner of the game's own maps. The picture is one small file (its left half
 // bright, its right half dark), cut from art/screenshots.
 //
@@ -14,7 +14,7 @@ export const PREVIEW_TOP = 158
 const BOX = { left: 540, right: 80, bottom: 104, max: 860 } // px from the edges, and the widest it gets
 const CAPTION = 40 // px: the strip at the top that names each half
 const LABEL = { w: 124, h: 32 }
-const GUNS = ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'hammer']
+const GUNS = ['smg', 'sidearm', 'carbine', 'ranger', 'anvil', 'scattergun', 'longshot', 'hammer']
 
 let picture = null
 function backdrop() {
@@ -32,22 +32,28 @@ export function previewBox(W, H, safeBottom = 0) {
 }
 
 /**
- * Each gun's row: [{ code, y }], y its reticle's centre. The rows are spaced for the largest size, so
- * nothing touches at Extra large and nothing moves as the size changes.
+ * Each gun's row: [{ code, y, side }], y its reticle's centre and side (-1 or 1) which way it steps off the
+ * middle of its half (previewStep): row by row they go left, right, left, so eight fit where a plain column
+ * holds six. The rows are spaced for the largest size, so nothing touches at Extra large and nothing moves
+ * as the size changes.
  */
 export function previewRows(y, h) {
   const reach = GUNS.map((code) => {
     const r = reticleReach(code)
     return { up: Math.max(r.up * SIZES.xl, LABEL.h / 2), down: Math.max(r.down * SIZES.xl, LABEL.h / 2) }
   })
-  const gap = (h - CAPTION - reach.reduce((sum, r) => sum + r.up + r.down, 0)) / GUNS.length
-  let at = y + CAPTION
-  return GUNS.map((code, i) => {
-    const centre = at + reach[i].up
-    at = centre + reach[i].down + gap
-    return { code, y: centre }
-  })
+  // as tight as they go: clear of the row before last (the same side), and a label's height below the last
+  const at = []
+  for (const [i, r] of reach.entries()) {
+    at.push(Math.max(i > 1 ? at[i - 2] + reach[i - 2].down + r.up : r.up, i ? at[i - 1] + LABEL.h + 4 : 0))
+  }
+  const end = Math.max(...at.map((c, i) => c + reach[i].down))
+  const gap = (h - CAPTION - end) / GUNS.length // then the room that's left, shared out
+  return GUNS.map((code, i) => ({ code, y: y + CAPTION + at[i] + gap * (i + 0.5), side: i % 2 ? 1 : -1 }))
 }
+
+/** How far a row's reticle steps off the middle of the space beside the labels, in a preview w wide. */
+export const previewStep = (w) => (w / 2 - LABEL.w / 2) * 0.235
 
 export function drawReticlePreview(ctx, { look, x, y, w, h }) {
   const half = w / 2
@@ -78,7 +84,7 @@ export function drawReticlePreview(ctx, { look, x, y, w, h }) {
   for (const row of previewRows(y, h)) {
     for (const mid of [x + half / 2 - LABEL.w / 4, x + half * 1.5 + LABEL.w / 4]) {
       ctx.save()
-      ctx.translate(mid - CX, row.y - CY)
+      ctx.translate(mid + row.side * previewStep(w) - CX, row.y - CY)
       ctx.strokeStyle = ctx.fillStyle = HUD.reticle
       drawReticle(ctx, row.code, 0, false, look)
       ctx.restore()

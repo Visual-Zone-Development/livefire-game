@@ -7,7 +7,7 @@ white emitter on a transparent background, and writes assets/hud/icon_<code>.png
 gun, 96 px tall). src/hud/hud.js tints them.
 
 This script writes assets/hud/_raw_<code>.png; trim them into the icons with ImageMagick:
-  for c in smg sidearm carbine scattergun longshot hammer; do magick assets/hud/_raw_$c.png -trim +repage \
+  for c in smg sidearm carbine ranger anvil scattergun longshot hammer; do magick assets/hud/_raw_$c.png -trim +repage \
     -resize x96 -channel RGB -evaluate set 100% +channel assets/hud/icon_$c.png; done; rm assets/hud/_raw_*.png
 Re-run both whenever a gun model changes.
 """
@@ -19,7 +19,7 @@ import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets/hud')
-CODES = sys.argv[1:] or ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'hammer']
+CODES = sys.argv[1:] or ['smg', 'sidearm', 'carbine', 'ranger', 'anvil', 'scattergun', 'longshot', 'hammer']
 os.makedirs(OUT, exist_ok=True)
 
 for code in CODES:

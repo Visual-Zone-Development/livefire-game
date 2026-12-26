@@ -23,6 +23,8 @@ export const GUNS = {
   smg: { body: 3200, dur: 0.07, gain: 0.32, sub: 90, tail: 0.18 },
   sidearm: { body: 1900, dur: 0.12, gain: 0.6, sub: 62, tail: 0.38, crack: 0.5, subGain: 0.6 },
   carbine: { body: 2000, dur: 0.1, gain: 0.42, sub: 70, tail: 0.28 },
+  ranger: { body: 1700, dur: 0.14, gain: 0.62, sub: 58, tail: 0.55, crack: 0.5, subGain: 0.6 },
+  anvil: { body: 1400, dur: 0.09, gain: 0.45, sub: 60, tail: 0.3 },
   scattergun: { body: 900, dur: 0.22, gain: 0.7, sub: 50, tail: 0.5 },
   longshot: { body: 1500, dur: 0.18, gain: 0.85, sub: 45, tail: 0.9, crack: 0.6, subGain: 0.6 },
   hammer: { body: 600, dur: 0.3, gain: 0.8, sub: 38, tail: 1.1, subGain: 0.8 }
@@ -36,6 +38,10 @@ export const SHOT_LAYERS = {
   smg: { body: [['shot-real', 0.69, 1.03]], crack: 0.18, sub: 85, subDur: 0.07, subGain: 0.3, click: 1.7, tail: 0.16, tailGain: 0.045 },
   sidearm: { body: [['shot-deagle', 0.75, 1]], crack: 0.4, sub: 62, subDur: 0.16, subGain: 0.5, click: 1.3, tail: 0.5, tailGain: 0.09 },
   carbine: { body: [['shot-ak', 0.76, 1.03]], crack: 0.3, sub: 70, subDur: 0.1, subGain: 0.4, click: 1.5, tail: 0.22, tailGain: 0.06 },
+  // The Ranger: one hard, separate crack. The AK's shot slowed a little over a quiet, quick .50 for its weight.
+  ranger: { body: [['shot-ak', 0.85, 0.86], ['shot-lynx', 0.3, 1.22]], crack: 0.5, sub: 56, subDur: 0.18, subGain: 0.55, click: 1.15, tail: 0.6, tailGain: 0.1 },
+  // The Anvil: ten a second, lower and thicker than the Carbine, each round over before the next.
+  anvil: { body: [['shot-ak', 0.7, 0.8]], crack: 0.2, sub: 58, subDur: 0.085, subGain: 0.42, click: 1.05, tail: 0.2, tailGain: 0.06 },
   // A shotgun: the Saiga (with a room on it, tools/cut_sfx.sh) over a slowed .50 for weight, the deepest,
   // longest thump of any gun and a long room tail. No pump after it (owner's call, 2026-11-20: the sci-fi
   // reload sounds it used rang electronic).
@@ -61,6 +67,8 @@ export const FAR = {
   guns: {
     smg: [['far-1', 'far-2'], 1.1],
     carbine: [['far-1', 'far-2'], 1],
+    ranger: [['far-4'], 0.88],
+    anvil: [['far-1', 'far-2'], 0.85],
     sidearm: [['far-4'], 1],
     scattergun: [['far-3'], 0.9],
     longshot: [['far-3'], 0.8]
@@ -113,7 +121,7 @@ export const EVENTS = {
     // 3. the thump you feel: a falling sub (louder on your own gun)
     m.osc(o, { freq: L.sub, freqEnd: L.sub * 0.5, dur: L.subDur, gain: L.subGain * (own ? 1 : 0.6), attack: 0.002 })
     // A band of pressure above the sub keeps the shot audible on small speakers.
-    const rapid = code === 'smg' || code === 'carbine'
+    const rapid = code === 'smg' || code === 'carbine' || code === 'anvil'
     m.burst(o, { dur: rapid ? 0.09 : 0.19, gain: (rapid ? 0.38 : 0.56) * k,
       type: 'bandpass', freq: L.sub * (rapid ? 3 : 4.5), freqEnd: 85, q: 0.65, attack: 0.004 })
     // 4. Keep the action inside the automatic fire interval. No pump on the Scattergun.

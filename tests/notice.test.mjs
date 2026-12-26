@@ -145,7 +145,7 @@ test('the feed draws every kind of death: guns, frags, melee, headshots, team ki
   const line = (f) => { const ctx = recorder(); drawFeed(ctx, { ts: 1, feed: [{ by: 'Ash', byTeam: 'red', to: 'Moss', toTeam: 'blue', code: 'smg', head: false, mine: false, t: FEED_TIME - 1, ...f }] }); return ctx }
   const RED = FEED.fill.red, BLUE = FEED.fill.blue
   const halves = (ctx) => ctx.fills.filter((f) => f.style === RED || f.style === BLUE).map((f) => f.style)
-  for (const code of ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'hammer', 'frag', 'melee']) {
+  for (const code of ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'hammer', 'ranger', 'anvil', 'frag', 'melee']) {
     const ctx = line({ code })
     assert.deepEqual(ctx.words.map((w) => w.s), ['Ash', 'Moss'])
     assert.deepEqual(halves(ctx), [RED], 'the killer\'s half in their colour')

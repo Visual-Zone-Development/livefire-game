@@ -40,17 +40,23 @@ export const SHAPES = {
   smg: { r: 20, open: 10, half: 34, d: 1.8 }, // broken ring and a fine centre point
   sidearm: { d: 6, from: 10, to: 15, open: 12 }, // an open diamond and four ticks
   carbine: { r: 12, open: 9, half: 30, d: 2.2, tick: 5, chevron: 5 }, // tighter brackets, a top tick and a burst chevron
+  ranger: { from: 7, to: 13, low: 19, open: 11, d: 1.6 }, // a fine cross with a longer lower post, open at the centre round a point
+  anvil: { r: 15, open: 19, half: 20, d: 2.2, bar: 7 }, // four corner arcs and side bars that close in as you hold the trigger (match-hud.js)
   scattergun: { r: 27, open: 8, half: 25, d: 3 }, // four wide arcs round an open diamond
   longshot: { g: 18, open: 12, post: 12, low: 8 }, // far posts round a bare dot
   hammer: { r: 30, open: 4, half: 32, d: 2.2, chevron: 5 }, // a wide ring in four arcs (the blast you'll make) round a dot and a low chevron
   zoomRing: 40
 }
-/** How far a gun's reticle reaches above and below its centre at rest and Normal size (px, halo included). */
+/** How far a gun's reticle reaches above, below and to each side of its centre at rest and Normal size (px, halo included). */
 export function reticleReach(code) {
   const S = SHAPES[code] ?? SHAPES.smg
   const edge = RETICLE.line / 2 + OUTLINES.strong.halo
+  return { ...upDown(code, S, edge), side: (S.g ? S.g + S.post : S.to ?? S.r + (S.bar ?? 0)) + edge }
+}
+function upDown(code, S, edge) {
   if (code === 'sidearm') return { up: S.to + edge, down: S.to + edge }
   if (code === 'carbine') return { up: S.r + S.tick + edge, down: S.r + S.chevron * 2 + edge }
+  if (code === 'ranger') return { up: S.to + edge, down: S.low + edge }
   if (code === 'longshot') return { up: RETICLE.dot + edge, down: S.g + S.low + edge }
   return { up: S.r + edge, down: S.r + edge }
 }
@@ -129,7 +135,7 @@ function lungeShape(ctx, k, look) {
 /**
  * One reticle per weapon; each opens up with spread (bloom 0..1): brackets round a diamond for the
  * SMG, an open diamond with four ticks for the Sidearm, tight brackets with a top tick and a burst
- * chevron for the Carbine, four wide arcs for the Scattergun, and a bare dot with far posts for the
+ * chevron for the Carbine, a fine cross for the Ranger, corner arcs with side bars for the Anvil, four wide arcs for the Scattergun, and a bare dot with far posts for the
  * unzoomed Longshot. look: the player's size and outline (reticleLook).
  */
 export function drawReticle(ctx, code, bloom, zoomed, look = NORMAL) {
@@ -218,6 +224,18 @@ function reticleShape(ctx, code, bloom, zoomed, look) {
       ctx.lineTo(CX, CY + r + S.chevron)
       ctx.lineTo(CX + S.chevron, CY + r + S.chevron * 2)
     })
+    diamond(S.d, true)
+  } else if (code === 'ranger') {
+    // The Ranger: a marksman's cross, its lower post the longest, round a small point
+    const out = bloom * S.open
+    both(ticks(S.from + out, S.to + out, [0, 180, 270]))
+    both(ticks(S.from + out, S.low + out, [90]))
+    diamond(S.d, true)
+  } else if (code === 'anvil') {
+    // The Anvil: corner arcs and a bar each side, wide at rest and closing as the gun settles
+    const r = S.r + bloom * S.open
+    both(arcs(r, S.half, [45, 135, 225, 315]))
+    both(ticks(r, r + S.bar, [0, 180]))
     diamond(S.d, true)
   } else if (code === 'scattergun') {
     both(arcs(S.r + bloom * S.open, S.half, [45, 135, 225, 315]))

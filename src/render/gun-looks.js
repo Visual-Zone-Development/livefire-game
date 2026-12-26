@@ -29,6 +29,8 @@ export const GUN_LOOKS = {
   smg: { ...STARTER },
   sidearm: { ...STARTER },
   carbine: { ...PICKUP },
+  ranger: { ...PICKUP },
+  anvil: { ...PICKUP },
   scattergun: { ...PICKUP },
   longshot: { ...PICKUP, glow: 0.43 }, // the power weapon: the brightest band
   hammer: { ...PICKUP, glow: 0.43 } // a power weapon too

@@ -1357,6 +1357,6 @@
 <rect x="190.4" y="1072" width="16" height="16" fill="#2f6bff"/><text x="212.4" y="1086" font-size="17" fill="#c3cad3">Blue spawn / goal</text>
 <rect x="373.20000000000005" y="1072" width="16" height="16" fill="#9dffb0"/><text x="395.20000000000005" y="1086" font-size="17" fill="#c3cad3">Respawn spot (Team Deathmatch, either team)</text>
 <rect x="774.4000000000001" y="1072" width="16" height="16" fill="#f6f3ea"/><text x="796.4000000000001" y="1086" font-size="17" fill="#c3cad3">Core</text>
-<rect x="848.0000000000001" y="1072" width="16" height="16" fill="#ffc845"/><text x="870.0000000000001" y="1086" font-size="17" fill="#c3cad3">Pad: C Carbine · S Scattergun · L Longshot · H Hammer</text>
-<rect x="16" y="1100" width="16" height="16" fill="#9fb1c4"/><text x="38" y="1114" font-size="17" fill="#c3cad3">Ramp (arrow climbs)</text>
+<rect x="16" y="1100" width="16" height="16" fill="#ffc845"/><text x="38" y="1114" font-size="17" fill="#c3cad3">Pad: C Carbine · R Ranger · A Anvil · S Scattergun · L Longshot · H Hammer</text>
+<rect x="677.6" y="1100" width="16" height="16" fill="#9fb1c4"/><text x="699.6" y="1114" font-size="17" fill="#c3cad3">Ramp (arrow climbs)</text>
 </svg>

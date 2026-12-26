@@ -67,3 +67,9 @@ test("the Hammer's pads: one in Atrium's middle, one on the Range, none on Basti
   assert.equal(loadMap('atrium').pads.some((p) => p.weapon === 'scattergun'), false, 'the Hammer took the Scattergun\'s place')
   assert.equal(hammers('range').length, 1, 'the Range has one of every gun')
 })
+
+test('the Ranger is on Bastion and the Anvil only on the Range, until the owner gives it a map (2026-12-26)', () => {
+  const on = (weapon) => ['bastion', 'atrium', 'relay', 'grid', 'circuit', 'range'].filter((name) => loadMap(name).pads.some((p) => p.weapon === weapon))
+  assert.deepEqual(on('ranger'), ['bastion', 'range'])
+  assert.deepEqual(on('anvil'), ['range'])
+})

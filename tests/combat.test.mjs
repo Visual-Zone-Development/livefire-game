@@ -80,6 +80,27 @@ test('times to kill match the design: SMG ~1.2 s, Sidearm ~0.96 s, Carbine ~0.90
   assert.ok(timeToKill('scattergun') < 0.01, 'Scattergun: one close shot')
 })
 
+test('the Ranger kills in four, the last to the head (~0.99 s), or five to the body; the Carbine beats it', () => {
+  const ranger = timeToKill('ranger')
+  assert.ok(Math.abs(ranger - 0.99) < 0.03, `Ranger ${ranger.toFixed(3)} s`)
+  assert.ok(ranger > timeToKill('carbine'))
+  const v = new Vitals()
+  for (let i = 1; i <= 5; i++) {
+    v.hurt(WEAPONS.ranger.dmg, { head: false, rule: WEAPONS.ranger.head })
+    assert.equal(v.alive, i < 5, `body shot ${i}`)
+  }
+  assert.ok(WEAPONS.ranger.mag >= 10, 'two kills to the body in a magazine')
+})
+
+test('the Anvil takes 13 hits and about 1.2 s, and a hit to the head is worth no more', () => {
+  const anvil = timeToKill('anvil')
+  assert.ok(Math.abs(anvil - 1.2) < 0.04, `Anvil ${anvil.toFixed(3)} s`)
+  const v = new Vitals()
+  v.hurt(TUNING.vitals.shield)
+  v.hurt(WEAPONS.anvil.dmg, { head: true, rule: WEAPONS.anvil.head })
+  assert.equal(v.health, TUNING.vitals.health - WEAPONS.anvil.dmg)
+})
+
 test('magazines empty, reloads refill from the reserve, and swapping changes weapon', () => {
   const a = new Arsenal('sidearm', 'smg')
   for (let i = 0; i < 200; i++) a.tick(0.05, { triggerPressed: true })

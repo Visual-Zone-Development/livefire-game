@@ -20,6 +20,8 @@ export class Weapon {
     this.burstT = 0 // seconds until the burst's next round
     this.reloadT = 0 // seconds of reload left
     this.queued = false // one semi-auto tap accepted just before the gun is ready
+    this.held = 0 // 0..1: how far a gun that settles (def.settle) has tightened under fire
+    this.sinceShot = Infinity // seconds since it last fired
   }
   /** Its stats (WEAPONS in tuning.js). */
   get def() {
@@ -28,9 +30,33 @@ export class Weapon {
   get reloading() {
     return this.reloadT > 0
   }
+  /** Its spread right now (radians), before a sprint's: tighter zoomed, and tighter as a gun that settles is fired. */
+  spreadNow(zoomed = false) {
+    const d = this.def
+    if (d.settle) return d.spread + (d.settle.to - d.spread) * this.held
+    return d.pellets || zoomed ? d.spread : d.hipSpread ?? d.spread
+  }
+  /** What firing it does to your walk (Body.step's `pace`): def.fireWalk while it is under fire, else 1. */
+  get pace() {
+    return this.def.fireWalk && this.sustained ? this.def.fireWalk : 1
+  }
+  /** Still under fire: the last shot was recent enough that the next is only just due. */
+  get sustained() {
+    return this.sinceShot <= this.def.fireGap + TUNING.weapons.sustain
+  }
 
   /** drawT is the draw time remaining after this tick. Returns the number of shots fired. */
-  tick(dt, { trigger = false, triggerPressed = false, reload = false }, drawT = 0) {
+  tick(dt, controls = {}, drawT = 0) {
+    const shots = this.#cycle(dt, controls, drawT)
+    this.sinceShot = shots ? 0 : this.sinceShot + dt
+    const s = this.def.settle
+    if (s) {
+      this.held = Math.max(0, Math.min(1, this.held + (this.sustained ? dt / s.time : -dt / s.rest)))
+    }
+    return shots
+  }
+
+  #cycle(dt, { trigger = false, triggerPressed = false, reload = false }, drawT) {
     const d = this.def
     // Carry fractional time across a cycling shot only. Banking idle time
     // made the second round of every new burst arrive one frame early.
@@ -73,6 +99,8 @@ export class Weapon {
 
   /** Put the gun away mid-reload or mid-burst: both are lost. */
   holster() {
+    this.held = 0
+    this.sinceShot = Infinity
     this.reloadT = 0
     this.burstLeft = 0
     this.queued = false

@@ -33,7 +33,7 @@ import { clamp } from '../core/math.js'
 import { CarryInertia, sprintPose, firingBrace, breathing, stepWeight, weaponCarry, wristBrace, swapPose, EXCHANGE, reverseSwap } from './first-person-feel.js'
 import { spring, wobble } from './spring.js'
 import { throwPose, meleePose, clamberPose } from './fpanim.js'
-import { reloadPose, firePose, rocketsShown, FP_CLIPS } from './fp-clips.js'
+import { reloadPose, firePose, rocketsShown, beltShown, FP_CLIPS } from './fp-clips.js'
 import { grenadeMesh } from './grenade-mesh.js'
 import { refreshChain, elbowAt } from './ik.js'
 import { INSTRUMENTS, actionTravel } from './weapon-detail.js'
@@ -59,7 +59,7 @@ function seat(node, h) {
   node.rotationQuaternion = Quaternion.FromEulerAngles(...(h?.rot ?? [0, 0, 0]))
 }
 
-const HEFT = { sidearm: 0.78, smg: 0.9, carbine: 1, scattergun: 1.12, longshot: 1.21, hammer: 1.28 }
+const HEFT = { sidearm: 0.78, smg: 0.9, carbine: 1, ranger: 1.1, scattergun: 1.12, anvil: 1.26, longshot: 1.21, hammer: 1.28 }
 
 export class Viewmodel {
   constructor({ scene, parent, models, team = 'red' }) {
@@ -283,14 +283,15 @@ export class Viewmodel {
 
   /**
    * A gun built from parts: its clip's offsets for each moving node (in the gun's own axes, turned into the
-   * node's), and which of the Hammer's rockets show in the bores.
+   * node's), and which of the Hammer's rockets show in the bores and how much of the Anvil's
+   * belt is left, and whether rounds show at the lips of the Ranger's magazine.
    */
   #poseParts(rl, ammo) {
-    const rockets = rocketsShown(ammo ?? 99)
+    const loaded = { ...rocketsShown(ammo ?? 99), ...beltShown(ammo ?? 99), rounds: (ammo ?? 99) > 0 }
     for (const [name, p] of Object.entries(this.parts)) {
       const k = rl.parts[name]
       // Visibility is independent of motion (loaded rockets, for example).
-      if (name in rockets) p.node.setEnabled(k?.show ?? rockets[name])
+      if (name in loaded) p.node.setEnabled(k?.show ?? loaded[name])
       const moved = k?.pos?.some(Boolean) || k?.rot?.some(Boolean)
       if (!moved) {
         if (p.moved) {
@@ -319,7 +320,7 @@ export class Viewmodel {
     gun.computeWorldMatrix(true)
     const fromGun = gun.getWorldMatrix().clone().invert()
     for (const node of gun.getDescendants(false)) {
-      if (!['clip', 'handle', 'rocket_top', 'rocket_bot', 'trigger', 'bolt', 'pump', 'coils'].includes(node.name)) continue
+      if (!['clip', 'handle', 'rocket_top', 'rocket_bot', 'trigger', 'bolt', 'pump', 'coils', 'cover', 'belt_1', 'belt_2', 'belt_3', 'rounds'].includes(node.name)) continue
       node.rotationQuaternion ??= Quaternion.FromEulerVector(node.rotation)
       // the parent's axes in the gun's (rotation and scale only), and back
       node.parent.computeWorldMatrix(true)

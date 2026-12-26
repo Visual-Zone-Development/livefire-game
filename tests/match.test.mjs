@@ -265,7 +265,7 @@ test('the host counts each team’s damage dealt to the other team, round by rou
 test("match setup's pickup list is read from the plan: Bastion's pads, most first", async () => {
   const { padCounts } = await import('../src/core/map.js')
   const { plan } = await import('./helpers.mjs')
-  assert.deepEqual(padCounts(plan('bastion').points), [{ weapon: 'carbine', n: 2 }, { weapon: 'longshot', n: 2 }, { weapon: 'scattergun', n: 1 }])
+  assert.deepEqual(padCounts(plan('bastion').points), [{ weapon: 'carbine', n: 2 }, { weapon: 'longshot', n: 2 }, { weapon: 'ranger', n: 2 }, { weapon: 'scattergun', n: 1 }])
   assert.deepEqual(padCounts(plan('range').points.filter((p) => !p.kind.startsWith('pad-'))), [])
 })
 

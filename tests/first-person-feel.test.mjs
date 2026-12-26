@@ -146,7 +146,7 @@ test('SMG sprint has a stable centre with less motion under reduced shake', () =
 })
 
 test('each weapon carries differently and the wrist releases for reloads and throws', () => {
-  const codes = ['smg', 'carbine', 'sidearm', 'longshot', 'scattergun', 'hammer']
+  const codes = ['smg', 'carbine', 'sidearm', 'longshot', 'scattergun', 'hammer', 'ranger', 'anvil']
   const yaw = new Set()
   for (const code of codes) {
     const pose = weaponCarry(code, 0, 1, 1, 0, 0, false, breathing(0, 0), 0)

@@ -37,7 +37,7 @@ test('slides cycle on a shot, hold open on empty and close at the chamber sound'
 })
 
 test('rear counters align with the bore and clear the sight including the housing', () => {
-  for (const code of ['smg', 'carbine', 'scattergun', 'longshot', 'sidearm']) {
+  for (const code of ['smg', 'carbine', 'scattergun', 'longshot', 'sidearm', 'ranger', 'anvil']) {
     const { at, width, yaw, pitch } = INSTRUMENTS[code]
     assert.deepEqual([at[0], yaw, pitch], [0, 0, 0], code)
     const top = at[1] + (width * 0.69 + 5) / 2

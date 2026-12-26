@@ -56,6 +56,7 @@ MATS = {
     'stripe': ((1.0, 0.78, 0.27), 0.0, 0.4, 0.6),
     'counter': ((0.25, 0.85, 1.0), 0.0, 0.3, 2.0),
     'glass': ((0.05, 0.12, 0.16), 0.0, 0.05, 0.15),
+    'brass': ((0.3, 0.17, 0.065), 0.6, 0.42, 0),  # cartridge cases: a dull brown brass, well short of the pickup gold
     'warhead': ((0.32, 0.33, 0.3), 0.6, 0.45, 0),
 }
 

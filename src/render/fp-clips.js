@@ -15,6 +15,7 @@
 //                           show false hides a part, true shows it, null leaves it to the ammo }
 //   reloadBeats(code)     [[name, at], ...]: where the reload's sounds land (sound/events.js reloadBeat)
 //   rocketsShown(ammo)    which of the Hammer's two rockets show in its bores with this many in the clip
+//   beltShown(ammo)       which lengths of the Anvil's belt still hang out of its box with this many left
 //   firePose(t, code)     t seconds since the shot (or -1) → { yaw, pitch, roll, drop, side, push }: a gun's own
 //                         firing kick laid over the springs (FEEL.recoil), or all zero for a gun without one
 //
@@ -249,10 +250,90 @@ LONGSHOT_RELOAD.hand.off = [
   [0.86, [-0.085, -0.05, 0]], [0.935, ZERO]
 ]
 
+// A long box magazine just ahead of the trigger: straight down out of the well, away, and back up the same line.
+const RANGER_RELOAD = reloadClip({ twist: -0.2, out: 0.3, seat: 0.7, settle: 0.88, roll: -0.52, yaw: -0.31, lift: 0.08, reach: ZERO, turn: [0.06, -0.1, -1.04] })
+RANGER_RELOAD.parts.clip = { pos: [
+  [0.3, ZERO], [0.35, [0, -0.085, 0]], [0.41, [-0.08, -0.115, -0.02]], [0.45, [-0.08, -0.115, -0.02]], // clear of the well, and shown a moment
+  [0.505, [-0.13, -0.38, -0.08]], [0.54, [-0.13, -0.38, -0.08]],
+  [0.6, [-0.05, -0.15, 0]], [0.64, [0, -0.1, 0]], [0.7, ZERO]
+] }
+// The gun stays up while the magazine is out in view, and right of the crosshair throughout.
+RANGER_RELOAD.gun.drop = [[0, 0], [0.3, -0.08], [0.45, -0.075], [0.55, -0.045], [0.68, -0.055], [0.725, -0.088], [0.88, -0.024], [0.93, 0.008], [1, 0]]
+RANGER_RELOAD.gun.side = [[0, 0], [0.265, 0.045], [0.72, 0.045], [1, 0]]
+RANGER_RELOAD.gun.pitch = [[0, 0], [0.265, -0.12], [0.44, -0.06], [0.675, -0.075], [0.725, -0.11], [0.88, -0.05], [0.93, 0.018], [1, 0]]
+RANGER_RELOAD.parts.rounds = { show: [[0, null], [0.52, true]] } // the fresh magazine shows its rounds at the lips
+// Then the hand goes up to the bolt's handle, takes hold and runs it forward: that is the last sound.
+const BOLT_BACK = [-0.097, 0.15, -0.123], BOLT_HOME = [-0.097, 0.15, -0.087] // from the magazine's middle (GRIPS mag)
+RANGER_RELOAD.hand.toMag = [[0.08, 0], [0.265, 1], [0.9, 1], [0.975, 0]]
+RANGER_RELOAD.hand.grab = [[0.735, ZERO], [0.83, BOLT_BACK], [0.88, BOLT_HOME]] // with the bolt (actionTravel in weapon-detail.js)
+RANGER_RELOAD.hand.turn = [[0.08, ZERO], [0.265, [0.06, -0.1, -1.04]], [0.735, [0.06, -0.1, -1.04]], [0.825, [-0.5, 0.9, 0.3]], [0.9, [-0.5, 0.9, 0.3]], [0.975, ZERO]]
+RANGER_RELOAD.hand.twist = [[0.08, 0], [0.175, -0.2], [0.265, 0]]
+RANGER_RELOAD.hand.flat = [[0.1, 0], [0.175, 0.3], [0.265, 0], [0.625, 0], [0.7, 0.42], [0.78, 0.2], [0.825, 0]]
+RANGER_RELOAD.hand.off = [
+  [0.08, ZERO], [0.175, [-0.065, -0.05, 0]], [0.265, ZERO],
+  [0.68, ZERO], [0.7, [0, 0.009, 0]], [0.735, ZERO],
+  [0.785, [-0.06, 0, -0.02]], [0.83, ZERO],
+  [0.9, ZERO], [0.94, [-0.025, -0.01, 0]], [0.975, ZERO]
+]
+
+/**
+ * The Anvil's reload (3.5 s), a belt change. The gun dips and the left hand comes off the fore-grip to the
+ * feed cover, thumbs its latch and throws it open. The gun rolls up to show its left side while the hand
+ * takes the spent box out to the left, with whatever belt it had left, and drops it. The fresh box comes up
+ * into view under a full belt, which slides in over the tray, and the hand claps the cover shut on it: that
+ * is what locks the gun.
+ */
+const COVER_OPEN = 0.9
+/** The spot on the cover's left edge the hand holds, from the box's middle (GRIPS mag), with the cover turned this far open. */
+function onCover(turn) {
+  const [up, back] = [0.012, -0.258] // from the hinge (the cover node in concept/guns/anvil.json)
+  const y = up * Math.cos(turn) - back * Math.sin(turn), z = up * Math.sin(turn) + back * Math.cos(turn)
+  return [-0.045, 0.218 + y, 0.065 + z]
+}
+const AT_LATCH = [-0.045, 0.215, -0.225] // the hand's first touch, back at the yellow latch
+const AT_BOX = [-0.02, -0.01, 0]
+const PALM_IN = [-0.5, 0.9, 0.3] // the wrist turned in over the cover, so the hand shows past its own cuff
+const ON_BOX = [0.05, -0.1, -0.5]
+const BELT_HANGS = [0, 0, -1.1]
+const ANVIL_RELOAD = {
+  // low and pushed away while the hand is up at the cover, so the arm stays under the crosshair; lifted for the box
+  gun: {
+    roll: [[0, 0], [0.14, -0.2], [0.24, -0.2], [0.33, -0.42], [0.69, -0.42], [0.79, -0.2], [0.89, -0.2], [1, 0]],
+    yaw: [[0, 0], [0.14, -0.24], [0.33, -0.36], [0.7, -0.36], [0.89, -0.2], [1, 0]],
+    pitch: [[0, 0], [0.13, 0.15], [0.165, 0.17], [0.22, 0.11], [0.33, -0.08], [0.4, -0.03], [0.62, -0.05], [0.7, -0.08], [0.8, 0.14], [0.845, 0.2], [0.88, 0.13], [1, 0]],
+    drop: [[0, 0], [0.13, 0.14], [0.22, 0.13], [0.33, 0], [0.4, -0.03], [0.62, -0.01], [0.7, -0.02], [0.8, 0.15], [0.845, 0.15], [0.88, 0.12], [1, 0]],
+    side: [[0, 0], [0.13, 0.03], [0.33, 0.05], [0.62, 0.055], [0.7, 0.07], [0.8, 0.035], [1, 0]],
+    push: [[0, 0], [0.13, 0.14], [0.22, 0.14], [0.33, 0.05], [0.69, 0.05], [0.71, 0.066], [0.8, 0.13], [0.87, 0.13], [0.97, 0]]
+  },
+  hand: {
+    toMag: [[0.05, 0], [0.14, 1], [0.88, 1], [0.965, 0]],
+    grab: [[0.16, AT_LATCH], [0.17, AT_LATCH], [0.205, onCover(0.42)], [0.3, AT_BOX], [0.71, AT_BOX], [0.8, onCover(COVER_OPEN)], [0.82, onCover(COVER_OPEN * 0.648)], [0.845, onCover(0)]],
+    off: [[0.05, ZERO], [0.095, [-0.09, 0.03, 0]], [0.14, ZERO], [0.21, ZERO], [0.255, [-0.12, 0, 0]], [0.3, ZERO],
+      [0.7, ZERO], [0.755, [-0.12, 0.02, 0]], [0.8, ZERO], [0.87, ZERO], [0.92, [-0.09, 0, 0]], [0.965, ZERO]],
+    twist: [[0, 0]],
+    turn: [[0.05, ZERO], [0.14, PALM_IN], [0.21, PALM_IN], [0.3, ON_BOX], [0.7, ON_BOX], [0.8, PALM_IN], [0.87, PALM_IN], [0.965, ZERO]],
+    flat: [[0.77, 0], [0.81, 0.7], [0.87, 0.7], [0.91, 0]]
+  },
+  parts: {
+    cover: { rot: [[0.16, ZERO], [0.205, [0.42, 0, 0]], [0.25, [COVER_OPEN + 0.08, 0, 0]], [0.28, [COVER_OPEN, 0, 0]], [0.8, [COVER_OPEN, 0, 0]], [0.82, [COVER_OPEN * 0.648, 0, 0]], [0.845, ZERO]] },
+    // out to the left and back first, so the belt clears the tray and the barrel, then away; back the same way
+    clip: {
+      pos: [[0.34, ZERO], [0.4, [-0.11, 0.01, -0.045]], [0.46, [-0.15, -0.04, -0.06]], [0.52, [-0.2, -0.45, -0.1]], [0.56, [-0.2, -0.45, -0.1]], [0.62, [-0.15, -0.04, -0.06]], [0.655, [-0.1, 0.01, -0.03]], [0.69, ZERO]],
+      rot: [[0.4, ZERO], [0.46, [0, 0.12, 0.16]], [0.52, [0.2, 0.2, 0.5]], [0.56, [0.2, 0.2, 0.5]], [0.62, [0, 0.12, 0.16]], [0.655, ZERO]]
+    },
+    // the fresh belt, once the spent box is out of sight
+    belt_1: { show: [[0, null], [0.54, true]], rot: [[0.37, ZERO], [0.46, BELT_HANGS], [0.62, BELT_HANGS], [0.68, ZERO]] }, // its loose end hangs until it is laid in the tray
+    belt_2: { show: [[0, null], [0.54, true]] }, belt_3: { show: [[0, null], [0.54, true]] }
+  },
+  beats: [['latch', 0.165], ['magOut', 0.345], ['magIn', 0.685], ['chamber', 0.845]]
+}
+
 export const FP_CLIPS = {
   smg: { reload: SMG_RELOAD },
   sidearm: { reload: SIDEARM_RELOAD },
   carbine: { reload: CARBINE_RELOAD },
+  ranger: { reload: RANGER_RELOAD },
+  anvil: { reload: ANVIL_RELOAD },
   scattergun: { reload: SCATTER_RELOAD, fire: SCATTER_FIRE },
   longshot: { reload: LONGSHOT_RELOAD },
   hammer: { reload: HAMMER_RELOAD, fire: HAMMER_FIRE }
@@ -290,9 +371,10 @@ export function reloadPose(r, code) {
   const toMag = sampleTrack(clip.hand.toMag, r)
   // The launcher already has a separate latch and two-handed shove.
   const duration = code === 'hammer' ? 0 : WEAPONS[code].reload
-  const release = impulse((r - clip.beats[0][1]) * duration)
-  const seat = impulse((r - clip.beats[1][1]) * duration)
-  const lock = impulse((r - clip.beats[2][1]) * duration)
+  const beat = Object.fromEntries(clip.beats)
+  const release = impulse((r - beat.magOut) * duration)
+  const seat = impulse((r - beat.magIn) * duration)
+  const lock = impulse((r - beat.chamber) * duration)
   const weight = code === 'sidearm' ? 1.2 : code === 'longshot' ? 0.72 : 1
   const off = clip.hand.off ? sampleTrack(clip.hand.off, r) : ZERO
   return {
@@ -320,4 +402,9 @@ export function reloadBeats(code) {
 /** The Hammer fires its top rocket first: with one left, only the bottom one shows. */
 export function rocketsShown(ammo) {
   return { rocket_top: ammo >= 2, rocket_bot: ammo >= 1 }
+}
+
+/** The Anvil's last twelve rounds are the belt you can see: it runs up out of the box four at a time. */
+export function beltShown(ammo) {
+  return { belt_1: ammo >= 1, belt_2: ammo >= 5, belt_3: ammo >= 9 }
 }

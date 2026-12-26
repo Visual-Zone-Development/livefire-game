@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { GRIPS } from '../src/core/tuning.js'
 
-const BUILT = ['hammer', 'smg', 'sidearm', 'carbine', 'scattergun', 'longshot']
+const BUILT = ['hammer', 'smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'ranger', 'anvil']
 const root = new URL('../', import.meta.url)
 
 /** The JSON part of a .glb file. */

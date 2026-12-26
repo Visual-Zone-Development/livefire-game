@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { reloadPose, reloadBeats, rocketsShown, sampleTrack, firePose, FP_CLIPS } from '../src/render/fp-clips.js'
+import { reloadPose, reloadBeats, rocketsShown, beltShown, sampleTrack, firePose, FP_CLIPS } from '../src/render/fp-clips.js'
 import { reloadPose as sharedReload, RELOAD_BEATS, beatsBetween } from '../src/render/fpanim.js'
-import { WEAPONS } from '../src/core/tuning.js'
+import { GRIPS, WEAPONS } from '../src/core/tuning.js'
+import { INSTRUMENTS, actionTravel } from '../src/render/weapon-detail.js'
 import { readFileSync } from 'node:fs'
 
 const len = (v) => Math.hypot(...v)
@@ -221,5 +222,79 @@ test('the magazine seat nudges the weapon forward before the stock settles', () 
     const seat = reloadBeats(code).find(([name]) => name === 'magIn')[1]
     const push = t => reloadPose(seat + t, code).push
     assert.ok(push(0.022) > push(0) && push(0.067) < push(0), code)
+  }
+})
+
+test("the Ranger's and the Anvil's reloads start and end at rest, with a sound on every beat, in order", () => {
+  const sounds = readFileSync(new URL('../src/sound/events.js', import.meta.url), 'utf8')
+  for (const code of ['ranger', 'anvil']) {
+    for (const r of [0, 1]) {
+      const p = reloadPose(r, code)
+      assert.ok(moved(p) < 1e-9, `${code} at ${r}`)
+      for (const part of Object.values(p.parts)) assert.ok(len(part.pos) + len(part.rot) < 1e-9)
+    }
+    const beats = reloadBeats(code)
+    assert.deepEqual(beats.map(([, t]) => t), beats.map(([, t]) => t).sort((a, b) => a - b))
+    for (const [n] of beats) assert.match(sounds, new RegExp(`\\b${n}:`), `${n} has a sound`)
+  }
+})
+
+test('the magazine and the ammo box move only in the hand, and are home for their beats', () => {
+  for (const code of ['ranger', 'anvil']) {
+    const clip = (r) => len(reloadPose(r, code).parts.clip.pos)
+    for (let r = 0; r <= 1; r += 0.005) {
+      if (clip(r) > 1e-4) assert.ok(reloadPose(r, code).toMag > 0.999, `${code} at ${r.toFixed(3)}`)
+    }
+    const at = Object.fromEntries(reloadBeats(code))
+    assert.ok(clip(at.magOut - 0.02) < 1e-4 && clip(at.magOut + 0.02) > 0.002, `${code}: out as it starts to move`)
+    assert.ok(clip(at.magIn + 0.01) < 0.002 && clip(at.magIn - 0.03) > 0.005, `${code}: in as it seats`)
+  }
+})
+
+test("the Anvil's belt is changed under an open cover: up before the box moves, shut only once it is home", () => {
+  const open = (r) => reloadPose(r, 'anvil').parts.cover.rot[0]
+  const at = Object.fromEntries(reloadBeats('anvil'))
+  assert.ok(open(at.latch - 0.01) < 1e-6, 'shut until the latch')
+  for (let r = 0; r <= 1; r += 0.005) {
+    if (len(reloadPose(r, 'anvil').parts.clip.pos) > 1e-4) assert.ok(open(r) > 0.8, `the cover is up at ${r.toFixed(3)}`)
+  }
+  assert.ok(open(at.magIn) > 0.8 && open(at.chamber) < 0.05, 'the last sound is the cover shutting')
+})
+
+test("the hand is on the Anvil's cover as it starts to lift, and as it shuts", () => {
+  const spec = JSON.parse(readFileSync(new URL('../concept/guns/anvil.json', import.meta.url), 'utf8'))
+  const [hx, hy, hz] = spec.nodes.cover.at, mag = GRIPS.anvil.mag
+  const hinge = [hx, hz, -hy]
+  const edge = (r) => { // the point on the cover the hand holds, turned with it about the hinge
+    const a = reloadPose(r, 'anvil').parts.cover.rot[0]
+    const y = FP_CLIPS.anvil.reload.hand.grab[0][1][1] + mag[1] - hinge[1], z = FP_CLIPS.anvil.reload.hand.grab[0][1][2] + mag[2] - hinge[2]
+    return [y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)]
+  }
+  for (const r of [0.165, 0.18, 0.205, 0.8, 0.82, 0.845]) {
+    const g = reloadPose(r, 'anvil').grab, e = edge(r)
+    const off = Math.hypot(g[1] + mag[1] - hinge[1] - e[0], g[2] + mag[2] - hinge[2] - e[1])
+    assert.ok(off < 0.045, `at ${r} the hand is ${(off * 100).toFixed(1)} cm off the cover`)
+  }
+})
+
+test("the Anvil's belt runs up out of the box over its last twelve rounds, and the fresh box brings a full one", () => {
+  const shown = (n) => Object.values(beltShown(n)).filter(Boolean).length
+  assert.deepEqual([60, 9, 8, 5, 4, 1, 0].map(shown), [3, 3, 2, 2, 1, 1, 0])
+  assert.equal(beltShown(1).belt_1, true, 'the length in the tray is the last to go')
+  for (const n of ['belt_1', 'belt_2', 'belt_3']) {
+    assert.equal(reloadPose(0.4, 'anvil').parts[n].show, null, 'the spent box keeps what it had')
+    assert.equal(reloadPose(0.6, 'anvil').parts[n].show, true)
+  }
+})
+
+test("the Ranger's fresh magazine shows its rounds, and the hand runs the bolt home on the last sound", () => {
+  assert.equal(reloadPose(0.4, 'ranger').parts.rounds.show, null, 'the spent one shows what it had left')
+  assert.equal(reloadPose(0.6, 'ranger').parts.rounds.show, true)
+  const { slide } = INSTRUMENTS.ranger, { chamber } = Object.fromEntries(reloadBeats('ranger'))
+  const home = reloadPose(chamber, 'ranger').grab[2]
+  for (let r = chamber - 0.05; r <= chamber; r += 0.005) {
+    const p = reloadPose(r, 'ranger'), bolt = -slide * actionTravel('ranger', 1, 0, r)
+    assert.ok(p.toMag > 0.999, 'the hand is on the gun')
+    assert.ok(Math.abs(p.grab[2] - home - bolt) < 0.006, `at ${r.toFixed(3)} the hand is on the bolt as it moves`)
   }
 })

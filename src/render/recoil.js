@@ -8,6 +8,8 @@ import { spring, wobble } from './spring.js'
 const torque = {
   smg: [0.34, 0.52, 0.12, -0.48, -0.61, -0.21, 0.19, 0.13],
   carbine: [0.45, -0.65, 0.2],
+  ranger: [0.5, -0.38, 0.22, -0.34],
+  anvil: [0.3, -0.42, 0.5, -0.24, 0.16, -0.36, 0.38, -0.32], // it bucks side to side, never far
   sidearm: [0.58, -0.32, 0.25, -0.51],
   scattergun: [-0.56],
   longshot: [0.48],
@@ -30,7 +32,7 @@ export class Recoil {
   fire(code, age) {
     const r = FEEL.recoil[code] ?? FEEL.recoil.smg
     const pattern = torque[code] ?? torque.smg
-    const rapid = code === 'smg' || code === 'carbine'
+    const rapid = code === 'smg' || code === 'carbine' || code === 'anvil'
     if (age < 0 || age > (rapid ? 0.135 : 0.3)) this.round = 0
     const turn = pattern[this.round % pattern.length]
     const power = !rapid ? 1 : this.round === 0 ? 1.23 : this.round === 1 ? 1 : 0.86

@@ -300,7 +300,8 @@ export class Sim {
     for (let n = 0; n < shots; n++) {
       s.shotsFired++
       for (let k = 0; k < (d.pellets ?? 1); k++) {
-        const spread = d.pellets ? d.spread : s.body.sprinting ? d.spread * TUNING.weapons.sprintSpread : d.spread
+        const steady = d.settle ? w.spreadNow() : d.spread // a bot's own aim error stands in for hip spread
+        const spread = s.body.sprinting && !d.pellets ? steady * TUNING.weapons.sprintSpread : steady
         const aim = spreadDir(aimDir(s.body.yaw, s.body.pitch), spread, this.rnd)
         const dir = magnetize(eye, aim, Math.min(d.range, assistRange(w.code)), targets, this.map, magnetAngle(w.code))
         const hit = traceShot(eye, dir, d.range, targets, this.map)
@@ -596,6 +597,7 @@ export class Sim {
       if (!s.bot || s.dummy || !s.alive) continue
       const c = s.brain.think(s, world, dt)
       c.bot = true
+      c.pace = s.arsenal.current.pace
       s.body.step(c, dt, this.map)
       const shots = s.arsenal.tick(dt, { trigger: c.trigger, triggerPressed: c.triggerPressed, reload: c.reload, swap: c.swap })
       if (shots) this.#fire(s, shots)

@@ -61,6 +61,16 @@ test('Bastion: a Longshot on each tower, a Carbine on each tunnel roof, one Scat
   assert.deepEqual(at('scattergun'), [[0, 0, 0]])
 })
 
+test("Bastion: a Ranger on each forward post's roof, and the two see each other down the middle", () => {
+  const rangers = map.pads.filter((p) => p.weapon === 'ranger')
+  assert.deepEqual(rangers.map((p) => [p.x, p.y, p.z]), [[-25.25, U, 0], [25.25, U, 0]])
+  assert.ok(sees(...rangers), 'the long lane it is for')
+  for (const s of [...map.spawns.red, ...map.spawns.blue]) {
+    const theirs = s.x < 0 ? rangers[1] : rangers[0]
+    assert.equal(sees(theirs, s), false, 'nobody up there sees into the other base')
+  }
+})
+
 test('Bastion: the Core deck has places to hold it from that no enemy high ground sees', () => {
   const enemy = [...BLUE_BALCONY, ...area(2, 15.8, -15.8, -13.3, U, 1), ...area(2, 11.8, 10.2, 15.8, U, 1)] // their tower, catwalk and tunnel roof
   const hidden = DECK.filter((d) => !enemy.some((e) => sees(e, d, [1.0, 0.7]))) // crouched

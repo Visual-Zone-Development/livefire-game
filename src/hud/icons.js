@@ -1,7 +1,7 @@
 
 // Weapon silhouettes rendered from the real models (tools/blender/icons.py), white on clear;
 // drawn tinted. A frag kill gets a small drawn grenade instead.
-export const ICON_CODES = ['smg', 'sidearm', 'carbine', 'scattergun', 'longshot', 'hammer']
+export const ICON_CODES = ['smg', 'sidearm', 'carbine', 'ranger', 'anvil', 'scattergun', 'longshot', 'hammer']
 export const ICONS = {}
 if (typeof Image !== 'undefined') {
   for (const c of ICON_CODES) {
