@@ -443,7 +443,7 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
-- Unreleased:
+- 0.66.0:
   - **Team Deathmatch says when it is nearly over** (the on-screen part of issue #38; owner, 2026-12-26: "Cues B"): a line by the score when either team is 5 kills from the limit, and at one minute left ([HUD.md](HUD.md)). The countdown already names the mode and its kill goal, so the start has no new line. No announcer lines yet: recording them costs money.
 - 0.65.0:
   - **Text size reaches the match results** (issue #32): the labels, team scores, player rows and medal names grow with it. At the larger sizes the columns close up and four or more medals go in two rows with their names beside them. A long name shrinks to fit and is never cut. Normal looks as it did.
