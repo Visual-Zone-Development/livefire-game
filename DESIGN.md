@@ -26,7 +26,7 @@
 **Not built yet:**
 - **Missing features:** the Core (removed for now, see [Rules](#rules)), music, the Lance, and authored first-person animation for every gun but the Hammer (procedural for now).
 - **Online limits:** the room shows the host's choice as two lines of text, not Match setup's map panel.
-- **Team Deathmatch's voice:** the announcer has no lines of its own for the mode yet (no "Team Deathmatch", no kill-count calls): recording them costs money, so it waits for the owner's go-ahead. The round-start line is skipped there; "Match won / lost" still plays.
+- **Team Deathmatch's voice:** the announcer has no lines of its own for the mode yet (no "Team Deathmatch", no kill-count calls; the last five kills and the final minute are on-screen text only): recording them costs money, so it waits for the owner's go-ahead. The round-start line is skipped there; "Match won / lost" still plays.
 - **Models:** the soldier and the five guns are Meshy models, made from the concept sheets by `tools/meshy.mjs` and cleaned up in headless Blender by `tools/blender/process.py`. The soldier has about 36,800 triangles (0.10.0) with a lower-detail LOD, 17 clips, and Red / Blue textures; the guns have 3.7k–5.6k triangles. The grenade and pads are simple shapes.
 
 Companion docs: [HUD.md](HUD.md) (the visor HUD) · [SOUND.md](SOUND.md) (sound design) · [concept/README.md](concept/README.md) (concept art and the Meshy / Blender handoff)
@@ -443,6 +443,8 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- Unreleased:
+  - **Team Deathmatch says when it is nearly over** (the on-screen part of issue #38; owner, 2026-12-26: "Cues B"): a line by the score when either team is 5 kills from the limit, and at one minute left ([HUD.md](HUD.md)). The countdown already names the mode and its kill goal, so the start has no new line. No announcer lines yet: recording them costs money.
 - 0.65.0:
   - **Text size reaches the match results** (issue #32): the labels, team scores, player rows and medal names grow with it. At the larger sizes the columns close up and four or more medals go in two rows with their names beside them. A long name shrinks to fit and is never cut. Normal looks as it did.
   - **Hold or toggle for crouch, zoom and keyboard sprint** (the part of issue #10 that doesn't need the kit): three rows on the Controls page, all on Hold as before; crouch and zoom apply to every device. A toggle lets go by itself when you die, respawn or a round starts. A toggled crouch also ends when you jump, sprint or slide; a toggled zoom ends when you sprint, swap guns or take a hit. Two quick presses are the Longshot's second level. Remapping still waits on the kit.
