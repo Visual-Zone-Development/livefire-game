@@ -24,8 +24,7 @@
     "0.57.0": "Clamber onto ledges, track nearby movement on the new HUD and try the updated aiming and recoil. Shield breaks now start where your shot lands, and Scattergun hits create less visual clutter.",
     "0.56.0": "Change direction faster, bring your weapon up sooner after sprinting and keep it steadier during bursts. The SMG fires more evenly, and new hit markers and shield effects make damage easier to read.",
     "0.55.0": "Atrium has a redesigned central ring, numbered supports and new ramp markings. Phones use lighter explosion effects and automatically try to recover if audio playback stalls.",
-    "0.54.0": "On lower phone graphics settings, repeated hits from each attacker now refresh one direction marker. Shield effects take less work to draw, and overlapping impact sounds and controller vibrations are grouped.",
-    "0.53.0": "Phones now adjust resolution sooner when frames slow down. Lower graphics settings simplify distant soldiers and reduce particles during crowded fights. The pause screen also shows main-thread timing."
+    "0.54.0": "On lower phone graphics settings, repeated hits from each attacker now refresh one direction marker. Shield effects take less work to draw, and overlapping impact sounds and controller vibrations are grouped."
   },
   "entry": {
     "web": "index.html"
