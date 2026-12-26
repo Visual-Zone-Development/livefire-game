@@ -24,8 +24,7 @@
     "0.58.1": "Close grenades and rockets no longer make the sound cut out on a Steam Deck or a laptop: the game now keeps its loudest moments under what the speakers can take.",
     "0.58.0": "Throw grenades farther and follow their bounces. Try updated Atrium, steadier reloads, controller feedback and directional hit reactions. Live medals and a respawn countdown join the HUD. Audio recovery after explosions has been improved.",
     "0.57.0": "Clamber onto ledges, track nearby movement on the new HUD and try the updated aiming and recoil. Shield breaks now start where your shot lands, and Scattergun hits create less visual clutter.",
-    "0.56.0": "Change direction faster, bring your weapon up sooner after sprinting and keep it steadier during bursts. The SMG fires more evenly, and new hit markers and shield effects make damage easier to read.",
-    "0.55.0": "Atrium has a redesigned central ring, numbered supports and new ramp markings. Phones use lighter explosion effects and automatically try to recover if audio playback stalls."
+    "0.56.0": "Change direction faster, bring your weapon up sooner after sprinting and keep it steadier during bursts. The SMG fires more evenly, and new hit markers and shield effects make damage easier to read."
   },
   "entry": {
     "web": "index.html"

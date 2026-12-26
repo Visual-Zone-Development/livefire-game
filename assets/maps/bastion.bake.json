@@ -1,6 +1,6 @@
 {
   "plan": "concept/maps/bastion.json",
-  "sha256": "9ad6f8127a2027d88644694d5b89b7c75f1f63c3924c460fcfec1e75299317ce",
+  "sha256": "8e9878a8c25a07ae18512bce0438e53c037219f7a2ecc4ce38409ec628c29fc4",
   "size": 2048,
   "samples": 256,
   "light": {
