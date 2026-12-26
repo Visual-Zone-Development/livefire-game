@@ -23,19 +23,20 @@ export class MenuFeedback {
               ? menus.pause
               : menus[screen]
     const item = menu?.selected
+    const tab = screen === 'setup' ? menus.setup.preset : page === 'lobby/rules' ? online.setup.preset : null // Match setup's preset
     if (this.page && page !== this.page) {
       this.entered = time
       const back =
         screen === 'title' ||
         this.id === 'back' ||
-        (screen === 'controls' && this.page === 'controller') ||
+        (screen === 'controls' && ['controller', 'reticle'].includes(this.page)) ||
         (screen === 'settings' && this.page === 'controls') ||
         (page === 'lobby/menu' && this.page.startsWith('lobby/'))
       audio.tone({ type: 'sine', freq: back ? 580 : 490, slide: back ? -240 : 160, gain: 0.065, dur: 0.085 })
       if (!back) audio.tone({ type: 'sine', freq: 830, delay: 0.043, gain: 0.035, dur: 0.085 })
     } else if (this.page && item && time - this.tick > 0.045) {
       const moved = this.id !== item.id
-      if (moved || (this.value !== item.value && !['master', 'sfx'].includes(item.id))) {
+      if (moved || tab !== this.tab || (this.value !== item.value && !['master', 'sfx'].includes(item.id))) {
         audio.tone({ type: 'sine', freq: moved ? 720 : 940, slide: -120, dur: 0.042, gain: 0.045 })
         this.tick = time
       }
@@ -43,6 +44,7 @@ export class MenuFeedback {
     this.page = page
     this.id = item?.id
     this.value = item?.value
+    this.tab = tab
   }
 
   enter({ ctx, time, settings }) {

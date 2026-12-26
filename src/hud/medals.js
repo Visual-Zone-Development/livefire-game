@@ -137,19 +137,40 @@ export function drawBadge(ctx, id, r, flash = 0) {
   ctx.restore()
 }
 
-/** A medal on the results screen: its badge at x, y, growing in as a goes from 0 to 1, and its name (and how many) under it. */
-export function drawMedal(ctx, m, x, y, r, a, captionWidth) {
-  ctx.save()
-  ctx.globalAlpha *= a
+/** A badge at x, y, growing in as a goes from 0 to 1. */
+function growIn(ctx, id, x, y, r, a) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(0.6 + 0.4 * a, 0.6 + 0.4 * a)
-  drawBadge(ctx, m.id, r)
+  drawBadge(ctx, id, r)
   ctx.restore()
+}
+
+/** A medal on the results screen: its badge at x, y and its name (and how many) under it. ts: the text size. */
+export function drawMedal(ctx, m, x, y, r, a, captionWidth, ts = 1) {
+  ctx.save()
+  ctx.globalAlpha *= a
+  growIn(ctx, m.id, x, y, r, a)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = font(700, 20)
+  ctx.font = font(700, 20, ts)
   ctx.fillStyle = HUD.ink
   ctx.fillText(m.count > 1 ? `${m.name} ×${m.count}` : m.name, x, y + r + 22, captionWidth)
+  ctx.restore()
+}
+
+/** The same medal with its name beside the badge, a word to a line and how many on the last. x: its left edge; width: badge and name. */
+export function drawMedalRow(ctx, m, x, y, r, a, width, ts = 1) {
+  ctx.save()
+  ctx.globalAlpha *= a
+  growIn(ctx, m.id, x + r, y, r, a)
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.font = font(700, 20, ts)
+  ctx.fillStyle = HUD.ink
+  const lines = m.name.split(' ')
+  if (m.count > 1) lines.length > 1 ? (lines[lines.length - 1] += ` ×${m.count}`) : lines.push(`×${m.count}`)
+  const left = x + r * 2 + 6, step = 20 * ts * 0.9
+  lines.forEach((line, i) => ctx.fillText(line, left, y + 1 + (i - (lines.length - 1) / 2) * step, width - r * 2 - 6))
   ctx.restore()
 }

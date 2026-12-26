@@ -76,3 +76,15 @@ test('the settings page still ends above the footer with Restart audio on it', (
   assert.ok(rects.at(-1).y + rects.at(-1).h < 716)
   rects.slice(1).forEach((r, i) => assert.ok(r.y >= rects[i].y + rects[i].h, 'rows do not overlap'))
 })
+
+test("Match setup's rows clear its preset tabs and the button hints", async () => {
+  globalThis.addEventListener ??= () => {}
+  globalThis.document ??= { addEventListener() {} }
+  const { setupColumn } = await import('../src/screens/menus.js')
+  const setup = new MatchSetup({ layout: setupColumn() })
+  setup.setPreset('tdm-warmup') // the longest: nine rows
+  const [tab] = setup.tabRects()
+  assert.ok(setup.menu.rect(0).y >= tab.y + tab.h + 12)
+  const last = setup.menu.rect(setup.menu.items.length - 1)
+  assert.ok(last.y + last.h < 716)
+})

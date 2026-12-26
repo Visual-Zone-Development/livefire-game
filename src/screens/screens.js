@@ -4,16 +4,19 @@
 //   drawScreen(game, inMatch)
 import { drawPrompts } from '../prompts.js'
 import { font, W, H } from '../hud/canvas.js'
-import { UI, header, drawMenu, panel, brand } from '../hud/ui.js'
+import { UI, header, drawMenu, drawTabs, panel, brand } from '../hud/ui.js'
 import { LEFT, SETUP_TOP, TITLE_DESC } from './menus.js'
 import { optionDetails } from './option-details.js'
+import { presetHint } from './presets.js'
 import { drawSetupPanel } from './setup-panel.js'
+import { drawReticlePreview, previewBox } from './reticle-preview.js'
+import { reticleLook } from '../hud/reticles.js'
 import { howToRows, cardDevice, rowLabel } from './how-to.js'
 
 const SETUP_PANEL_MAX = 900 // px: match setup's map panel stops growing here on a wide screen
 const SETUP_PANEL = { x: 580, right: 80, bottom: 104 } // px: its box, from the edges (above the button hints); its top is the menu's
 
-export function footer({ ctx, input, fit, state: { screen } }, pairs, note = '') {
+export function footer({ ctx, input, fit, controls, state: { screen } }, pairs, note = '') {
   const y = H - fit.safe.bottom - 38
   ctx.save()
   ctx.fillStyle = UI.line
@@ -21,7 +24,7 @@ export function footer({ ctx, input, fit, state: { screen } }, pairs, note = '')
   const pad = input.mode === 'gamepad'
   const keys = {
     mode: input.mode,
-    label: (b) => (b === 'nav' ? (pad ? 'D-pad ↕' : '↑ ↓') : b === 'left' ? (pad ? 'D-pad ↔' : '← →') : input.label(b))
+    label: (b) => (b === 'nav' ? (pad ? 'D-pad ↕' : '↑ ↓') : b === 'left' ? (pad ? 'D-pad ↔' : '← →') : b === 'x' ? controls.label(b) : input.label(b)) // X is R here, not the kit's Shift
   }
   const hints = input.mode === 'touch' || screen === 'howto' ? pairs : [['nav', 'Navigate'], ...pairs]
   drawPrompts(ctx, keys, hints, { x: LEFT, y, size: 21, align: 'left', font: font(600, 20), color: UI.ink, gap: 27 })
@@ -56,7 +59,8 @@ export function drawScreen(game, inMatch) {
       break
     case 'setup': {
       const online = state.mode === 'online' && game.match.session
-      header(ctx, LEFT, 108, { eyebrow: online ? 'Rematch · Room ' + game.net.room : 'Play vs bots', title: 'Match setup' })
+      header(ctx, LEFT, 72, { eyebrow: online ? 'Rematch · Room ' + game.net.room : 'Play vs bots', title: 'Match setup', size: 60 })
+      drawTabs(ctx, menus.setup.tabRects(), menus.setup.preset)
       drawMenu(ctx, menus.setup.menu, { font: font(700, 23), groups: { mode: 'Match', scoreLimit: 'Rules' } })
       const P = SETUP_PANEL
       const w = Math.min(SETUP_PANEL_MAX, W - P.right - P.x)
@@ -69,6 +73,7 @@ export function drawScreen(game, inMatch) {
       })
       prompts(
         [
+          ...presetHint(game.input),
           ['left', 'Adjust'],
           ['a', 'Choose'],
           ['b', 'Back']
@@ -94,6 +99,13 @@ export function drawScreen(game, inMatch) {
       ])
       break
     }
+    case 'reticle':
+      dimMatch()
+      header(ctx, LEFT, 72, { eyebrow: 'Controls', title: 'Reticle', size: 60 })
+      drawMenu(ctx, menus.reticle, { font: font(700, 23) })
+      drawReticlePreview(ctx, { look: reticleLook(game.settings.data), ...previewBox(W, H, game.fit.safe.bottom) })
+      prompts([['left', 'Adjust'], ['a', 'Choose'], ['b', 'Back']])
+      break
     case 'lobby':
       game.online.draw(ctx, W, H, { left: LEFT, prompts })
       break
