@@ -5,6 +5,7 @@
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
   "version": "0.65.0",
   "whatsNew": {
+    "0.65.0": "Your reticle can be larger or have a darker outline: Settings, Controls, Reticle shows all six guns on light and dark. Match setup has presets, Quick Breakout and TDM Warm-up, for a match in one press, and online guests now see the clock and respawn wait. Crouch, zoom and keyboard sprint can be hold or toggle. The match results follow your Text size setting.",
     "0.64.1": "The Shooting Range now has one of each gun, all in one row behind the firing line: SMG, Sidearm, Carbine, Scattergun, Longshot and Hammer.",
     "0.64.0": "New medal badges pop up under your shield bar, and the kill feed shows each killer in their team's colour. Atrium and Bastion lose the crates and low walls that got in the way. The Shooting Range has a new look, with lines marking 8, 20, 34 and 44 metres.",
     "0.63.0": "Sprinting feels like sprinting: each gun has its own running carry, it pumps with your stride, and your view and footsteps run with you. Every gun now has a pad on the Shooting Range. Circuit is away for now, so Team Deathmatch is on Atrium.",
