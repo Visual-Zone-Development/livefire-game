@@ -3,8 +3,9 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.66.0",
+  "version": "0.66.1",
   "whatsNew": {
+    "0.66.1": "Soldiers who back away while crouched now step backwards properly instead of sliding.",
     "0.66.0": "Team Deathmatch now tells you when it is nearly over: a line by the score when either team is 5 kills from winning, and at one minute left.",
     "0.65.0": "Your reticle can be larger or have a darker outline: Settings, Controls, Reticle shows all six guns on light and dark. Match setup has presets, Quick Breakout and TDM Warm-up, for a match in one press, and online guests now see the clock and respawn wait. Crouch, zoom and keyboard sprint can be hold or toggle. The match results follow your Text size setting.",
     "0.64.1": "The Shooting Range now has one of each gun, all in one row behind the firing line: SMG, Sidearm, Carbine, Scattergun, Longshot and Hammer.",
@@ -23,8 +24,7 @@
     "0.58.1": "Close grenades and rockets no longer make the sound cut out on a Steam Deck or a laptop: the game now keeps its loudest moments under what the speakers can take.",
     "0.58.0": "Throw grenades farther and follow their bounces. Try updated Atrium, steadier reloads, controller feedback and directional hit reactions. Live medals and a respawn countdown join the HUD. Audio recovery after explosions has been improved.",
     "0.57.0": "Clamber onto ledges, track nearby movement on the new HUD and try the updated aiming and recoil. Shield breaks now start where your shot lands, and Scattergun hits create less visual clutter.",
-    "0.56.0": "Change direction faster, bring your weapon up sooner after sprinting and keep it steadier during bursts. The SMG fires more evenly, and new hit markers and shield effects make damage easier to read.",
-    "0.55.0": "Atrium has a redesigned central ring, numbered supports and new ramp markings. Phones use lighter explosion effects and automatically try to recover if audio playback stalls."
+    "0.56.0": "Change direction faster, bring your weapon up sooner after sprinting and keep it steadier during bursts. The SMG fires more evenly, and new hit markers and shield effects make damage easier to read."
   },
   "entry": {
     "web": "index.html"
