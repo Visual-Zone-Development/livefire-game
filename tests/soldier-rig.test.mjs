@@ -496,6 +496,34 @@ test('strafe shifts weight between feet and crouch sinks back without sliding th
   rig.dispose()
 })
 
+test('the crouch walk plays smoothly in reverse, through its loop and through a change of direction', async () => {
+  const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
+  const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')
+  if (!scene.activeCamera) new FreeCamera('cam', new Vector3(0, 1.6, -4), scene)
+  scene.useConstantAnimationDeltaTime = true
+  const rig = new SoldierRig(lib, 'blue')
+  const foot = () => rig.legs[0][2].absolutePosition.subtract(rig.hips.absolutePosition)
+  const walk = (speed, frames) => {
+    let last = foot(), jump = 0, travel = 0
+    for (let i = 0; i < frames; i++) {
+      rig.play('crouch_walk', { speed })
+      rig.update(1 / 60)
+      scene.render()
+      const now = foot(), moved = now.subtract(last).length()
+      jump = Math.max(jump, moved)
+      travel += moved
+      last = now
+    }
+    return { jump, travel }
+  }
+  walk(2, 40) // let it fade in
+  const on = walk(2, 120), turned = walk(-2, 120)
+  assert.ok(on.travel > 1, 'it walks')
+  assert.ok(Math.abs(turned.travel - on.travel) < on.travel * 0.15, `in reverse as far: ${on.travel.toFixed(2)} and ${turned.travel.toFixed(2)} m`)
+  assert.ok(turned.jump < on.jump * 1.3, `no jump: ${on.jump.toFixed(3)} and ${turned.jump.toFixed(3)} m a frame`)
+  rig.dispose()
+})
+
 test('firing keeps both upper arms near collar height and the support hand on the SMG', async () => {
   const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera')
   const { Vector3 } = await import('@babylonjs/core/Maths/math.vector')

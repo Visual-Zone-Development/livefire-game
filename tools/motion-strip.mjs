@@ -1,9 +1,9 @@
 // How other soldiers move, as a contact sheet a critic can judge: a Range dummy idling, turning on the
 // spot by 45, 90 and 180 degrees, a dummy running to and fro past you (starts and turnarounds), the
-// same dummy stopping dead mid-run (the braking step), and a teammate bot at a practice round's start.
+// same dummy stopping dead mid-run (the braking step), one crouch-walking backwards, and a teammate bot at a practice round's start.
 // Needs the dev server on its port (npx vite --port 5199).
 //
-//   node tools/motion-strip.mjs <out.png> [port] [--only idle,turn,runner,stop,bot]
+//   node tools/motion-strip.mjs <out.png> [port] [--only idle,turn,runner,stop,crouch,bot]
 //
 // The page runs on a fixed clock: every drawn frame is 1/30 s of game time however slow the software
 // renderer is, so a 0.3 s step shows as nine frames, not one. The clock stops while a frame is taken.
@@ -24,7 +24,7 @@ const only = args.includes('--only') ? args.splice(args.indexOf('--only'), 2)[1]
 const scene = (name) => !only || only.includes(name)
 const [out, port = '5199'] = args
 if (!out) {
-  console.error('usage: node tools/motion-strip.mjs <out.png> [port] [--only idle,turn,runner,stop,bot]')
+  console.error('usage: node tools/motion-strip.mjs <out.png> [port] [--only idle,turn,runner,stop,crouch,bot]')
   process.exit(1)
 }
 const FRAME = 1 / 30
@@ -148,6 +148,30 @@ if (scene('stop')) {
     await after(t - at)
     at = t
     await shoot(`stop +${t.toFixed(2)} s`)
+  }
+}
+if (scene('crouch')) {
+  // crouched, facing along its line and backing away from where it faces, at the crouch speed
+  await watch('walk')
+  await page.evaluate(() => {
+    const g = window.__game, d = window.__d, z = d.post.z
+    d.post.walk = 0
+    d.body.yaw = 0
+    let at = 3.2, last = window.__clock.t
+    const back = () => {
+      at -= 3.2 * (window.__clock.t - last)
+      last = window.__clock.t
+      Object.assign(d.body, { z: z + at, crouch: true })
+      if (at > -3.5) requestAnimationFrame(back)
+    }
+    back()
+    const px = d.body.x - 4.5
+    g.me.body.place(px, d.body.y, z, Math.PI / 2)
+  })
+  await after(0.6)
+  for (let i = 0; i < 6; i++) {
+    await shoot(`crouch back ${(i * 0.1).toFixed(1)} s`)
+    await after(0.1)
   }
 }
 if (scene('bot')) {

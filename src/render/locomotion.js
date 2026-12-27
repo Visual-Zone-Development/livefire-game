@@ -4,7 +4,7 @@
 // floor instead of gliding.
 //
 //   const g = gait({ vx, vz, aimYaw, crouch, sprint }, strides)
-//   → { clip, rate, legYaw, twist }   twist = aimYaw − legYaw, for the spine (radians, clamped)
+//   → { clip, rate (below 0 plays in reverse), legYaw, twist }   twist = aimYaw − legYaw, for the spine (radians, clamped)
 //
 // `Legs` keeps one soldier's legs from frame to frame: standing, the feet stay planted while the chest
 // takes small changes of aim, and step round when the aim goes too far or stays off to one side; moving,
@@ -23,6 +23,11 @@ export const GAIT = {
   // back within backUntil (the same gap, for the same reason)
   backBeyond: 115 * DEG,
   backUntil: 100 * DEG,
+  // Crouched there is one clip, a forward walk. Moving further than `reverseBeyond` from the aim, more
+  // than the chest can twist, the legs face the other way and it plays in reverse, until the move
+  // comes back within `reverseUntil`. The gap is wide because a change swings the legs right round.
+  reverseBeyond: 105 * DEG,
+  reverseUntil: 75 * DEG,
   maxTwist: 95 * DEG, // the most the upper body turns from the legs
   rate: [0.5, 2.6], // playback limits, so odd speeds never look frantic or frozen
   // Which measured clip each gait plays. 'sprint' is the soldier's real run (Rifle Charge), so it
@@ -59,13 +64,14 @@ export const GAIT = {
 /** The gait for one soldier this frame. Yaw convention: facing (sin yaw, cos yaw) in x, z. */
 export function gait({ vx = 0, vz = 0, aimYaw = 0, crouch = false, sprint = false }, strides = {}, dirs = {}, was = {}) {
   const speed = Math.hypot(vx, vz)
-  if (speed < (was.moving ? GAIT.stopBelow : GAIT.moveAbove)) return { clip: crouch ? GAIT.clips.crouch : 'idle', rate: crouch ? 0 : 1, legYaw: aimYaw, twist: 0, speed, moving: false, back: false }
+  if (speed < (was.moving ? GAIT.stopBelow : GAIT.moveAbove)) return { clip: crouch ? GAIT.clips.crouch : 'idle', rate: crouch ? 0 : 1, legYaw: aimYaw, twist: 0, speed, moving: false, back: false, reverse: false }
   const moveYaw = Math.atan2(vx, vz)
   const rel = wrapAngle(moveYaw - aimYaw)
   const back = !crouch && Math.abs(rel) > (was.back ? GAIT.backUntil : GAIT.backBeyond)
+  const reverse = crouch && Math.abs(rel) > (was.reverse ? GAIT.reverseUntil : GAIT.reverseBeyond)
   let clip = crouch ? GAIT.clips.crouch : sprint ? GAIT.clips.sprint : GAIT.clips.run
   // the legs face the way you move, the chest turns back to aim
-  let legRel = rel
+  let legRel = reverse ? wrapAngle(rel + Math.PI) : rel
   // Keep the sideways stance through small fluctuations in heading and speed.
   const side = GAIT.clips.strafe[rel > 0 ? 1 : 0]
   const lateral = !back && !crouch && !sprint && !!strides[side] && Number.isFinite(dirs[side]) &&
@@ -90,7 +96,7 @@ export function gait({ vx = 0, vz = 0, aimYaw = 0, crouch = false, sprint = fals
   const legYaw = wrapAngle(aimYaw - twist)
   const stride = strides[clip] || 1
   const rate = Math.max(GAIT.rate[0], Math.min(back || (lateral && !short) ? GAIT.backRate : GAIT.rate[1], speed / stride))
-  return { clip, rate, legYaw, twist, speed, moving: true, back, lateral, short }
+  return { clip, rate: reverse ? -rate : rate, legYaw, twist, speed, moving: true, back, reverse, lateral, short }
 }
 
 /** How far a moving soldier's chest leans: { forward, side } in radians (+ forward, + to the right). */
@@ -114,6 +120,7 @@ export class Legs {
     this.moving = false // last frame's gait, for its hysteresis
     this.lateral = this.short = false
     this.back = false
+    this.reverse = false // crouch-walking backwards
     this.offFor = 0 // seconds the aim has stayed past `settle` while standing
     this.turn = null // a step round in progress: { from, to, t, dur }
     this.aim = null // the aim the body shows (radians): it follows the real one at GAIT.aimRate
@@ -128,6 +135,7 @@ export class Legs {
     this.moving = false
     this.lateral = this.short = false
     this.back = false
+    this.reverse = false
     this.offFor = 0
     this.turn = null
     this.aim = yaw
@@ -148,6 +156,7 @@ export class Legs {
     this.moving = g.moving
     this.clip = g.clip
     this.back = g.back
+    this.reverse = g.reverse
     this.lateral = g.lateral
     this.short = g.short
     let { clip, rate } = g

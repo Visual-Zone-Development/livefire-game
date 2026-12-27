@@ -454,6 +454,8 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
   - **Their own models and reloads** ([STYLE.md](STYLE.md#weapon-style)): the Anvil's feed cover opens, the box and belt come out, and the cover is clapped shut on the new one.
   - **How it settles** is `settle` and `fireWalk` in `WEAPONS`, read through `Weapon.spreadNow()` and `Weapon.pace` (`core/weapons.js`), by your own copy and by bots alike.
   - **The Range** has eight lit frames, and the Reticle page shows eight reticles, stepped left and right so they fit.
+- 0.66.1:
+  - **Other soldiers crouch-walk backwards without sliding** (issue #42): the legs could not turn far enough to face a backwards move, so the feet walked sideways while the body went back, slipping up to 4.4 m/s. Past 105° from the aim the legs now face the other way and the crouch walk plays in reverse; the slip is at most 0.3 m/s in all eight directions, and a test measures it standing, crouched and sprinting. Only how others are drawn: nothing about movement changed.
 - 0.66.0:
   - **Team Deathmatch says when it is nearly over** (the on-screen part of issue #38; owner, 2026-12-26: "Cues B"): a line by the score when either team is 5 kills from the limit, and at one minute left ([HUD.md](HUD.md)). The countdown already names the mode and its kill goal, so the start has no new line. No announcer lines yet: recording them costs money.
 - 0.65.0:
