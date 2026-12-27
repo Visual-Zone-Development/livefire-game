@@ -15,7 +15,7 @@ export const LEFT = 80
 export const column = (width) => ({ x: LEFT + width / 2, width, height: 58, gap: 10 })
 
 /** Where match setup's menu and its map panel start (px from the top). */
-export const SETUP_TOP = 210
+export const SETUP_TOP = 196
 
 /** One line about the selected title item, under the menu. */
 export const TITLE_DESC = {
@@ -29,10 +29,8 @@ export const TITLE_DESC = {
 
 /** A page of up to ten value rows: a little tighter than the main menus, so Back clears the hints. */
 export const tallColumn = (width) => ({ ...column(width), height: 50, gap: 5, y: 158 })
-/** Match setup's preset tabs, across the top of its rows (y: under the title). */
-export const presetTabs = (y) => ({ x: LEFT, y, w: 240, h: 44, gap: 10 })
 /** Match setup's rows: up to nine of them beside the map panel. */
-export const setupColumn = () => ({ ...column(440), look: setupLook, y: SETUP_TOP, tabs: presetTabs(148) })
+export const setupColumn = () => ({ ...column(440), look: setupLook, y: SETUP_TOP })
 
 /**
  * The results screen's buttons, bottom right as on the design canvas. Their place follows the

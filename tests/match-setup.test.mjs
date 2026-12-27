@@ -106,3 +106,12 @@ test("the online room's page has no Start row and ends in Done", () => {
   assert.equal(rows(setup)[0], 'Mode')
   assert.equal(rows(setup).at(-1), 'Done')
 })
+
+test('your own setup comes back if the last match was one of the old presets (0.65 to 0.67.0)', () => {
+  const custom = { mode: 'tdm', map: 'atrium', size: 3, rules: { tdm: { scoreLimit: 60, timeLimit: 480, respawn: 5 } } }
+  const setup = new MatchSetup({ saved: { mode: 'elimination', map: 'bastion', size: 2, skill: 'hard', preset: 'quick-breakout', custom } })
+  assert.equal(setup.summary(), 'Team Deathmatch · Atrium · 3 v 3 · First to 60 kills')
+  assert.equal(setup.choice().skill, 'hard')
+  set(setup, 'size', 4)
+  assert.equal(new MatchSetup({ saved: saved(setup) }).choice().size, 4, 'and only the once: what you choose next is what is kept')
+})

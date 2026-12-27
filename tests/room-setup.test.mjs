@@ -1,7 +1,7 @@
 // The online room's shared setup (core/room-setup.js): what the host picks reaches every copy and the match.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { setupRow, setupFrom, setupLines } from '../src/core/room-setup.js'
+import { setupRow, setupFrom, setupLines, clockLine } from '../src/core/room-setup.js'
 import { MatchSetup } from '../src/screens/match-setup.js'
 import { Sim, LocalSession } from '../src/core/sim.js'
 import { loadMap, seeded } from './helpers.mjs'
@@ -59,4 +59,9 @@ test("the match is built with the shared setup: the host's team size, bot skill 
   assert.equal(net.state.m.md, 'tdm')
   assert.equal(net.state.m.lim, 25)
   assert.equal(net.state.m.map, 'atrium')
+})
+
+test("the room says the clock and the respawn wait in words", () => {
+  assert.equal(clockLine({ mode: 'tdm', rules: { timeLimit: 300, respawn: 3 } }), 'Time limit 5:00 · Respawn 3 s')
+  assert.equal(clockLine({ mode: 'elimination', rules: { timeLimit: 90 } }), 'Round time 1:30')
 })

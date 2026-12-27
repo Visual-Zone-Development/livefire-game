@@ -9,13 +9,9 @@
 //   setup.menu                                 the kit menu to draw
 //   setup.choice()                             → { mode, map, size, skill, rules }
 //   setup.saveTo(settings.data)                remember it for next time
-//   setup.preset                               the tab it's on: a preset's id, or 'custom' (presets.js)
-//   setup.setPreset(id)                        go to a tab; X steps through them, and a click or tap picks one
-//   setup.tabRects()                           where the tabs are, to draw them (layout.tabs: { x, y, w, h, gap })
 //   setup.mapNote()                            what the chosen map is marked for, to show above the rows
 import { createMenu } from '../menu.js'
 import { MODES, matchMode, matchRules, ruleRows, goalLine } from '../core/rules.js'
-import { CUSTOM, PRESETS, TABS, isPreset } from './presets.js'
 import { MAP_INFO, matchMap, mapsFor, mapPlays, teamSizes, mapTag } from '../core/map-names.js'
 
 const SKILLS = [{ value: 'easy', label: 'Easy' }, { value: 'normal', label: 'Normal' }, { value: 'hard', label: 'Hard' }]
@@ -28,14 +24,9 @@ export class MatchSetup {
     this.first = first
     this.last = last
     this.skill = oneOf(SKILLS, saved.skill, 'normal')
-    this.#load(saved)
-    // Back on the preset you left it on, if the saved match still is that preset.
-    const preset = PRESETS.find((p) => p.id === saved.preset)
-    this.preset = preset && isPreset(preset, this.choice()) ? preset.id : CUSTOM
-    this.custom = this.preset === CUSTOM ? null : saved.custom ?? null // your own setup, kept while a preset is on
+    this.#load(saved.custom ?? saved) // custom: your own setup, saved behind a ready-made match by 0.65 to 0.67.0
     this.menu = null
     this.rebuild = false // the mode or map changed: build the menu again after this frame's update
-    this.pressedTab = null // the tab a click or tap started on
     this.#build()
   }
 
@@ -49,51 +40,6 @@ export class MatchSetup {
     this.#fit()
   }
 
-  #own() {
-    return { mode: this.mode, map: this.map, size: this.size, rules: structuredClone(this.rules) }
-  }
-
-  /** Go to a tab. Leaving Custom keeps your own setup, and coming back to it brings it back. */
-  setPreset(id) {
-    if (id === this.preset || !TABS.some((t) => t.id === id)) return
-    if (this.preset === CUSTOM) this.custom = this.#own()
-    this.preset = id
-    const preset = PRESETS.find((p) => p.id === id)
-    if (preset) this.#load({ ...preset, rules: { ...this.custom?.rules, [preset.mode]: preset.rules } })
-    else {
-      this.#load(this.custom ?? {})
-      this.custom = null
-    }
-    this.#build()
-  }
-
-  /** The next tab along, round to the first. */
-  nextPreset() {
-    this.setPreset(TABS[(TABS.findIndex((t) => t.id === this.preset) + 1) % TABS.length].id)
-  }
-
-  /** A row was changed by hand: from here it's your own setup, starting from the preset. */
-  #changed() {
-    this.preset = CUSTOM
-    this.custom = null
-  }
-
-  tabRects() {
-    const { x, y, w, h, gap } = this.layout.tabs ?? {}
-    return this.layout.tabs ? TABS.map((t, i) => ({ ...t, x: x + i * (w + gap), y, w, h })) : []
-  }
-
-  /** The tab a click or tap began and ended on, or null. */
-  #tapped(p) {
-    if (!p?.active) return null
-    const over = this.tabRects().find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h)?.id ?? null
-    if (p.pressed) this.pressedTab = over
-    if (!p.released) return null
-    const from = this.pressedTab
-    this.pressedTab = null
-    return over === from ? over : null
-  }
-
   /** Keep the map to one marked for the mode, and the teams to a size marked for the map. */
   #fit() {
     if (!mapPlays(this.map, this.mode)) this.map = mapsFor(this.mode)[0]
@@ -103,10 +49,7 @@ export class MatchSetup {
 
   #build() {
     const keep = this.menu?.selected?.id
-    const set = (key) => (v) => {
-      this[key] = v
-      if (key === 'size') this.#changed()
-    }
+    const set = (key) => (v) => { this[key] = v }
     this.menu = createMenu(
       [
         this.first && { ...this.first }, // first, so one more press is a match with your last settings
@@ -126,7 +69,6 @@ export class MatchSetup {
   /** A new mode brings its own rule rows and its own maps: you stay on yours if it plays the mode. */
   #setMode(mode) {
     this.mode = mode
-    this.#changed()
     this.#fit()
     this.rebuild = true
   }
@@ -134,21 +76,16 @@ export class MatchSetup {
   /** A new map brings the team sizes it's marked for. */
   #setMap(map) {
     this.map = map
-    this.#changed()
     this.#fit()
     this.rebuild = true
   }
 
   #setRule(id, value) {
     this.rules[this.mode][id] = value
-    this.#changed()
   }
 
   /** Once a frame: the first or last row's id when chosen, 'back', or null. */
   update(input, dt) {
-    const tab = this.#tapped(input.pointer)
-    if (tab) this.setPreset(tab)
-    else if (input.pressed('x')) this.nextPreset()
     const choice = this.menu.update(input, dt)
     if (this.rebuild) {
       this.rebuild = false
@@ -162,7 +99,7 @@ export class MatchSetup {
   }
 
   saveTo(data) {
-    Object.assign(data, { ...this.#own(), skill: this.skill, preset: this.preset, custom: structuredClone(this.custom) })
+    Object.assign(data, { mode: this.mode, map: this.map, size: this.size, skill: this.skill, rules: structuredClone(this.rules), custom: null })
   }
 
   /** The chosen mode's name. */

@@ -5,7 +5,8 @@
 //   net.state.su = setupRow(choice)        host: choice is MatchSetup.choice() ({ mode, map, size, skill, rules })
 //   const choice = setupFrom(net.view.su)  anyone: the same choice back, or null before the host has sent one
 //   const [what, how] = setupLines(choice) "Breakout · Bastion · 4 v 4", "First to 5 rounds · Normal bots"
-import { MODES, matchMode, matchRules, goalLine } from './rules.js'
+//   clockLine(choice)                      "Time limit 5:00 · Respawn 3 s"
+import { MODES, matchMode, matchRules, ruleRows, goalLine } from './rules.js'
 import { MAP_INFO, matchMap, mapsFor, mapPlays, teamSizes } from './map-names.js'
 import { BOT_SKILL } from './tuning.js'
 
@@ -35,4 +36,12 @@ export function setupFrom(row) {
 /** Two short lines for the room screen: what is played, and how it's won and who fills the places. */
 export function setupLines({ mode, map, size, skill, rules }) {
   return [`${MODES[mode]} · ${MAP_INFO[map].name} · ${size} v ${size}`, `${goalLine(mode, rules.scoreLimit)} · ${SKILL_NAMES[skill] ?? skill} bots`]
+}
+
+/** The clock and the respawn wait in words, for whoever isn't choosing: "Time limit 5:00 · Respawn 3 s". */
+export function clockLine({ mode, rules }) {
+  return ruleRows(mode)
+    .filter((row) => row.id !== 'scoreLimit')
+    .map((row) => `${row.label} ${row.options.find((o) => o.value === rules[row.id])?.label ?? `${rules[row.id]} s`}`)
+    .join(' · ')
 }

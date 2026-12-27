@@ -13,12 +13,11 @@
 // PushPlay's build check plays two copies with nobody at the controls (window.__kitNetTest): game.js
 // hands that run to the kit's lobby, whose auto quick-match and auto-start the check relies on.
 import { createMenu } from '../menu.js'
-import { header, drawMenu, drawTabs, panel, slant, UI } from '../hud/ui.js'
+import { header, drawMenu, panel, slant, UI } from '../hud/ui.js'
 import { font } from '../hud/canvas.js'
-import { column, presetTabs, tallColumn } from './menus.js'
-import { clockLine, presetHint } from './presets.js'
+import { column, tallColumn } from './menus.js'
 import { MatchSetup } from './match-setup.js'
-import { setupRow, setupFrom, setupLines } from '../core/room-setup.js'
+import { setupRow, setupFrom, setupLines, clockLine } from '../core/room-setup.js'
 
 const MENU_DESC = {
   quick: 'Join the first open game, or open one if there is none',
@@ -101,7 +100,7 @@ export class LobbyScreen {
 
   /** Build the host's setup rows from the saved settings (again, after Change setup saved new ones). */
   reloadSetup() {
-    this.setup = new MatchSetup({ saved: this.settings.data, layout: { ...tallColumn(600), y: 206, tabs: presetTabs(138) }, first: null, last: { id: 'back', label: 'Done' } })
+    this.setup = new MatchSetup({ saved: this.settings.data, layout: tallColumn(600), first: null, last: { id: 'back', label: 'Done' } })
   }
 
   update(dt = 1 / 60) {
@@ -156,9 +155,8 @@ export class LobbyScreen {
     } else if (page === 'room') this.#drawRoom(ctx, W, left, prompts)
     else if (page === 'rules') {
       header(ctx, left, 56, { eyebrow: `Room ${this.net.room} · ${this.setup.mapNote()}`, title: 'Match settings', size: 60 })
-      drawTabs(ctx, this.setup.tabRects(), this.setup.preset)
       drawMenu(ctx, this.setup.menu, { font: font(700, 24) })
-      prompts([...presetHint(this.input), ['left', 'Change'], ['b', 'Done']])
+      prompts([['left', 'Change'], ['b', 'Done']])
     }
     else if (page === 'browse') this.#drawBrowse(ctx, H, left, prompts)
     else {

@@ -151,13 +151,6 @@ stateDiagram-v2
 ### Match settings
 Chosen in Match setup (Play vs bots) or by the host in the online room ("Match settings"). Beside Match setup's rows, the chosen map's floor plan fills the right side with every gun labelled on the pad it sits on (owner's pick, 2026-12-08); the map is chosen on its row like every other setting. Settings are remembered per mode, so switching mode and back loses nothing. Options are `TUNING.options`, defaults in bold. The Map row offers only the maps marked for the mode, each with its players ("Atrium · 6–8 players"), and the Teams row only the sizes the map is marked for; the line above the rows says everything the chosen map is marked for. Changing mode keeps your map if it plays the new mode, and otherwise turns to the one laid out for it.
 
-**Presets** (`src/screens/presets.js`) are tabs over the rows: X (R on a keyboard) steps through them, or click or tap one. A preset sets every row but Bots, which stays yours. Changing any other row makes it Custom, starting from the preset; going back to Custom from an unchanged preset brings your own setup back. The tab is remembered.
-
-| Preset | Mode | Map | Teams | To win | Clock | Respawn |
-|---|---|---|---|---|---|---|
-| Quick Breakout | Breakout | Bastion | 2 v 2 | 3 rounds | 1:30 a round | (none) |
-| TDM Warm-up | Team Deathmatch | Atrium | 4 v 4 | 25 kills | 5:00 | 3 s |
-
 | Setting | Breakout | Team Deathmatch |
 |---|---|---|
 | Map | **Bastion**, Atrium | **Atrium** |
@@ -448,6 +441,8 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- 0.67.1 (owner, 2026-12-27: "Remove the preset picker, it's confusing"):
+  - **No more match presets:** the Quick Breakout, TDM Warm-up and Custom tabs from 0.65.0 are gone from Match setup and the online room's Match settings, with X's "Next preset". Both pages are laid out as before them. Anyone who had left it on a preset gets their own setup back. The room still shows everyone the clock and the respawn wait.
 - 0.67.0 (owner, 2026-12-26: "Build the Ranger with the service rifle look on Bastion, and also the anvil"; the looks were picked from a page of concepts):
   - **The Ranger**, a semi-auto marksman's rifle with a 3× scope: four shots kill, the last to the head. One on each forward post's roof on Bastion ([Bastion](#bastion-84--32-m)), and one on the Range. Its aim assist stops at 40 m, not the 55 m on the concept page: only the Longshot's reaches past 40 (owner, 2026-12-09).
   - **The Anvil**, a belt-fed support gun: 60 rounds that start wide and tighten as you hold the trigger, at 60% of your walking speed. Its reticle closes as it settles, so you can see it. On the Range only: its map is the owner's to pick.
