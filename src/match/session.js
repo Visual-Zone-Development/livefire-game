@@ -134,7 +134,7 @@ export class MatchSession {
    */
   update(dt) {
     const { state } = this.game
-    const practicePaused = state.mode !== 'online' && state.screen !== 'playing'
+    const practicePaused = state.mode !== 'online' && (state.screen !== 'playing' || this.game.world?.loading)
     if (this.sim && this.session?.isHost && !practicePaused) this.sim.update(dt)
     this.session?.update?.()
     if (!practicePaused) this.game.feedback.milestones.update(this.view?.m, dt)

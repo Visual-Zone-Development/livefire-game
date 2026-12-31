@@ -146,6 +146,7 @@ export class LocalPlayer {
     const m = v.m
     const mine = match.mine
     this.#placeForRound(m, mine)
+    if (this.game.world?.loading) return // warm the camera at spawn without acting on input
     this.#look(dt, v, mine)
     const alive = !!mine.al
     const live = m.ph === 'live'

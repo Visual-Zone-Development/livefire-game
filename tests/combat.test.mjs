@@ -80,10 +80,10 @@ test('times to kill match the design: SMG ~1.2 s, Sidearm ~0.96 s, Carbine ~0.90
   assert.ok(timeToKill('scattergun') < 0.01, 'Scattergun: one close shot')
 })
 
-test('the Ranger kills in four, the last to the head (~0.99 s), or five to the body; the Carbine beats it', () => {
+test('the Ranger kills in four, the last to the head (~0.80 s), beating the Carbine, or five to the body', () => {
   const ranger = timeToKill('ranger')
-  assert.ok(Math.abs(ranger - 0.99) < 0.03, `Ranger ${ranger.toFixed(3)} s`)
-  assert.ok(ranger > timeToKill('carbine'))
+  assert.ok(Math.abs(ranger - 0.80) < 0.03, `Ranger ${ranger.toFixed(3)} s`)
+  assert.ok(ranger < timeToKill('carbine'))
   const v = new Vitals()
   for (let i = 1; i <= 5; i++) {
     v.hurt(WEAPONS.ranger.dmg, { head: false, rule: WEAPONS.ranger.head })

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadMap } from './helpers.mjs'
+import { createMap } from '../src/core/map.js'
 import { Body } from '../src/core/body.js'
 import { TUNING } from '../src/core/tuning.js'
 
@@ -224,4 +225,27 @@ test('landing dip scales with impact and settles without overshoot', async () =>
   assert.ok(landingDip(7, 0.06) < landingDip(10, 0.06))
   assert.equal(landingDip(30, 0.06), 0.04)
   assert.ok(landingDip(30, 0.5) < 0.0003)
+})
+
+test('a 2.5 m mantle clears the lip before moving forward and settles on top', () => {
+  const map = createMap({
+    size: [10, 10], ramps: [], points: [],
+    boxes: [
+      { kind: 'floor', x0: -5, x1: 5, z0: -5, z1: 5, y0: -1, y1: 0 },
+      { kind: 'platform', x0: -2, x1: 2, z0: 0, z1: 4, y0: 0, y1: 2.5 }
+    ]
+  })
+  const b = new Body(0, 0, -0.4, FORWARD_Z)
+  b.step({ mz: 1, jump: true }, DT, map)
+  for (let i = 0; i < 5 && !b.clamber; i++) b.step({ mz: 1 }, DT, map)
+  assert.ok(b.clamber)
+  let peak = 0
+  for (let i = 0; i < 30 && b.clamber; i++) {
+    b.step({}, DT, map)
+    peak = Math.max(peak, b.y)
+    assert.equal(map.collides(b.x, b.y, b.z, TUNING.body.radius, TUNING.body.height), false)
+  }
+  assert.ok(peak > 2.5 && peak < 2.6)
+  assert.ok(b.ground && b.z > 0 && b.vz > 0)
+  assert.equal(b.y, 2.5)
 })

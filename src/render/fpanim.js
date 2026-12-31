@@ -118,11 +118,12 @@ export function beatsBetween(beats, a, b) {
 // The support hand plants as the body rises, presses down and comes back
 // to the foregrip as the feet move onto the ledge (Body.#stepClamber).
 export function clamberPose(t) {
-  const reach = ramp(t, 0, 0.27) * (1 - ramp(t, 0.62, 1))
-  const press = ramp(t, 0.2, 0.78)
+  const reach = ramp(t, 0, 0.21) * (1 - ramp(t, 0.58, 0.96))
+  const press = ramp(t, 0.12, 0.6)
+  const pull = ramp(t, 0.46, 0.9)
   return {
-    hand: [-0.21 - 0.055 * press, -0.12 - 0.32 * press, 0.72 - 0.24 * press],
+    hand: [-0.21 - 0.055 * press, -0.065 - 0.38 * press, 0.72 - 0.12 * press - 0.2 * pull],
     toHand: reach, elbow: 0.42 * reach, open: reach, twist: -1.14 * reach,
-    drop: 0.085 * reach, pitch: 0.19 * reach, holding: false
+    drop: (0.07 + 0.045 * press) * reach, pitch: (0.24 - 0.12 * pull) * reach, holding: false
   }
 }

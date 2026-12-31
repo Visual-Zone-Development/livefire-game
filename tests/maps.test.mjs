@@ -69,8 +69,8 @@ test("the Hammer's pads: one in Atrium's middle, one in Drillyard's long hall, o
   assert.equal(hammers('range').length, 1, 'the Range has one of every gun')
 })
 
-test('the Ranger is on Bastion and Drillyard, and the Anvil only on the Range, until the owner gives it a map (2026-12-26)', () => {
+test('Drillyard adds the Anvil alongside the Ranger', () => {
   const on = (weapon) => ['bastion', 'atrium', 'drillyard', 'relay', 'grid', 'circuit', 'range'].filter((name) => loadMap(name).pads.some((p) => p.weapon === weapon))
   assert.deepEqual(on('ranger'), ['bastion', 'drillyard', 'range'])
-  assert.deepEqual(on('anvil'), ['range'])
+  assert.deepEqual(on('anvil'), ['drillyard', 'range'])
 })

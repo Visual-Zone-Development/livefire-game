@@ -14,7 +14,7 @@
 - **Maps:** Bastion (Breakout), Atrium and Drillyard (both Breakout and Team Deathmatch). Each map is marked with the game types it plays and the players it suits ([Maps](#maps)), and Match setup offers it only for those. Three maps are hidden, not deleted: Relay and Grid (owner's call, 2026-12-05) and Circuit (owner, 2026-12-24: "remove the map circuits for now"). Their plans, looks and bakes stay, and adding one back to `MAP_INFO` (`src/core/map-names.js`) returns it.
 - **Movement:** walk, sprint, crouch, slide, jump, clamber.
 - **Survivability:** shields and health as below, with sprint holding the recharge.
-- **Weapons:** the SMG, Sidearm, Carbine, Scattergun and Longshot, the Ranger marksman's rifle on Bastion and Drillyard, the Hammer rocket launcher on Atrium and Drillyard, and the Anvil support gun on the Range only for now; the Range has one of each (pickups on pads, all out from the start of each round), plus frag grenades. A soldier who dies drops the gun in their hand and their unused grenades.
+- **Weapons:** the SMG, Sidearm, Carbine, Scattergun and Longshot, the Ranger marksman's rifle on Bastion and Drillyard, the Hammer rocket launcher on Atrium and Drillyard, and the Anvil support gun on Drillyard; the Range has one of each (pickups on pads, all out from the start of each round), plus frag grenades. A soldier who dies drops the gun in their hand and their unused grenades.
 - **Rounds:** Breakout's full flow, with elimination and time-up wins, first to 5, results and rematch; Team Deathmatch's one long round with respawns.
 - **HUD:** the visor HUD, with a reticle per weapon, hit markers by kind (shield, health, shield break, kill), and no damage numbers.
 - **First person:** your forearms and gloves on the gun, with procedural recoil, bob, sway, sprint, slide, landing, swap, reload and grenade motion.
@@ -110,7 +110,7 @@ stateDiagram-v2
 | SMG | ~1.2 s | 19 hits at 15 rounds per second, inside 15 m: 10 break a full shield (it does 1.5× to shields), 9 more for the health |
 | Sidearm | ~0.96 s | 6 body shots to strip the shield, then a 7th to the head |
 | Carbine | ~0.90 s | 3 bursts to strip the shield, then a 4th to the head (beats the Sidearm) |
-| Ranger | ~0.99 s | 3 body shots to strip the shield, then a 4th to the head; 5 to the body, 1.32 s |
+| Ranger | ~0.80 s | 3 body shots to strip the shield, then a 4th to the head; 5 to the body, 1.07 s |
 | Anvil | ~1.2 s | 13 hits inside 30 m, no headshot bonus, if every round lands; it opens wide, so the first second is slower |
 | Scattergun | instant | one shot inside about 5 m |
 | Longshot | instant / 2 shots | a headshot, or two body shots |
@@ -174,7 +174,7 @@ Fast and fluid, with Halo's weight in the air. These are starting values, kept i
 | Jump | about 1.4 m high, a floaty Halo arc (gravity 16 m/s², about 0.84 s in the air), with stronger lateral steering and retained sprint momentum. Players can jump for 75 ms after walking off a ledge or queue a jump 100 ms before landing. Grenades and ragdolls fall at 22 m/s² |
 | Crouch | 3.2 m/s, lower profile, steadier aim. Hold or toggle, set in Settings; a toggled crouch ends on a jump, a sprint or a slide (`src/match/latch.js`) |
 | Slide | crouch while sprinting, or within 0.35 s of letting go of sprint: a boost to about 12.5 m/s that decays over about 0.8 s. You can shoot, and you can jump out of it. 1 s cooldown. Holding crouch from the final 120 ms of a fast jump queues a landing slide. The view widens by up to 11° and eases back as speed drops. |
-| Clamber | jump at a ledge up to 2.2 m above your feet to pull up onto it in 0.3 s |
+| Clamber | jump at a ledge up to 2.6 m above your last footing to pull up onto it in 0.38 s |
 | Zoom | no aim-down-sights slowdown. Every gun but the SMG, Anvil and Scattergun zooms (Sidearm 2×, Carbine 2×, Ranger 3×, Longshot 5×; let go and zoom again within 0.3 s for 10×). The gun rises to your eye. Damage knocks you out of zoom |
 
 ### First-person sprint
@@ -195,8 +195,8 @@ Everyone starts with the **SMG** and **Sidearm** and **2 frags**. The pickups si
 | **SMG** | Start, close range, shield stripper | auto, 15 per second | 5, 1.5× to shields (falls to 60% beyond 15 m) | 48 / 144 | none | loadout, and a pad on the Range |
 | **Sidearm** | Start, precision at range: a Halo 5-style hand cannon | semi-auto, 0.16 s between shots; a press up to 0.12 s early is kept and fires when ready | 12, headshot kills unshielded | 16 / 48 | 2× | loadout, and a pad on the Range |
 | **Carbine** | Pickup, best mid-range | 3-round burst, 0.30 s between bursts | 8 per bullet, headshot kills unshielded | 36 / 72 | 2× | Relay: the north gallery · Bastion: each tunnel roof · Grid: corner towers |
-| **Ranger** | Pickup, marksman's rifle: the long lane | semi-auto, 0.33 s between shots, 2.0 s reload | 24, headshot kills unshielded | 12 / 24 | 3× | Drillyard: the control room and the alley under it · Bastion: each forward post's roof, looking at each other down the middle |
-| **Anvil** | Pickup, support gun: hold a lane | auto, 10 per second, 3.5 s reload. It opens wide (0.045 rad) and tightens to 0.012 over 1 s of fire, then loosens in 0.5 s off the trigger. You walk at 60% while firing | 9 (falls to 60% from 30 to 45 m), no headshot bonus | 60 / 60 | none | the Range only, until the owner picks its map |
+| **Ranger** | Pickup, marksman's rifle: the long lane | semi-auto, 0.267 s between shots, 2.0 s reload | 28, headshot kills unshielded | 12 / 24 | 3× | Drillyard: the control room and the alley under it · Bastion: each forward post's roof, looking at each other down the middle |
+| **Anvil** | Pickup, support gun: hold a lane | auto, 10 per second, 3.5 s reload. It opens wide (0.045 rad) and tightens to 0.012 over 1 s of fire, then loosens in 0.5 s off the trigger. You walk at 60% while firing | 9 (falls to 60% from 30 to 45 m), no headshot bonus | 60 / 60 | none | Drillyard cross hall and the Range |
 | **Scattergun** | Pickup, close quarters | pump, 0.7 s | 10 pellets × 15, full to 4 m, 15% by 9 m, none past 20 m (owner's call, 2026-11-20: it one-shot from too far) | 6 / 6 | none | Relay: the south trench · Bastion: one, in the underpass under the Core · Grid: the north and south arms of the sunken cross · Atrium: none (the Hammer took its place, owner, 2026-12-08) |
 | **Longshot** | Power pickup, sniper | bolt, 0.8 s | 80, any headshot kills | 4 / 4 | 5× / 10× | Relay: the centre doorway between mid and north · Bastion: each tower's alcove · Grid: none. On its pad from the start of the round, like the others (owner's call, 2026-12-06; it used to wait 30 s) |
 
@@ -250,7 +250,7 @@ Shared kit rules, so blocking out stays fast:
 - walls in 2 m and 4 m modules, 2.5 m high for cover walls and 6 m for outer walls
 - waist cover 1.1 m, head-high cover 2.4 m
 - ramps no steeper than 1:2
-- every ledge you're meant to clamber is ≤ 2.2 m, and every ledge you're not meant to clamber is ≥ 3 m
+- every ledge you're meant to clamber is ≤ 2.6 m, and every ledge you're not meant to clamber is ≥ 3 m
 
 ### Atrium (88 × 56 m)
 **Look: Lights down** (owner, 2026-12-08: "move to the darker chamber look", from `concept/fp-view.png`). A pale arena lit from above in the dark sim chamber, glowing strips along its edges, a long arcade on the northern skyline. The rotunda and its curved ramps are drawn smooth (owner, same day: "is there a way to make things less blocky"): see [the rotunda](#atrium-88--56-m) and [STYLE.md](STYLE.md#environment-style-atrium-lights-down).
@@ -280,7 +280,7 @@ Added in 0.68.0 (owner, 2026-12-30: "I want to make a map like the pitt. It shou
 | Basin | 2.4 m | Between the south yard and the long hall |
 | Control room | 3 m | A ring of corridor round a small room with the other Ranger; a ramp up from each yard and a bridge to the centre platform |
 | Base, centre platform, long hall | 3.6 m | The base room (four starting points) opens on the base deck with its Carbine; a corridor runs round the back, past the Scattergun, into the long hall that joins the two bases. The **Hammer** is in the middle of the long hall |
-| Cross hall | 4.6 m | Through the centre block, side to side, with a Carbine in the middle |
+| Cross hall | 4.6 m | Through the centre block, side to side, with an Anvil in the middle |
 | Tower | 5 m | The highest ground: over the yard, up a ramp from the base deck or a stair by the outer wall |
 
 - **Team Deathmatch:** 22 places to come back: the starting points and seven more on each side, none in view from the far end of the runway.

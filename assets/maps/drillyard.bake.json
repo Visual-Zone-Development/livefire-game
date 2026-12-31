@@ -1,8 +1,8 @@
 {
   "plan": "concept/maps/drillyard.json",
-  "sha256": "dda7acfc7ed86980d557bb73d203de0d1e8e5fed549fde5bc0ce4352c1a14331",
+  "sha256": "1c91fb721845c9b83f42928d637b6c64be5eadc6e2edc51c707d6f45c8c2e502",
   "size": 2048,
-  "samples": 256,
+  "samples": 64,
   "light": {
     "sun": [
       0,

@@ -14,6 +14,7 @@
 //   body.events: { jumped, landed, slid, clambered } set for this step only
 import { TUNING } from './tuning.js'
 
+const CLAMBER_LIFT = 0.065 // extra clearance at the lip, also checked above the player
 const SUBSTEP = 0.2 // metres: the most a body moves between collision checks
 const GROUND_SNAP = 0.05 // metres above your feet that still counts as standing on a surface
 
@@ -165,11 +166,17 @@ export class Body {
     const k = this.clamber
     k.t += dt
     const p = Math.min(1, k.t / TUNING.move.clamberTime)
-    const rise = Math.min(1, p / 0.7)
-    this.y = k.y0 + (k.y1 - k.y0) * rise * rise * (3 - 2 * rise)
-    if (p > 0.7) {
-      const u = Math.min(1, (p - 0.7) / 0.3)
-      const f = u * u * (2 - u)
+    // Clear the lip before moving in. The last few centimetres of lift carry
+    // into the step, then settle as the hand releases the ledge.
+    const rise = Math.min(1, p / 0.58)
+    const lift = Math.sin(Math.PI * p) ** 2
+    this.y = k.y0 + (k.y1 - k.y0) * rise * rise * (3 - 2 * rise) + CLAMBER_LIFT * lift
+    if (p > 0.58) {
+      const u = (p - 0.58) / 0.42
+      // End the curve at the same speed as the step off the ledge.
+      const exit = TUNING.move.walk * TUNING.move.clamberExit
+      const slope = exit * 0.42 * TUNING.move.clamberTime / Math.hypot(k.x1 - k.x0, k.z1 - k.z0)
+      const f = u * u * (3 - 2 * u + slope * (u - 1))
       this.x = k.x0 + (k.x1 - k.x0) * f
       this.z = k.z0 + (k.z1 - k.z0) * f
     }
@@ -348,8 +355,8 @@ export class Body {
     const reachTop = (this.ground ? this.y : this.groundY) + TUNING.move.clamberReach
     const top = map.surfaceUnder(px, pz, 0.2, reachTop)
     if (!(top > this.y + stepHeight) || top > reachTop) return false
-    if (map.collides(px, top, pz, radius, height)) return false
-    if (map.collides(this.x, top, this.z, radius, height)) return false // no headroom to rise
+    if (map.collides(px, top, pz, radius, height + CLAMBER_LIFT)) return false
+    if (map.collides(this.x, top, this.z, radius, height + CLAMBER_LIFT)) return false // no headroom to rise
     this.#clearInputs()
     this.clamber = { t: 0, y0: this.y, y1: top, x0: this.x, z0: this.z, x1: px, z1: pz, dir: [sx, sz] }
     this.vx = this.vz = this.vy = 0

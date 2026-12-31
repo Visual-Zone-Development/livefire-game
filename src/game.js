@@ -36,7 +36,7 @@ import { createWorld } from './render/world.js'
 import { createSound } from './sound/sound.js'
 import { AudioKeepAlive } from './sound/keep-alive.js'
 import { LiveAudio, openSession } from './sound/live-audio.js'
-import { W, H, MIN_W, MIN_H, setSpace, setHudGlow } from './hud/canvas.js'
+import { font, W, H, MIN_W, MIN_H, setSpace, setHudGlow } from './hud/canvas.js'
 import { UI, shade } from './hud/ui.js'
 import { TUNING } from './core/tuning.js'
 import { PAD_DEFAULTS } from './core/aim.js'
@@ -427,6 +427,17 @@ function draw() {
     drawScreen(game, showingMatch)
     ctx.restore()
   }
+  if (state.screen === 'playing' && world.loading) {
+    ctx.fillStyle = UI.dark
+    ctx.fillRect(0, 0, W, H)
+    ctx.fillStyle = UI.ink
+    ctx.font = font(700, 48)
+    ctx.fillText(match.mapName === 'range' ? 'SHOOTING RANGE' : match.map.name.toUpperCase(), W / 2, H / 2 - 28)
+    ctx.fillStyle = UI.accent
+    ctx.font = font(700, 20)
+    ctx.fillText(world.loading.assets ? 'PREPARING ARENA' : 'LOADING', W / 2, H / 2 + 22)
+    ctx.fillRect(W / 2 - 24 + 74 * Math.sin(game.time * 3), H / 2 + 50, 48, 3)
+  }
   if (game.gate.blocking) drawGate(game)
   ctx.restore()
   if (debug && !window.__quiet) drawDebug() // __quiet: hide the readout for review captures
@@ -459,7 +470,7 @@ let fps = 60
 function frame(now) {
   const elapsed = Math.max(0, (now - last) / 1000)
   const dt = Math.min(1 / 20, elapsed)
-  const playing = state.screen === 'playing' && !document.hidden && !game.gate.blocking
+  const playing = state.screen === 'playing' && !world.loading && !document.hidden && !game.gate.blocking
   const measure = game.frames && playing && elapsed > 0 && elapsed <= 0.5
   if (game.frames && !playing) game.frames.count = 0
   const start = measure ? performance.now() : 0

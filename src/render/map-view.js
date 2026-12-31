@@ -80,7 +80,7 @@ export class MapView {
       merged.freezeWorldMatrix()
       if (!material.endsWith('-goal') && material !== 'gold') blocks.push(merged)
     }
-    look
+    this.loaded = look
       .loadMap(name, root)
       .then((baked) => {
         if (!baked) return
@@ -91,11 +91,18 @@ export class MapView {
       .catch((e) => console.warn(`The baked ${name} didn't load; keeping the plain blocks.`, e))
   }
 
-  /** Build the current map again (the real gun models just loaded). */
-  rebuild() {
-    const name = this.name
-    this.name = ''
-    if (name) this.show(name)
+  /** Replace just the stand-ins. Keep the baked arena and any in-flight load. */
+  upgradePads() {
+    this.pads = this.pads.map((old) => {
+      const gun = this.world.models.weapon(old.metadata.code, { gold: true })
+      gun.parent = this.root
+      gun.metadata = old.metadata
+      gun.position.copyFrom(old.position)
+      gun.rotation.copyFrom(old.rotation)
+      gun.setEnabled(old.isEnabled())
+      old.dispose()
+      return gun
+    })
   }
 
   setPads(on) {

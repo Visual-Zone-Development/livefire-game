@@ -50,6 +50,7 @@ import { TracerPool } from './tracers.js'
 import { GrenadeViews } from './grenade-views.js'
 import { RocketViews } from './rocket-views.js'
 import { DropViews } from './drop-views.js'
+import { SceneLoad } from './scene-load.js'
 import { paceShaders } from './shader-pace.js'
 
 // The backdrop camera: closer and lower than a plan view, so the map reads as a place (owner's pick
@@ -166,13 +167,12 @@ export class World {
 
   /** Real models and Havok load in the background; until then the block stand-ins and death clips do. */
   #loadInBackground() {
-    loadModels(this.scene)
+    this.modelsLoaded = loadModels(this.scene)
       .then((m) => {
         this.models = m
-        if (this.mode === 'match') m.allowGuns()
         this.soldiers.clear()
         this.gun.reset()
-        this.map.rebuild() // the pads' guns, as models
+        this.map.upgradePads()
         this.drops.clear() // and the dropped ones
       })
       .catch((e) => console.warn('Models failed to load; using placeholders.', e))
@@ -187,8 +187,10 @@ export class World {
   // ---- what's shown ------------------------------------------------------------------------------
 
   setMap(name) {
+    const changed = this.map.name !== name
     this.start(name)
     this.map.show(name)
+    if (changed && this.mode !== 'idle') this.#prepareScene()
   }
   /** The rules' own map of the one that is drawn (its floors and ramps), built when first asked for. */
   #groundMap() {
@@ -206,8 +208,8 @@ export class World {
     this.mode = next
     if (next !== 'idle') this.start()
     this.scene.activeCamera = next === 'match' ? this.eye : this.orbit
-    if (next === 'match') this.models?.allowGuns?.()
-    if (next === 'match') this.models?.prefetchGuns?.()
+    this.loading = null
+    if (next !== 'idle') this.#prepareScene()
     this.gun.show(next === 'match')
     if (next !== 'match') {
       this.soldiers.clear()
@@ -216,6 +218,14 @@ export class World {
       this.drops.clear()
       this.setPads(null)
     }
+  }
+
+  #prepareScene() {
+    const guns = this.mode === 'match' && this.modelsLoaded.then(() => {
+      this.models?.allowGuns()
+      return this.models?.prefetchGuns()
+    })
+    this.loading = new SceneLoad([this.map.loaded, guns])
   }
 
   /** 'high' or 'low' (Settings → Graphics). */
@@ -390,8 +400,17 @@ export class World {
 
   /** Draw one frame (or nothing, while the world is hidden behind an opaque screen). */
   render(dt, visible = true, frameSeconds = dt) {
-    this.canvas.style.visibility = visible ? 'visible' : 'hidden'
-    if (!visible) return
+    const load = this.loading
+    if (!visible) {
+      this.canvas.style.visibility = 'hidden'
+      return
+    }
+    // Skip the temporary block scene entirely during downloads. Don't spend
+    // the player's first frames compiling shaders for meshes about to be discarded.
+    if (load?.waiting(this.scene, performance.now())) {
+      this.canvas.style.visibility = 'hidden'
+      return
+    }
     this.t += dt
     if (this.mode === 'backdrop') this.orbit.alpha = -Math.PI / 2.6 + this.t * ORBIT_SPEED
     this.map.spin(this.t, this.look.tier === 'light')
@@ -408,6 +427,8 @@ export class World {
     this.engine.beginFrame()
     this.scene.render()
     this.engine.endFrame()
+    if (load?.rendered(this.scene)) this.loading = null
+    this.canvas.style.visibility = this.loading ? 'hidden' : 'visible'
   }
 }
 

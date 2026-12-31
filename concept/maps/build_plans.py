@@ -983,14 +983,14 @@ def drillyard():
 
     # The centre platform: a stair up from the yard on each side of the landing, one up its outer side,
     # and one on to the cross hall; the spine down its middle parts the two halves
-    box(317, 335, 365, 372, 0, BASE, 'platform')
+    box(317, 335, 365, 372, BASE - 0.3, BASE, 'platform')  # walk under the landing to either ramp
     box(255, 270, 357, 386, 0, BASE, 'platform')
     box(270, 335, 372, 416, 0, BASE, 'platform')
     box(270, 281, 416, 443, 0, BASE, 'platform')
     box(327, 335, 372, 416, BASE, 8.2, 'wall')
     ramp(270, 317, 357, 372, YARD, BASE, '-x')
     ramp(255, 270, 386, 416, YARD, BASE, '+z')
-    box(255, 281, 385, 387, BASE, BASE + 2.4, 'cover-head')
+    box(271, 281, 385, 387, BASE, BASE + 2.4, 'cover-head')  # leave the stair exit open
     rail(254, 256, 357, 385, BASE)
     rail(268, 271, 387, 416, BASE)
     rail(268, 271, 416, 443, BASE)
@@ -1010,7 +1010,7 @@ def drillyard():
     box(292, 335, 480, 541, 0, 8.2, 'wall')
     box(292, 325, 472, 480, 0, 8.2, 'wall')
     box(325, 335, 472, 480, 0, HALL, 'platform')
-    m.point(0, Z(470), HALL, 'pad-carbine')
+    m.point(0, Z(470), HALL, 'pad-anvil')
 
     # The south yard, a step up from the main one, and the basin before the long hall
     ramp(227, 256, 420, 450, YARD, COURT, '-z')

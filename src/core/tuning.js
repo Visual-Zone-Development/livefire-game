@@ -36,8 +36,8 @@ export const TUNING = {
     slideTime: 0.8,
     slideFriction: 6.0,
     slideCooldown: 1.0,
-    clamberReach: 2.2,
-    clamberTime: 0.3,
+    clamberReach: 2.6,
+    clamberTime: 0.38,
     clamberExit: 0.6, // × walk: how fast you step off the top of a ledge you pulled up onto
     slideEntrySlack: 1.5, // m/s below slideMinSpeed that a slide still starts from a sprint
     slideGrace: 0.35, // seconds after you stop sprinting that crouch still starts a slide (rolling a finger from Shift to Ctrl)
@@ -361,9 +361,9 @@ export const WEAPONS = {
   // shield, the 4th to the head kills (~0.90 s).
   carbine: { name: 'Carbine', auto: false, dmg: 8, burst: 3, burstGap: 0.06, fireGap: 0.3, mag: 36, reserve: 72, spread: 0.004, hipSpread: 0.009, zoom: 2, reload: 1.8, range: 140, head: 'kill', pickup: true },
   // A marksman's rifle (owner, 2026-12-26, off the concept page): one careful shot at a time. 3 body shots
-  // break a full shield and the 4th to the head kills (0.99 s); 5 body shots kill (1.32 s). It loses to the
-  // Carbine up close, and past the Carbine's 40 m its 3x scope and exact shot win.
-  ranger: { name: 'Ranger', auto: false, dmg: 24, fireGap: 0.33, mag: 12, reserve: 24, spread: 0.0015, hipSpread: 0.012, zoom: 3, reload: 2, range: 200, head: 'kill', pickup: true },
+  // break a full shield and the 4th to the head kills (0.80 s). Five body hits take 1.07 s.
+  // The Carbine still has tighter hip fire and a burst to help track moving targets.
+  ranger: { name: 'Ranger', auto: false, dmg: 28, fireGap: 4 / 15, mag: 12, reserve: 24, spread: 0.001, hipSpread: 0.011, zoom: 3, reload: 2, range: 200, head: 'kill', pickup: true },
   // A support gun (owner, 2026-12-26, off the same page): 13 hits kill (1.2 s) with no headshot bonus. It opens
   // wide and tightens the longer you hold the trigger (settle: from the first spread to the second over so many
   // seconds of fire; it loosens again in `rest` seconds off the trigger), and you walk at fireWalk of your speed.

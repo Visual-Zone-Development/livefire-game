@@ -211,7 +211,7 @@ export class ModelLibrary {
 
   /** Fetch every gun now (when a match starts), so a pickup never pops in late. */
   prefetchGuns() {
-    for (const code of Object.keys(WEAPON_URLS)) this.#loadGun(code).catch(() => {})
+    return Promise.allSettled(Object.keys(WEAPON_URLS).map((code) => this.#loadGun(code)))
   }
 
   /**
