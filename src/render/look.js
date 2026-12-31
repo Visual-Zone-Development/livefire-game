@@ -27,7 +27,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { isSoftwareRenderer, createSlowWatch, EASE, PhoneBudget, phoneBuffer, phoneWatch } from './quality.js'
 import { radialTexture } from './textures.js'
 import { themeOf } from './themes.js'
-import { atriumDetails } from './atrium-detail.js'
+import { mapPanels } from './map-panels.js'
 import { bastionDetails } from './bastion-detail.js'
 import { PALETTE } from './palette.js'
 import { ReflectionProbe } from '@babylonjs/core/Probes/reflectionProbe'
@@ -207,8 +207,8 @@ export class Look {
     }
     for (const m of container.materials) if (!Object.values(mats).includes(m)) m.dispose()
     const textures = [lightmap, ...Object.values(this.textures)]
-    if (name === 'atrium') {
-      const paint = atriumDetails(this.scene, parent)
+    const paint = mapPanels(this.scene, parent, name)
+    if (paint) {
       meshes.push(paint)
       this.unlit.add(paint)
       textures.push(paint.material.diffuseTexture)
@@ -332,7 +332,7 @@ export class Look {
     m.specularColor = Color3.Black()
     if (s.glow) {
       m.diffuseColor = Color3.Black()
-      m.emissiveColor = Color3.FromHexString(s.glow)
+      m.emissiveColor = Color3.FromHexString(surface === 'lamp' && theme.lamp ? theme.lamp : s.glow)
       m.metadata = { halo: s.halo ?? 1 }
       return m
     }

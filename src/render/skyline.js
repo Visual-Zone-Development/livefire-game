@@ -106,9 +106,15 @@ export function landmarkBoxes(kind) {
     // North: two tall cranes reaching toward each other over a long shed. Behind each base: a rank of
     // three silos. South: a row of sheds with stepped roofs, tallest at the ends.
     both((s) => {
-      solids.push(box(s * 46, 112, 7, 7, -12, 92), box(s * 36, 112, 56, 4, 74, 79), box(s * 60, 112, 9, 8, 64, 74),
-        box(s * 14, 112, 1.2, 1.2, 46, 74), box(s * 14, 112, 6, 5, 40, 46))
-      lines.push(box(s * 46, 108.3, 0.4, 0.35, 34, 88), box(s * 36, 109.8, 52, 0.4, 76.3, 76.7))
+      // Open boom and twin mast, with a counterweight, cab and suspended hook.
+      for (const x of [42, 50]) solids.push(box(s * x, 112, 2, 6, -12, 66))
+      for (let y = 18; y <= 66; y += 8) solids.push(box(s * 46, 112, 10, 6, y, y + 1.3))
+      for (const y of [55, 60]) solids.push(box(s * 36, 112, 56, 4, y, y + 1))
+      for (let x = 8; x <= 64; x += 4) solids.push(box(s * x, 112, 0.65, 4, 56, 60))
+      solids.push(box(s * 60, 112, 9, 8, 47, 55), box(s * 39, 112, 6, 7, 50, 55),
+        box(s * 46, 112, 2, 2, 67, 73), box(s * 14, 112, 0.5, 0.5, 36, 55), box(s * 14, 112, 4, 4, 33, 36))
+      lines.push(box(s * 46, 112, 2, 2, 73, 74), box(s * 39, 108.3, 5, 0.35, 52, 53),
+        box(s * 36, 109.8, 52, 0.4, 55.3, 55.7))
       for (const [z, h] of [[-22, 40], [0, 52], [22, 40]]) {
         solids.push(box(s * 112, z, 14, 15, -12, h), box(s * 112, z, 8, 9, h, h + 4))
         lines.push(box(s * 104.8, z, 0.4, 12, h - 4.4, h - 4))

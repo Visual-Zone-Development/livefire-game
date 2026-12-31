@@ -88,13 +88,14 @@ export class Backdrop {
     const sky = CreateSphere('sky', { diameter: SKY_RADIUS * 2, segments: 24, sideOrientation: Mesh.BACKSIDE }, this.scene)
     const pos = sky.getVerticesData(VertexBuffer.PositionKind)
     const colours = []
-    const sunset = theme.backdrop.kind === 'keep'
+    const sunrise = theme.backdrop.kind === 'cranes'
+    const textured = sunrise || theme.backdrop.kind === 'keep'
     const uv = sky.getVerticesData(VertexBuffer.UVKind)
     const horizon = skyColour(theme, 0)
     for (let i = 0, j = 0; i < pos.length; i += 3, j += 2) {
       const elevation = pos[i + 1] / SKY_RADIUS
-      if (sunset) {
-        uv[j] *= 2
+      if (textured) {
+        if (!sunrise) uv[j] *= 2
         uv[j + 1] = 1 - elevation
         // Below the horizon the final texel row fades into the chamber haze.
         const fade = skyColour(theme, Math.min(0, elevation))
@@ -103,9 +104,11 @@ export class Backdrop {
     }
     sky.setVerticesData(VertexBuffer.ColorKind, colours)
     sky.material = this.#flat('sky', '#ffffff')
-    if (sunset) {
+    if (textured) {
       sky.setVerticesData(VertexBuffer.UVKind, uv)
-      const url = new URL('../../assets/textures/bastion_sky.webp', import.meta.url).href
+      const url = sunrise
+        ? new URL('../../assets/textures/drillyard_sky.webp', import.meta.url).href
+        : new URL('../../assets/textures/bastion_sky.webp', import.meta.url).href
       const clouds = new Texture(url, this.scene, false, false)
       clouds.wrapV = Texture.CLAMP_ADDRESSMODE
       sky.material.diffuseTexture = clouds

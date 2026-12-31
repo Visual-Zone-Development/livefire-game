@@ -52,17 +52,19 @@
     "bake": {"sun": [0, -1, 0.15], "sunColor": [0.97, 0.98, 1.0], "sunEnergy": 1.4, "skyTop": [0.8, 0.83, 0.9], "skyMid": [0.4, 0.42, 0.45], "sky": 1.5, "glow": 1.4, "skyLow": [0.19, 0.2, 0.22]}
   },
   "drillyard": {
-    "title": "First call",
-    "sky": {"zenith": "#6f9ba6", "horizon": "#e6dfbd"},
-    "fog": {"color": "#98adab", "density": 0.007},
+    "title": "First Light",
+    "sky": {"zenith": "#3882a0", "horizon": "#ffdbb5"},
+    "fog": {"color": "#c5b6ac", "density": 0.007},
     "grid": "#5a7a78",
-    "surfaces": {"white": "#eff0ec", "grey": "#d8dad5", "steel": "#989e9a", "dark": "#4f5653", "floor": "#a5aba6", "trench": "#7b827d", "outer": "#e3e5df", "deck": "#c3c8c1"},
+    "surfaces": {"white": "#f4f3ef", "grey": "#d8dbdf", "steel": "#8a96a5", "dark": "#394258", "floor": "#969eae", "trench": "#666f84", "outer": "#e0e2e6", "deck": "#bfc6cf"},
+    "finish": {"dark": "#414858"},
+    "lamp": "#ffe0ac",
     "grade": {"exposure": 1.15, "contrast": 1.12, "level": 1.88, "vignette": "#060a09", "bloom": {"threshold": 0.85, "weight": 0.24}},
     "panels": "large",
     "reflect": {"floor": 0.5, "deck": 0.25, "trench": 0.4},
     "motes": {"color": "#f0efd6", "count": 70},
-    "backdrop": {"kind": "cranes", "tint": "#7f9c9c", "lines": "#fff0c0"},
-    "bake": {"sun": [0, -1, -0.4], "sunColor": [1.0, 0.98, 0.93], "sunEnergy": 1.6, "skyTop": [0.82, 0.86, 0.86], "skyMid": [0.42, 0.44, 0.43], "sky": 1.5, "glow": 1.4, "skyLow": [0.2, 0.21, 0.2]}
+    "backdrop": {"kind": "cranes", "tint": "#75849a", "lines": "#fff0c0"},
+    "bake": {"sun": [0, -0.46, -1], "sunColor": [1.0, 0.69, 0.41], "sunEnergy": 3.3, "skyTop": [0.63, 0.78, 1.0], "skyMid": [0.45, 0.44, 0.48], "sky": 1.35, "glow": 1.4, "skyLow": [0.2, 0.21, 0.2]}
   },
   "grid": {
     "title": "Night shift",

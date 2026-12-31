@@ -51,12 +51,12 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Smooth middle:** the rotunda's deck, railing and wall are true rings and its curved ramps smooth (the plan's `shapes`, drawn by `tools/blender/bake_map.py` in place of the blocks they stand for). Its curved faces are shaded smooth and only its sharp edges bevelled, so no seam shows between the segments of a curve.
 - **Skyline (`arcade`):** north, a long arcade of seven piers under one lit beam, its middle bay raised (80 m); behind each base a single slab tower; south, two low terraces stepping back. Dark slabs on the dark sky, read by their lit lines.
 
-## Environment style: Drillyard, "First call"
-- **Feeling on arrival:** a training yard just after dawn: pale, clean blocks in soft light, a straw-coloured horizon under a blue-green sky. The warmest neutral of the high-key maps, and the only sky with green in it, so it can't be taken for Bastion's dusk or Atrium's dark chamber.
-- **Sky:** a pale straw horizon `#e6dfbd` under a muted sea-blue zenith `#6f9ba6`; haze `#98adab`, thinner than elsewhere (0.007), because the runway is 86 m long.
-- **Light:** a near-white sun from the north, leaning toward neither base, and a bright neutral fill. Red and blue mark each side's ramps, the edge of its base deck, the front of its base room and its tower; white strips mark the ramps in the middle. Every roofed part has white lamps: base rooms, tower rooms, alley, control room and cross hall.
-- **Slanted walls** are drawn as true slants with the kit's dark skirt.
-- **Skyline (`cranes`):** north, two tall cranes (92 m) reaching toward each other over a long shed; behind each base, a rank of three silos; south, sheds with stepped roofs, tallest at the ends.
+## Environment style: Drillyard, "First Light"
+- **Feeling on arrival** — An aerospace training yard at sunrise. Ivory panels pick up amber sunlight above cool slate floors. Smoked observation windows run along the north wall. The two approaches have white threshold bars and amber dashes.
+- **Sky** — A peach-gold horizon `#ffdbb5` rising to teal `#3882a0`, two mountain ridges and a single sun due north. Haze `#c5b6ac` stays thin (0.007) for the runway. Run `node tools/bastion-sky.mjs drillyard` after changing the sky or sun angle.
+- **Light** — A low sun casts long shadows across the yard, equally on both halves. Warm ceiling lamps mark the roofed rooms. Team strips stay red and blue, and shared ramps keep their white edges.
+- **Wayfinding** — 01 Control, 02 Tower and 03 Hangar. The signs, smoked glass and runway paint share one mesh and sheet (`src/render/drillyard-layout.js` and `python tools/drillyard-atlas.py`). The panels sit on solid faces and the slanted walls keep the kit's dark skirt.
+- **Skyline** — Two open-frame cranes over the north shed, three silos behind each base and stepped roofs to the south.
 
 ## Environment style: Circuit, "First light"
 

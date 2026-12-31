@@ -6,26 +6,26 @@
   "light": {
     "sun": [
       0,
-      -1,
-      -0.4
+      -0.46,
+      -1
     ],
     "sunColor": [
       1.0,
-      0.98,
-      0.93
+      0.69,
+      0.41
     ],
-    "sunEnergy": 1.6,
+    "sunEnergy": 3.3,
     "skyTop": [
-      0.82,
-      0.86,
-      0.86
+      0.63,
+      0.78,
+      1.0
     ],
     "skyMid": [
-      0.42,
+      0.45,
       0.44,
-      0.43
+      0.48
     ],
-    "sky": 1.5,
+    "sky": 1.35,
     "glow": 1.4,
     "skyLow": [
       0.2,
@@ -34,13 +34,13 @@
     ]
   },
   "surfaces": {
-    "white": "#eff0ec",
-    "grey": "#d8dad5",
-    "steel": "#989e9a",
-    "dark": "#4f5653",
-    "floor": "#a5aba6",
-    "trench": "#7b827d",
-    "outer": "#e3e5df",
-    "deck": "#c3c8c1"
+    "white": "#f4f3ef",
+    "grey": "#d8dbdf",
+    "steel": "#8a96a5",
+    "dark": "#394258",
+    "floor": "#969eae",
+    "trench": "#666f84",
+    "outer": "#e0e2e6",
+    "deck": "#bfc6cf"
   }
 }
