@@ -7,7 +7,7 @@ const at = (p) => new URL(`../${p}`, import.meta.url)
 
 test('every baked map was baked from its current floor plan, under its current light (re-run tools/blender/bake_map.py if not)', () => {
   const themes = JSON.parse(readFileSync(at('concept/maps/themes.json'), 'utf8'))
-  for (const name of ['bastion', 'circuit', 'atrium', 'grid', 'relay', 'range']) {
+  for (const name of ['bastion', 'circuit', 'atrium', 'drillyard', 'grid', 'relay', 'range']) {
     const meta = at(`assets/maps/${name}.bake.json`)
     assert.ok(existsSync(meta), `${name} has a bake`)
     const { sha256, light, surfaces } = JSON.parse(readFileSync(meta, 'utf8'))

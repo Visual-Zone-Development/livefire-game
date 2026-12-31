@@ -239,6 +239,14 @@ LIGHT_KINDS = ('core', 'lamp', 'red', 'blue')
 SPIRALS = [sh for sh in SHAPES if sh['kind'] == 'spiral']
 
 
+def inside(pts, x, z):
+    hit = False
+    for (xa, za), (xb, zb) in zip(pts, pts[1:] + pts[:1]):
+        if (za <= z) != (zb <= z) and x < xa + (z - za) / (zb - za) * (xb - xa):
+            hit = not hit
+    return hit
+
+
 def drawn_by_shape(piece):
     """True when a shape draws this box or ramp, so it is left out here (the game still collides with it)."""
     cx, cz = (piece['x0'] + piece['x1']) / 2, (piece['z0'] + piece['z1']) / 2
@@ -249,6 +257,10 @@ def drawn_by_shape(piece):
     if 'rise' in piece:
         return False
     for sh in SHAPES:
+        if sh['kind'] == 'poly':
+            if piece['kind'] == sh['surface'] and piece['y0'] == sh['y0'] and piece['y1'] == sh['y1'] and inside(sh['pts'], cx, cz):
+                return True
+            continue
         if sh['kind'] == 'ring' and sh['surface'] not in LIGHT_KINDS and piece['kind'] == sh['surface'] \
                 and abs(piece['y0'] - sh['y0']) < 1e-6 and abs(piece['y1'] - sh['y1']) < 1e-6 \
                 and sh['r0'] - 0.75 <= r <= sh['r1'] + 0.75:
@@ -301,6 +313,62 @@ def ring(name, r0, r1, y0, y1, a0, a1, surface, top=None, bevel=0.035):
         bm.faces.new(rows[0])
         bm.faces.new(rows[-1][::-1])
     finish(name, bm, surface, top, bevel)
+
+
+def poly(name, sh, surface, deck):
+    """A block with slanted sides, from its outline, with the kit's skirt if it stands on the floor."""
+    y0, y1 = sh['y0'], sh['y1']
+    standing = y0 <= 0.01
+    if standing and y1 - y0 >= SKIRT_MIN:
+        prism(f'{name}.skirt', sh['pts'], y0, y0 + SKIRT, 'dark', None, sides_only=True)
+        y0 += SKIRT
+    prism(name, sh['pts'], y0, y1, surface, deck, bottom=not standing)
+
+
+def prism(name, pts, y0, y1, surface, deck, bottom=True, sides_only=False):
+    bm = bmesh.new()
+    lo = [bm.verts.new(P(x, y0, z)) for x, z in pts]
+    hi = [bm.verts.new(P(x, y1, z)) for x, z in pts]
+    n = len(lo)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    ends = [bm.faces.new(hi), bm.faces.new(lo[::-1])]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    hidden = ends if sides_only else [] if bottom else ends[1:]
+    if hidden:
+        bmesh.ops.delete(bm, geom=hidden, context='FACES_ONLY')
+    finish(name, bm, surface, deck, bevel=0 if sides_only else 0.035, smooth_sides=False)
+
+
+def floor_sheet(name, rect, holes, y, surface):
+    """A floor with many holes as one sheet, so the lightmap keeps it in one piece (thin slivers band)."""
+    xs = sorted({rect['x0'], rect['x1'], *(v for h in holes for v in (h['x0'], h['x1']) if rect['x0'] < v < rect['x1'])})
+    zs = sorted({rect['z0'], rect['z1'], *(v for h in holes for v in (h['z0'], h['z1']) if rect['z0'] < v < rect['z1'])})
+    bm = bmesh.new()
+    verts = {}
+
+    def at(i, j):
+        if (i, j) not in verts:
+            verts[(i, j)] = bm.verts.new(P(xs[i], y, zs[j]))
+        return verts[(i, j)]
+
+    for i in range(len(xs) - 1):
+        for j in range(len(zs) - 1):
+            cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
+            if not any(h['x0'] < cx < h['x1'] and h['z0'] < cz < h['z1'] for h in holes):
+                bm.faces.new((at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)))
+    bm.normal_update()
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    ob.data.materials.append(material(surface))
+    scene.collection.objects.link(ob)
+    objects.append(ob)
 
 
 def spiral(name, sh, surface, deck):
@@ -383,12 +451,25 @@ for i, b in enumerate(plan['boxes']):
         framed(f'{b["kind"]}.{i}', b['x0'], b['x1'], b['y0'], b['y0'] + h, b['z0'], b['z1'], 'white' if team else surface_of(b['kind']), standing, capped=not team, top=deck)
     if team:
         box(f'trim-{team}.{i}', b['x0'] - 0.02, b['x1'] + 0.02, b['y1'] - 0.23, b['y1'] - 0.13, b['z0'] - 0.02, b['z1'] + 0.02, team, bevel=0.01)
-for i, r in enumerate(cut(floor, trenches)):
+# On a map with solid ground inside its walls (poly shapes), the floor buried under it is left out: it
+# would only take room in the lightmap. Half a metre of floor stays under each block's edge.
+buried = []
+if any(sh['kind'] == 'poly' for sh in SHAPES):
+    for b in plan['boxes']:
+        if b['kind'] in ('outer', 'platform') and b['y0'] == 0 and min(b['x1'] - b['x0'], b['z1'] - b['z0']) > 3:
+            buried.append(dict(x0=b['x0'] + 0.5, x1=b['x1'] - 0.5, z0=b['z0'] + 0.5, z1=b['z1'] - 0.5))
+if buried:
+    floor_sheet('floor.0', floor, trenches + buried, floor['y1'], 'floor')
+for i, r in enumerate([] if buried else cut(floor, trenches)):
     box(f'floor.{i}', r['x0'], r['x1'], floor['y1'] - 0.5, floor['y1'], r['z0'], r['z1'], 'floor', bevel=0, skip_bottom=True)
 for i, t in enumerate(trenches):
     box(f'trench.{i}', t['x0'], t['x1'], t['y1'] - 0.3, t['y1'], t['z0'], t['z1'], 'trench', bevel=0, skip_bottom=True)
-    for j, (x0, x1, z0, z1) in enumerate([(t['x0'], t['x1'], t['z0'] - 0.04, t['z0']), (t['x0'], t['x1'], t['z1'], t['z1'] + 0.04), (t['x0'] - 0.04, t['x0'], t['z0'], t['z1']), (t['x1'], t['x1'] + 0.04, t['z0'], t['z1'])]):
-        box(f'pit.{i}.{j}', x0, x1, t['y1'], floor['y1'], z0, z1, 'steel', bevel=0)
+    others = [o for o in trenches if o is not t]
+    sides = [(t['x0'], t['x1'], t['z0'] - 0.04, t['z0']), (t['x0'], t['x1'], t['z1'], t['z1'] + 0.04), (t['x0'] - 0.04, t['x0'], t['z0'], t['z1']), (t['x1'], t['x1'] + 0.04, t['z0'], t['z1'])]
+    # no wall where one trench opens into another
+    walls = [r for x0, x1, z0, z1 in sides for r in cut(dict(x0=x0, x1=x1, z0=z0, z1=z1), others)]
+    for j, r in enumerate(walls):
+        box(f'pit.{i}.{j}', r['x0'], r['x1'], t['y1'], floor['y1'], r['z0'], r['z1'], 'steel', bevel=0)
 for i, r in enumerate(plan['ramps']):
     if not drawn_by_shape(r):
         wedge(f'ramp.{i}', r, 'grey', deck='deck')
@@ -401,11 +482,15 @@ for i, sh in enumerate(SHAPES):
             ring(f'shape.{i}.{j}', sh['r0'], sh['r1'], sh['y0'], sh['y1'], a0, a1, surface, deck, bevel=0 if light else 0.035)
     elif sh['kind'] == 'spiral':
         spiral(f'shape.{i}', sh, 'grey', 'deck')
+    elif sh['kind'] == 'poly':
+        poly(f'shape.{i}', sh, surface_of(sh['surface']), 'deck' if sh['surface'] in DECK_KINDS else None)
     elif sh['kind'] == 'edge':
         edge(f'shape.{i}', sh['a'], sh['b'], sh['surface'])
 W, D = plan['size'][0] / 2, plan['size'][1] / 2
 for team, sx in (('red', -1), ('blue', 1)):
     x = sx * (W - 0.3)
+    if any(b['x0'] < x < b['x1'] for b in buried):
+        continue  # the wall there is solid ground: the strip would be inside it
     box(f'side-{team}', x - 0.06, x + 0.06, 5.6 - 0.125, 5.6 + 0.125, -(D - 1), D - 1, team, bevel=0.01)
 for i, b in enumerate(plan.get('lights', [])):  # strips and panels set into the blocks: emitters, nothing to collide with
     box(f'light-{b["kind"]}.{i}', b['x0'], b['x1'], b['y0'], b['y1'], b['z0'], b['z1'], b['kind'], bevel=0.01)

@@ -1,4 +1,4 @@
-"""Livefire blockout floor plans: the single source of truth for both maps.
+"""Livefire blockout floor plans: the single source of truth for every map.
 
 Run:  python3 -I build_plans.py   (writes each map's .svg and .json next to this file)
 
@@ -25,6 +25,9 @@ draws the shape in their place, within about a quarter metre of them. A shape is
   spiral: {kind, r0, r1, a0, a1, a2, top, turn, edge}: a curved ramp (curved_ramp), climbing from the
           ground at a0 to `top` at a1 and level to a2, turned `turn` degrees; it stands for the ramp
           cells and the blocks under them, and `edge` (a light's kind) runs along both its edges.
+  poly:   {kind, pts, y0, y1, surface}: a block with slanted sides, standing on the outline `pts` (a list
+          of [x, z]) from y0 to y1. It stands for the half-metre strips of kind `surface` and that
+          height inside it (poly_block).
   edge:   {kind, a, b, surface}: a thin glowing strip from point a to point b ([x, y, z]), for edges
           that slope, such as along a ramp's side.
 """
@@ -861,6 +864,260 @@ def atrium():
     return m
 
 
+def poly_block(m, pts, y0, y1, kind):
+    """A block with slanted sides: half-metre strips to collide with, and a "poly" shape the bake draws
+    smooth in their place. The strips' seams sit on quarter metres, off the bots' 2 m walking grid
+    (a grid point on a seam would belong to neither strip)."""
+    m.shapes.append(dict(kind='poly', pts=[list(p) for p in pts], y0=y0, y1=y1, surface=kind))
+    zs = [z for _, z in pts]
+    cuts = [min(zs)]
+    while cuts[-1] < max(zs):
+        cuts.append(min(max(zs), (math.floor(cuts[-1] * 2 + 0.5) + 0.5) / 2))
+    centred = {(-x, z) for x, z in pts} == {tuple(p) for p in pts}
+    rows = []
+    for z0, z1 in zip(cuts, cuts[1:]):
+        mid = (z0 + z1) / 2
+        xs = sorted(xa + (mid - za) / (zb - za) * (xb - xa) for (xa, za), (xb, zb) in zip(pts, pts[1:] + pts[:1]) if (za <= mid) != (zb <= mid))
+        for a, b in zip(xs[::2], xs[1::2]):
+            a, b = round(a * 2) / 2, round(b * 2) / 2
+            if b <= a or (centred and a + b > 0):  # mirror_x copies the western strips to the east
+                continue
+            same = next((r for r in rows if r[0] == a and r[1] == b and r[3] == z0), None)
+            if same:
+                same[3] = z1
+            else:
+                rows.append([a, b, z0, z1])
+    for r in rows:
+        m.box(*r, y0, y1, kind)
+
+
+def drillyard():
+    """Halo 3's The Pit, laid out as closely as Livefire's kit allows (owner, 2026-12-30: "I want to make
+    a map like the pitt. It should follow the same layout of the bases and the middle sections, matching
+    the elevations as best as possible"). For Breakout and Team Deathmatch, 3v3 or 4v4.
+
+    Traced from a floor plan of that map, so the horizontal positions below are in the trace's own units:
+    X(335) is the centre line, Z counts down from the north, and one unit is 0.24 m (about a fifth to a
+    quarter longer each way than The Pit, for sprint). No heights are published: these are read from pictures.
+
+    North: a runway along the outer wall, an alley sunk below it and the control room on top of the alley.
+    Middle: a yard either side of the centre platform, a bridge from the platform to the control room, and a
+    hall through the centre block. South: the long hall, joining the two bases. Each base: a tower over a
+    small room, a ramp down to the base deck, and the base room behind the deck."""
+    m = Map('Drillyard', 108, 84)
+    K = 0.24
+    X = lambda px: round((px - 335) * K * 2) / 2
+    Z = lambda py: round((408.5 - py) * K * 2) / 2
+    W, D, TOP = 54, 42, 9
+    ALLEY, YARD, COURT, BASIN, ROOM, BASE, HALL, TOWER = -2, 0, 1.2, 2.4, 3, 3.6, 4.6, 5
+
+    def box(x0, x1, n, s, y0, y1, kind):  # a piece that reaches the centre line spans it
+        m.box(X(x0), -X(x0) if x1 == 335 else X(x1), Z(s), Z(n), y0, y1, kind)
+
+    def ramp(x0, x1, n, s, y0, y1, rise):
+        m.ramp(X(x0), -X(x0) if x1 == 335 else X(x1), Z(s), Z(n), y0, y1, rise)
+
+    def rail(x0, x1, n, s, y):
+        box(x0, x1, n, s, y, y + 1.1, 'railing')
+
+    def poly(pts, y0, y1, kind):
+        p = [(X(a), Z(b)) for a, b in pts]
+        twin = [(-x, z) for x, z in reversed(p)]
+        if any(a == 335 for a, _ in pts):  # it reaches the centre line: one piece with its mirror image
+            k = next(i for i in range(len(p)) if p[i][0] == 0 and p[(i + 1) % len(p)][0] == 0)
+            half = p[k + 1:] + p[:k + 1]
+            poly_block(m, half[1:-1] + [(-x, z) for x, z in reversed(half[1:-1])], y0, y1, kind)
+        else:
+            poly_block(m, p, y0, y1, kind)
+            m.shapes.append(dict(kind='poly', pts=[list(q) for q in twin], y0=y0, y1=y1, surface=kind))
+
+    m.box(-W, W, -D, D, -0.5, 0, 'floor')
+    m.box(-W - 0.5, W + 0.5, D, D + 0.5, 0, TOP, 'outer')
+    m.box(-W - 0.5, W + 0.5, -D - 0.5, -D, 0, TOP, 'outer')
+    m.box(-W - 0.5, -W, -D, D, 0, TOP, 'outer-red')
+
+    # The outer walls, filling the ground between the arena's edge and the map's
+    poly([(110, 233), (150, 233), (150, 408), (115, 435), (110, 435)], 0, TOP, 'outer')
+    poly([(110, 435), (116, 435), (116, 555), (138, 579), (138, 584), (110, 584)], 0, TOP, 'outer')
+    box(138, 236, 578, 584, 0, TOP, 'outer')
+    box(236, 274, 568, 584, 0, TOP, 'outer')
+    poly([(274, 573), (289, 573), (305, 557), (335, 557), (335, 584), (274, 584)], 0, TOP, 'outer')
+    box(150, 283, 233, 262, 0, TOP, 'outer')
+    # The control room's north half stands on solid ground. It meets the south half on z 34.75, not 35: the
+    # bots' 2 m walking grid has points on z 35, and one on a seam belongs to neither piece
+    SEAM = 34.75
+    m.box(X(283), -X(283), SEAM, Z(240), 0, ROOM, 'platform')
+    box(283, 335, 233, 240, 0, TOP, 'outer')
+
+    # The alley, sunk under the control room: a ramp in at each end, and one out under the bridge
+    box(270, 283, 262, 282, ALLEY - 1, ALLEY, 'trench')
+    m.box(X(283), -X(283), Z(282), SEAM, ALLEY - 1, ALLEY, 'trench')
+    box(327, 335, 282, 335, ALLEY - 1, ALLEY, 'trench')
+    box(250, 270, 262, 282, ALLEY - 1, ALLEY, 'trench')
+    ramp(250, 270, 262, 282, ALLEY, YARD, '-x')
+    ramp(327, 335, 282, 335, ALLEY, YARD, '-z')
+    poly([(270, 282), (327, 282), (327, 335), (294, 335), (283, 323), (283, 300), (270, 300)], 0, 2.7, 'wall')
+    m.point(0, Z(272), ALLEY, 'pad-ranger')
+
+    # The control room: a ring of corridor round a small room open to the north, a ramp up to each side
+    south = [(X(a), Z(b)) for a, b in ((294, 333), (283, 322))] + [(X(283), SEAM)]
+    poly_block(m, south + [(-x, z) for x, z in reversed(south)], 2.7, ROOM, 'platform')
+    box(271, 283, 271, 298, 2.7, ROOM, 'platform')
+    ramp(228, 271, 283, 295, YARD, ROOM, '+x')
+    box(281, 283, 262, 271, ROOM, 6, 'wall')
+    box(281, 283, 298, 323, ROOM, 6, 'wall')
+    poly([(281, 322), (283, 322), (294, 333), (292, 335)], ROOM, 6, 'wall')
+    box(294, 317, 332, 334, ROOM, 6, 'wall')
+    box(301, 325, 256, 260, ROOM, 6, 'wall')
+    box(301, 307, 260, 285, ROOM, 6, 'wall')
+    poly([(301, 285), (308, 285), (321, 292), (335, 292), (335, 313), (309, 313), (301, 305)], ROOM, 6, 'wall')
+    rail(271, 273, 271, 283, ROOM)
+    rail(271, 283, 297, 299, ROOM)
+    rail(271, 281, 270, 272, ROOM)
+    poly([(281, 240), (335, 240), (335, 335), (292, 335), (281, 323)], 6, 6.3, 'roof')
+    m.point(0, Z(278), ROOM, 'pad-ranger')
+
+    # The high bridge, from the control room down onto the centre platform's landing
+    ramp(317, 335, 333, 357, ROOM, BASE, '-z')
+    box(317, 335, 357, 365, BASE - 0.3, BASE, 'platform')
+
+    # The centre platform: a stair up from the yard on each side of the landing, one up its outer side,
+    # and one on to the cross hall; the spine down its middle parts the two halves
+    box(317, 335, 365, 372, 0, BASE, 'platform')
+    box(255, 270, 357, 386, 0, BASE, 'platform')
+    box(270, 335, 372, 416, 0, BASE, 'platform')
+    box(270, 281, 416, 443, 0, BASE, 'platform')
+    box(327, 335, 372, 416, BASE, 8.2, 'wall')
+    ramp(270, 317, 357, 372, YARD, BASE, '-x')
+    ramp(255, 270, 386, 416, YARD, BASE, '+z')
+    box(255, 281, 385, 387, BASE, BASE + 2.4, 'cover-head')
+    rail(254, 256, 357, 385, BASE)
+    rail(268, 271, 387, 416, BASE)
+    rail(268, 271, 416, 443, BASE)
+    rail(256, 270, 356, 358, BASE)
+    box(292, 335, 416, 453, 0, 8.2, 'wall')
+    ramp(281, 292, 417, 443, BASE, HALL, '-z')
+    box(281, 292, 417, 443, 0, BASE, 'platform')
+
+    # The cross hall through the centre block, and the ledge south of it down to the long hall
+    box(258, 335, 453, 472, 0, HALL, 'platform')
+    box(258, 292, 443, 453, 0, HALL, 'platform')
+    box(258, 292, 472, 483, 0, HALL, 'platform')
+    box(256, 258, 443, 483, 0, 7.8, 'wall')
+    box(258, 281, 441, 443, BASE, 7.8, 'wall')
+    box(256, 335, 441, 483, 7.8, 8.1, 'roof')
+    poly([(260, 483), (292, 483), (292, 530), (279, 540), (270, 540), (270, 507), (260, 497)], 0, HALL, 'platform')
+    box(292, 335, 480, 541, 0, 8.2, 'wall')
+    box(292, 325, 472, 480, 0, 8.2, 'wall')
+    box(325, 335, 472, 480, 0, HALL, 'platform')
+    m.point(0, Z(470), HALL, 'pad-carbine')
+
+    # The south yard, a step up from the main one, and the basin before the long hall
+    ramp(227, 256, 420, 450, YARD, COURT, '-z')
+    box(227, 260, 450, 498, 0, COURT, 'platform')
+    poly([(207, 435), (227, 435), (227, 454)], 0, 0.5, 'platform')
+    ramp(227, 260, 498, 516, COURT, BASIN, '-z')
+    box(227, 260, 498, 516, 0, COURT, 'platform')
+    ramp(229, 270, 526, 538, BASIN, HALL, '+x')
+    box(229, 270, 526, 540, 0, BASIN, 'platform')
+    ramp(165, 185, 517, 532, BASIN, BASE, '-x')
+    box(165, 185, 517, 532, 0, BASIN, 'platform')
+    poly([(260, 498), (270, 507), (270, 516), (260, 516)], 0, BASIN, 'platform')
+    poly([(185, 516), (270, 516), (270, 526), (229, 526), (229, 540), (224, 540), (203, 560), (177, 560), (177, 541), (165, 532), (185, 532)], 0, BASIN, 'platform')
+
+    # Red's base: the deck, the room behind it, the corridor round its back, and on into the long hall
+    poly([(182, 408), (207, 408), (207, 435), (227, 454), (227, 498), (210, 516), (165, 516), (165, 498), (182, 498)], 0, BASE, 'platform')
+    box(130, 182, 443, 498, 0, BASE, 'platform')
+    box(116, 130, 490, 498, 0, BASE, 'platform')
+    ramp(116, 130, 447, 490, YARD, BASE, '-z')
+    poly([(116, 498), (165, 498), (165, 532), (177, 541), (177, 560), (203, 560), (224, 540), (279, 540), (292, 530), (303, 541), (335, 541), (335, 557), (305, 557),
+          (289, 573), (274, 573), (274, 568), (236, 568), (236, 578), (138, 578), (116, 555)], 0, BASE, 'platform')
+    box(147, 185, 434, 443, 0, BASE + 3, 'wall')
+    box(177, 185, 443, 452, BASE, BASE + 3, 'wall')
+    box(177, 185, 477, 489, BASE, BASE + 3, 'wall')
+    box(177, 185, 452, 477, BASE + 2.7, BASE + 3, 'wall')
+    box(131, 185, 489, 498, BASE, BASE + 3, 'wall')
+    rail(129, 131, 447, 489, BASE)
+    rail(130, 147, 442, 444, BASE)
+    box(116, 185, 434, 498, BASE + 3, BASE + 3.3, 'roof')
+    poly([(133, 518), (151, 518), (151, 533), (160, 543), (177, 541), (177, 563), (164, 563), (145, 543), (133, 543)], BASE, TOP, 'wall')
+    box(235, 275, 540, 553, BASE, TOP, 'wall')
+    for px in (146, 158):
+        for py in (458, 473):
+            m.point(X(px), Z(py), BASE, 'spawn', 'red')
+    m.point(X(214), Z(480), BASE, 'pad-carbine')
+    m.point(X(128), Z(548), BASE, 'pad-scattergun')
+    m.point(0, Z(549), BASE, 'pad-hammer')
+
+    # Red's tower: a room at the yard's level, and the deck on top of it, up a stair by the outer wall
+    box(163, 182, 354, 371, 0, 4.7, 'wall')
+    box(163, 175, 322, 354, 0, 4.7, 'wall')
+    box(163, 169, 306, 322, 0, 2.6, 'platform')
+    box(169, 182, 306, 322, 0, 2.6, 'wall')
+    box(192, 195, 306, 324, 0, 2.6, 'wall')
+    box(195, 210, 306, 324, 0, 4.7, 'wall')
+    poly([(192, 354), (210, 354), (210, 362), (201, 371), (192, 371)], 0, 4.7, 'wall')
+    box(205, 210, 324, 332, 0, 4.7, 'wall')
+    box(205, 210, 343, 354, 0, 4.7, 'wall')
+    box(205, 210, 332, 343, 2.6, 4.7, 'wall')
+    poly([(163, 322), (195, 322), (195, 303), (210, 303), (210, 361), (200, 371), (163, 371)], 4.7, TOWER, 'platform')
+    ramp(186, 200, 371, 408, BASE, TOWER, '+z')
+    ramp(169, 195, 306, 322, 2.6, TOWER, '+x')
+    box(150, 163, 306, 326, 0, 2.6, 'platform')
+    ramp(150, 163, 326, 367, YARD, 2.6, '+z')
+    rail(208, 210, 312, 336, TOWER)
+    rail(208, 210, 342, 361, TOWER)
+    rail(163, 165, 326, 371, TOWER)
+    rail(165, 186, 369, 371, TOWER)
+    box(178, 190, 349, 352, TOWER, TOWER + 2.4, 'cover-head')
+    box(188, 190, 337, 349, TOWER, TOWER + 2.4, 'cover-head')
+    rail(225, 227, 470, 484, BASE)
+    rail(182, 184, 409, 434, BASE)
+    m.point(X(186), Z(338), YARD, 'pad-longshot')
+
+    # Loose blocks: one against the outer wall and two in the yard
+    box(150, 163, 293, 303, 0, 2.4, 'cover-head')
+    box(214, 220, 310, 316, 0, 2.2, 'crate')
+    box(236, 241, 300, 306, 0, 1.1, 'crate')
+
+    # Team Deathmatch: places to come back, none of them on the runway's long line
+    for px, py, y in ((124, 510, BASE), (160, 570, BASE), (212, 572, BASE), (156, 316, 2.6), (143, 424, YARD), (174, 396, YARD), (175, 508, BASE)):
+        m.point(X(px), Z(py), y, 'respawn')
+
+    # Lights: Red's along the tower's edge and over the base room's front; white lamps under every roof
+    m.light(X(210), X(210) + 0.06, Z(361), Z(303), 4.75, 4.9, 'red')
+    m.light(X(185), X(185) + 0.06, Z(489), Z(443), BASE + 2.75, BASE + 2.9, 'red')
+    ROOF, CEIL = BASE + 3, ROOM + 3
+    for px, py, y in ((140, 456, ROOF), (164, 456, ROOF), (140, 476, ROOF), (164, 476, ROOF),  # the base room
+                      (186, 332, 4.7), (178, 348, 4.7),  # the tower's room
+                      (290, 272, 2.7), (313, 272, 2.7),  # the alley
+                      (292, 250, CEIL), (314, 249, CEIL), (292, 273, CEIL), (292, 300, CEIL), (305, 322, CEIL), (320, 275, CEIL),  # the control room
+                      (270, 463, 7.8), (290, 463, 7.8), (312, 463, 7.8)):  # the cross hall
+        m.light(X(px) - 0.8, X(px) + 0.8, Z(py) - 0.5, Z(py) + 0.5, y - 0.05, y, 'lamp')
+    for py, y in ((272, 2.7), (308, 2.7), (249, CEIL), (275, CEIL), (323, CEIL), (463, 7.8)):
+        m.light(-0.8, 0.8, Z(py) - 0.5, Z(py) + 0.5, y - 0.05, y, 'lamp')
+
+    # Bot routes from Red's base toward the middle (mirrored for Blue): up the tower and round through the
+    # control room, across the yard onto the centre platform, and through the long hall
+    for x, z, y in ((-34, -9, 3.6), (-34, 1, 3.6), (-34, 8, 4.8), (-32, 16, 5), (-29, 25, 0), (-24, 29, 0.5), (-16, 30, 3), (-12, 37, 3), (-1, 37, 3)):
+        m.point(x, z, y, 'route-north', 'red')
+    for x, z, y in ((-33, -13, 3.6), (-25, -14, 1.2), (-23, -6, 0.5), (-22, 2, 0), (-17.5, 1, 2), (-14, 4, 3.6), (-3, 9, 3.6), (-1, 13, 3.6)):
+        m.point(x, z, y, 'route-mid', 'red')
+    for x, z, y in ((-51, -22, 3.6), (-51, -29, 3.6), (-49, -36, 3.6), (-41, -39, 3.6), (-30, -38, 3.6), (-24, -37, 3.6), (-14, -36, 3.6), (-8, -34, 3.6), (-1, -34, 3.6)):
+        m.point(x, z, y, 'route-south', 'red')
+
+    mirror_x(m)
+    check_mirror(m, 'x')
+
+    # Glowing strips along the ramps' sides, and along the base deck's edge over the yard
+    ramp_edges(m, lambda r: ('red' if r['x0'] < 0 else 'blue') if abs(r['x0'] + r['x1']) / 2 > 28 else 'lamp')
+    rim = [(X(a) - 0.1, Z(b)) for a, b in ((207, 408), (207, 435), (227, 454), (227, 498))]
+    for (xa, za), (xb, zb) in zip(rim, rim[1:]):
+        for s, team in ((1, 'red'), (-1, 'blue')):
+            m.shapes.append(dict(kind='edge', a=[s * xa, BASE, za], b=[s * xb, BASE, zb], surface=team))
+    return m
+
+
 def firing_range():
     """The Shooting Range: one firing line, every pickup behind it, and dummies downrange at set
     distances (some behind cover, some on a platform, some that walk). Mirrored north to south, but for
@@ -1001,7 +1258,7 @@ def svg(m):
 
 
 if __name__ == '__main__':
-    for m in (bastion(), grid(), relay(), circuit(), atrium(), firing_range()):
+    for m in (bastion(), grid(), relay(), circuit(), atrium(), drillyard(), firing_range()):
         base = os.path.join(HERE, m.name.lower())
         with open(base + '.svg', 'w') as f:
             f.write(svg(m))

@@ -4,7 +4,7 @@ How the maps, the guns and the soldiers look. Maps first, one block per map; the
 
 ## What every map shares
 - **Setting:** a block arena floating in the dark sim chamber, with the chamber's faint grid floor 12 m below fading into haze. Each map is a different "program" the chamber is running: its own time of day, its own skyline.
-- **Camera:** first person, eye at 1.62 m. A soldier is 1.8 m; waist cover 1.1 m, head-high cover 2.4 m, outer walls 6 m.
+- **Camera:** first person, eye at 1.62 m. A soldier is 1.8 m; waist cover 1.1 m, head-high cover 2.4 m, outer walls 6 m (9 m on Drillyard, whose bases stand higher).
 - **The kit** (from `concept/map-kit.png`): pale panelled blocks in a dark frame: a 0.24 m skirt along the foot of every standing block, and on walls a 0.32 m post at each end and a 0.14 m cap (cubes get no cap: a dark lid reads as floor). Chunky bevels. The frame is cut out of the block, flush, so what you see is what you collide with.
 - **Values:** walls and cover light, the floor below them, the frame darkest. On a [high-key map](#high-key-maps) the floor is pale; on the others it is mid-dark. What you walk on above the floor (platform, catwalk and tower tops, ramp slopes) is **deck**: its own value between the two, so "stand here" never looks like "this stops you". Outer walls are light all the way round, never floor-dark. Shade never goes black: every bake has fill light from below the horizon. Soldiers, team lights, the Core and the gold pickups are the only saturated things on screen: no surface tint is more than 30% saturated, walls are at least 0.25 lighter than the floor, and the frame is darker than any floor or deck (`tests/themes.test.mjs`).
 - **Team lights** are the only strong coloured light, and they are the same on every map: red at −x, blue at +x. Their spill stays off the wall behind a base's soldiers (glow ≤ 2), so a Blue soldier is never standing against a blue wall.
@@ -16,7 +16,7 @@ How the maps, the guns and the soldiers look. Maps first, one block per map; the
 - **Cost:** the backdrop is four draw calls and no lights. The light tier keeps the sky and skyline and drops the motes.
 
 ## High-key maps
-The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Circuit**, **Atrium** and the **Range** have it; Relay and Grid follow if they come back, each keeping its own sky, skyline and tints.
+The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Circuit**, **Atrium**, **Drillyard** and the **Range** have it; Relay and Grid follow if they come back, each keeping its own sky, skyline and tints.
 - **Neutral, not blue** (owner, 2026-12-05: it read darker than the concept): grey surfaces with almost no blue in them, a near-white sun and a neutral grey fill in the bake, and a sky and haze that are a lighter navy rather than near-black. Measured against `concept/fp-view.png` in the same view: mean brightness about 0.41 both, colour much closer (saturation 0.27 against the concept's 0.18; it was 0.48).
 - **Pale and glossy:** the floor is a pale grey, the decks a step lighter, the walls near white. On High and Low the floor and decks reflect the arena itself (a cube captured once from above its middle when the map loads, box-projected onto its walls), so the light strips show in the gloss (`"reflect"` in the theme). The light tier has no reflections; the lightmap carries the look.
 - **Big clean plates:** `"panels": "large"`: walls in 2 × 1 m plates and the floor in 2 m tiles, with thin, light seams (`tools/make_panels.py`), not the 1 m grid of bathroom tiles.
@@ -50,6 +50,13 @@ The look of `concept/fp-view.png` (owner's call, 2026-12-04). **Bastion**, **Cir
 - **Light:** the bake's light comes from the chamber's ceiling, not the sky you see: a near-white light almost straight overhead (no lean toward either base) and a bright neutral fill, so the arena stays pale under the dark sky. A team strip along each keep's front either side of its ramp and along both sides of each of its three ramps; white strips along the sides of the walkway and room ramps and both edges of the curved ramps; white lamps under the keeps' canopies and the flank rooms' roofs; violet round the deck's inner lip and set into the floor round the Scattergun; a lamp under the deck. A [high-key map](#high-key-maps).
 - **Smooth middle:** the rotunda's deck, railing and wall are true rings and its curved ramps smooth (the plan's `shapes`, drawn by `tools/blender/bake_map.py` in place of the blocks they stand for). Its curved faces are shaded smooth and only its sharp edges bevelled, so no seam shows between the segments of a curve.
 - **Skyline (`arcade`):** north, a long arcade of seven piers under one lit beam, its middle bay raised (80 m); behind each base a single slab tower; south, two low terraces stepping back. Dark slabs on the dark sky, read by their lit lines.
+
+## Environment style: Drillyard, "First call"
+- **Feeling on arrival:** a training yard just after dawn: pale, clean blocks in soft light, a straw-coloured horizon under a blue-green sky. The warmest neutral of the high-key maps, and the only sky with green in it, so it can't be taken for Bastion's dusk or Atrium's dark chamber.
+- **Sky:** a pale straw horizon `#e6dfbd` under a muted sea-blue zenith `#6f9ba6`; haze `#98adab`, thinner than elsewhere (0.007), because the runway is 86 m long.
+- **Light:** a near-white sun from the north, leaning toward neither base, and a bright neutral fill. Red and blue mark each side's ramps, the edge of its base deck, the front of its base room and its tower; white strips mark the ramps in the middle. Every roofed part has white lamps: base rooms, tower rooms, alley, control room and cross hall.
+- **Slanted walls** are drawn as true slants with the kit's dark skirt.
+- **Skyline (`cranes`):** north, two tall cranes (92 m) reaching toward each other over a long shed; behind each base, a rank of three silos; south, sheds with stepped roofs, tallest at the ends.
 
 ## Environment style: Circuit, "First light"
 

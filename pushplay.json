@@ -3,8 +3,9 @@
   "id": "livefire",
   "name": "Livefire",
   "description": "An arena shooter inside a training simulation. Four against four, everyone starting equal in a mirrored arena. Breakout: one life per round, wipe out the other team. Team Deathmatch: respawn and race to the kill limit. Fast to move in, Halo-paced to fight in.",
-  "version": "0.67.1",
+  "version": "0.68.0",
   "whatsNew": {
+    "0.68.0": "A new map, Drillyard, for Breakout and Team Deathmatch, 3 v 3 or 4 v 4. It is the biggest yet: a tower at each base, a sunken alley under a control room, a raised platform in the middle, and a long hall with the Hammer in it.",
     "0.67.1": "Match setup is simpler: the preset tabs are gone, and it opens on the match you set up yourself.",
     "0.67.0": "Two new guns. The Ranger is a marksman's rifle with a 3× scope: find one on the roof of each forward post on Bastion. The Anvil is a belt-fed support gun that gets more accurate the longer you hold the trigger, but slows you down: try it on the Shooting Range.",
     "0.66.1": "Soldiers who back away while crouched now step backwards properly instead of sliding.",
@@ -23,8 +24,7 @@
     "0.59.2": "Livefire tries to restore sound if your gun falls silent during sustained fire. Pause to check audio activity or choose Restart audio without leaving the match.",
     "0.59.1": "Livefire now retries frozen audio sooner on phones, handhelds and PCs. If sound cuts out, pause to see the last audio interruption the game detected.",
     "0.59.0": "Strafe and change direction faster. Aiming ends your sprint. Tap the trigger just before a reload or swap finishes to queue a semi-auto shot. Try the redesigned SMG and Carbine, slimmer armour and clearer shield impacts.",
-    "0.58.1": "Close grenades and rockets no longer make the sound cut out on a Steam Deck or a laptop: the game now keeps its loudest moments under what the speakers can take.",
-    "0.58.0": "Throw grenades farther and follow their bounces. Try updated Atrium, steadier reloads, controller feedback and directional hit reactions. Live medals and a respawn countdown join the HUD. Audio recovery after explosions has been improved."
+    "0.58.1": "Close grenades and rockets no longer make the sound cut out on a Steam Deck or a laptop: the game now keeps its loudest moments under what the speakers can take."
   },
   "entry": {
     "web": "index.html"

@@ -1,0 +1,46 @@
+{
+  "plan": "concept/maps/drillyard.json",
+  "sha256": "dda7acfc7ed86980d557bb73d203de0d1e8e5fed549fde5bc0ce4352c1a14331",
+  "size": 2048,
+  "samples": 256,
+  "light": {
+    "sun": [
+      0,
+      -1,
+      -0.4
+    ],
+    "sunColor": [
+      1.0,
+      0.98,
+      0.93
+    ],
+    "sunEnergy": 1.6,
+    "skyTop": [
+      0.82,
+      0.86,
+      0.86
+    ],
+    "skyMid": [
+      0.42,
+      0.44,
+      0.43
+    ],
+    "sky": 1.5,
+    "glow": 1.4,
+    "skyLow": [
+      0.2,
+      0.21,
+      0.2
+    ]
+  },
+  "surfaces": {
+    "white": "#eff0ec",
+    "grey": "#d8dad5",
+    "steel": "#989e9a",
+    "dark": "#4f5653",
+    "floor": "#a5aba6",
+    "trench": "#7b827d",
+    "outer": "#e3e5df",
+    "deck": "#c3c8c1"
+  }
+}

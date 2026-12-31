@@ -158,8 +158,10 @@ export class MapView {
       const box = CreateBox('trench', { width: t.x1 - t.x0, height: 1.6, depth: t.z1 - t.z0 }, scene)
       box.position.set((t.x0 + t.x1) / 2, t.y1 - 0.8, (t.z0 + t.z1) / 2)
       add(box, 'trench')
-      // trench walls, so the cut reads as a pit
-      for (const [x0, x1, z0, z1] of [[t.x0, t.x1, t.z0 - 0.02, t.z0], [t.x0, t.x1, t.z1, t.z1 + 0.02], [t.x0 - 0.02, t.x0, t.z0, t.z1], [t.x1, t.x1 + 0.02, t.z0, t.z1]]) {
+      // trench walls, so the cut reads as a pit; none where one trench opens into another
+      const others = trenches.filter((o) => o !== t)
+      const sides = [[t.x0, t.x1, t.z0 - 0.02, t.z0], [t.x0, t.x1, t.z1, t.z1 + 0.02], [t.x0 - 0.02, t.x0, t.z0, t.z1], [t.x1, t.x1 + 0.02, t.z0, t.z1]]
+      for (const { x0, x1, z0, z1 } of sides.flatMap(([x0, x1, z0, z1]) => subtract({ x0, x1, z0, z1 }, others))) {
         const wall = CreateBox('pit', { width: Math.max(0.02, x1 - x0), height: -t.y1, depth: Math.max(0.02, z1 - z0) }, scene)
         wall.position.set((x0 + x1) / 2, t.y1 / 2, (z0 + z1) / 2)
         add(wall, 'grey')

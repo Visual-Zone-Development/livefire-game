@@ -4,8 +4,8 @@ import { MAP_INFO, MAP_NAMES, DEFAULT_MAP, TEAM_SIZES, matchMap, mapsFor, mapPla
 import { MODES } from '../src/core/rules.js'
 import { loadMap } from './helpers.mjs'
 
-test('Bastion and Atrium are offered for a match, and Bastion is the default', () => {
-  assert.deepEqual(MAP_NAMES, { bastion: 'Bastion', atrium: 'Atrium' })
+test('Bastion, Atrium and Drillyard are offered for a match, and Bastion is the default', () => {
+  assert.deepEqual(MAP_NAMES, { bastion: 'Bastion', atrium: 'Atrium', drillyard: 'Drillyard' })
   assert.equal(DEFAULT_MAP, 'bastion')
 })
 
@@ -43,8 +43,8 @@ test('a map can play one game type or several', () => {
 })
 
 test('each game type lists its maps, the one laid out for it first, and none is left without a map', () => {
-  assert.deepEqual(mapsFor('elimination'), ['bastion', 'atrium'])
-  assert.deepEqual(mapsFor('tdm'), ['atrium'])
+  assert.deepEqual(mapsFor('elimination'), ['bastion', 'atrium', 'drillyard'])
+  assert.deepEqual(mapsFor('tdm'), ['atrium', 'drillyard'])
   for (const mode of Object.keys(MODES)) assert.ok(mapsFor(mode).length >= 1, `${mode} has a map`)
 })
 
@@ -60,16 +60,17 @@ test('a map marked for Team Deathmatch has spots to come back at beyond the two 
   for (const id of mapsFor('tdm')) assert.ok(loadMap(id).respawns.length >= 8, `${id} has respawn points in its plan`)
 })
 
-test("the Hammer's pads: one in Atrium's middle, one on the Range, none on Bastion (owner, 2026-12-08)", () => {
+test("the Hammer's pads: one in Atrium's middle, one in Drillyard's long hall, one on the Range, none on Bastion (owner, 2026-12-08)", () => {
   const hammers = (name) => loadMap(name).pads.filter((p) => p.weapon === 'hammer')
   assert.deepEqual(hammers('bastion'), [], 'no Hammer on Bastion')
   assert.deepEqual(hammers('atrium').map((p) => [p.x, p.z]), [[0, 0]])
   assert.equal(loadMap('atrium').pads.some((p) => p.weapon === 'scattergun'), false, 'the Hammer took the Scattergun\'s place')
+  assert.equal(hammers('drillyard').length, 1)
   assert.equal(hammers('range').length, 1, 'the Range has one of every gun')
 })
 
-test('the Ranger is on Bastion and the Anvil only on the Range, until the owner gives it a map (2026-12-26)', () => {
-  const on = (weapon) => ['bastion', 'atrium', 'relay', 'grid', 'circuit', 'range'].filter((name) => loadMap(name).pads.some((p) => p.weapon === weapon))
-  assert.deepEqual(on('ranger'), ['bastion', 'range'])
+test('the Ranger is on Bastion and Drillyard, and the Anvil only on the Range, until the owner gives it a map (2026-12-26)', () => {
+  const on = (weapon) => ['bastion', 'atrium', 'drillyard', 'relay', 'grid', 'circuit', 'range'].filter((name) => loadMap(name).pads.some((p) => p.weapon === weapon))
+  assert.deepEqual(on('ranger'), ['bastion', 'drillyard', 'range'])
   assert.deepEqual(on('anvil'), ['range'])
 })

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { plan } from './helpers.mjs'
 import { MAP_NAMES } from '../src/core/map-names.js'
-import { fitPlan, padLabels } from '../src/screens/plan-view.js'
+import { fitPlan, outlines, padLabels } from '../src/screens/plan-view.js'
 
 const BOXES = { 'a 1280 × 800 screen': { x: 600, y: 300, w: 616, h: 360 }, 'a wide screen': { x: 600, y: 300, w: 758, h: 360 } }
 const WIDTH = { carbine: 104, longshot: 116, scattergun: 132 } // px: about what the labels measure
@@ -41,3 +41,15 @@ for (const name of Object.keys(MAP_NAMES)) {
     })
   }
 }
+
+test('a slanted block is drawn as one outline, in place of the strips it collides as; a plan without any is drawn box by box', () => {
+  const p = plan('drillyard')
+  const polys = p.shapes.filter((s) => s.kind === 'poly')
+  const drawn = outlines(p)
+  assert.ok(polys.length > 0 && drawn.length < p.boxes.length)
+  assert.equal(drawn.filter((o) => o.pts.length !== 4).length, polys.filter((s) => s.pts.length !== 4).length)
+  const area = ({ pts }) => Math.abs(pts.reduce((a, [x, z], i) => a + x * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * z, 0)) / 2
+  const walls = (list) => list.filter((b) => b.kind === 'wall').reduce((sum, b) => sum + (b.pts ? area(b) : (b.x1 - b.x0) * (b.z1 - b.z0)), 0)
+  assert.ok(Math.abs(walls(drawn) / walls(p.boxes) - 1) < 0.03, 'the same walls either way')
+  assert.equal(outlines(plan('atrium')).length, plan('atrium').boxes.length)
+})

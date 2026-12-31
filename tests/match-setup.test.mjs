@@ -37,9 +37,9 @@ const offered = (setup, id) => setup.menu.items.find((i) => i.id === id).options
 
 test('the Map row offers only the maps marked for the mode, each with its players', () => {
   const setup = new MatchSetup({})
-  assert.deepEqual(offered(setup, 'map'), ['Bastion · 4–8 players', 'Atrium · 6–8 players'])
+  assert.deepEqual(offered(setup, 'map'), ['Bastion · 4–8 players', 'Atrium · 6–8 players', 'Drillyard · 6–8 players'])
   set(setup, 'mode', 'tdm')
-  assert.deepEqual(offered(setup, 'map'), ['Atrium · 6–8 players'])
+  assert.deepEqual(offered(setup, 'map'), ['Atrium · 6–8 players', 'Drillyard · 6–8 players'])
 })
 
 test('a map that plays both modes stays chosen when the mode changes', () => {

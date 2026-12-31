@@ -17,8 +17,8 @@ Concept sheets for [Livefire](../DESIGN.md), made to hand straight on to Meshy (
 | `weapons4/` | Concepts for new guns (2026-12-26). Built since: the Ranger (a marksman rifle; the owner picked look A) and the Anvil (support gun), now `guns/ranger.json` and `guns/anvil.json`. Not picked: the Ranger's looks B and C, the Thumper (bouncing-grenade launcher), Breaker (shield popper) and the Lance. `*_hero` and `*_side` are renders, `*_hands` is the model in the running game's first-person view. Drawn in code at no cost: `concepts.py` holds the parts, `shoot.py` renders them | Start the chosen gun's `concept/guns/<code>.json` from its parts, then the build-a-gun skill |
 | `equipment.png` | Frag, the Core, an ammo cache and a weapon pad | Meshy, one object at a time (crop first) |
 | `map-kit.png` | Modular blockout pieces | Model by hand in Blender: they're simple boxes |
-| `maps/bastion.svg`, `maps/circuit.svg`, `maps/atrium.svg`, `maps/grid.svg` | **Exact floor plans** with a 1 m grid, heights, spawns, goals, pads and the mirror axes | The source of truth for the blockout |
-| `maps/bastion.json`, `maps/circuit.json`, `maps/atrium.json`, `maps/grid.json` | The same plans as data: every box, ramp and point | `maps/blender_blockout.py` builds them in Blender |
+| `maps/bastion.svg`, `maps/circuit.svg`, `maps/atrium.svg`, `maps/drillyard.svg`, `maps/grid.svg` | **Exact floor plans** with a 1 m grid, heights, spawns, goals, pads and the mirror axes | The source of truth for the blockout |
+| `maps/bastion.json`, `maps/circuit.json`, `maps/atrium.json`, `maps/drillyard.json`, `maps/grid.json` | The same plans as data: every box, ramp and point | `maps/blender_blockout.py` builds them in Blender |
 | `map-bastion-overview.png`, `map-grid-overview.png` | Mood renders of each map | Mood only. These don't match the plans exactly |
 | `keyart.png` | A Red player sliding past the Core under fire | Mood, future cover art |
 | `fp-view.png` | First-person view holding the SMG | Arms and gun look, and the background for the HUD mockups |

@@ -40,6 +40,7 @@ const TEX = (n) => new URL(`../../assets/textures/${n}.webp`, import.meta.url).h
 const BAKED = {
   bastion: { glb: new URL('../../assets/maps/bastion.glb', import.meta.url).href, lightmap: new URL('../../assets/maps/bastion_lightmap.webp', import.meta.url).href },
   atrium: { glb: new URL('../../assets/maps/atrium.glb', import.meta.url).href, lightmap: new URL('../../assets/maps/atrium_lightmap.webp', import.meta.url).href },
+  drillyard: { glb: new URL('../../assets/maps/drillyard.glb', import.meta.url).href, lightmap: new URL('../../assets/maps/drillyard_lightmap.webp', import.meta.url).href },
   circuit: { glb: new URL('../../assets/maps/circuit.glb', import.meta.url).href, lightmap: new URL('../../assets/maps/circuit_lightmap.webp', import.meta.url).href },
   grid: { glb: new URL('../../assets/maps/grid.glb', import.meta.url).href, lightmap: new URL('../../assets/maps/grid_lightmap.webp', import.meta.url).href },
   relay: { glb: new URL('../../assets/maps/relay.glb', import.meta.url).href, lightmap: new URL('../../assets/maps/relay_lightmap.webp', import.meta.url).href },

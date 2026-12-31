@@ -102,6 +102,24 @@ export function landmarkBoxes(kind) {
       lines.push(box(s * 106.8, 0, 0.4, 0.35, 8, 64))
     })
     solids.push(box(0, -112, 120, 10, -12, 14), box(0, -124, 80, 10, -12, 24))
+  } else if (kind === 'cranes') {
+    // North: two tall cranes reaching toward each other over a long shed. Behind each base: a rank of
+    // three silos. South: a row of sheds with stepped roofs, tallest at the ends.
+    both((s) => {
+      solids.push(box(s * 46, 112, 7, 7, -12, 92), box(s * 36, 112, 56, 4, 74, 79), box(s * 60, 112, 9, 8, 64, 74),
+        box(s * 14, 112, 1.2, 1.2, 46, 74), box(s * 14, 112, 6, 5, 40, 46))
+      lines.push(box(s * 46, 108.3, 0.4, 0.35, 34, 88), box(s * 36, 109.8, 52, 0.4, 76.3, 76.7))
+      for (const [z, h] of [[-22, 40], [0, 52], [22, 40]]) {
+        solids.push(box(s * 112, z, 14, 15, -12, h), box(s * 112, z, 8, 9, h, h + 4))
+        lines.push(box(s * 104.8, z, 0.4, 12, h - 4.4, h - 4))
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = s * (20 + i * 36), h = 14 + i * 6
+        solids.push(box(x, -116, 30, 14, -12, h), box(x + s * 8, -116, 12, 14, h, h + 6))
+      }
+    })
+    solids.push(box(0, 124, 150, 10, -12, 26))
+    lines.push(box(0, 118.8, 150, 0.4, 22, 22.4))
   } else if (kind === 'gates') {
     // Square arches receding downrange (+x), and a plain block behind the firing line.
     for (const [x, h, half] of [[52, 26, 26], [84, 34, 32], [120, 44, 40]]) {

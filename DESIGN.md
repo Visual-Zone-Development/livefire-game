@@ -11,10 +11,10 @@
 - **Main menu:** Play online, Play vs bots (opens Match setup: Start, Mode, Map, Teams, Bots, then the mode's own rules), Shooting range, How to play, Settings.
 - **How to play:** a controls card for the device in use, from the title and pause menus ([HUD.md](HUD.md)). It never opens by itself.
 - **Match settings:** whoever sets the match up chooses them ([Match settings](#match-settings)): you in Play vs bots, the host in an online room.
-- **Maps:** Bastion (Breakout) and Atrium (Breakout and Team Deathmatch). Each map is marked with the game types it plays and the players it suits ([Maps](#maps)), and Match setup offers it only for those. Three maps are hidden, not deleted: Relay and Grid (owner's call, 2026-12-05) and Circuit (owner, 2026-12-24: "remove the map circuits for now"). Their plans, looks and bakes stay, and adding one back to `MAP_INFO` (`src/core/map-names.js`) returns it.
+- **Maps:** Bastion (Breakout), Atrium and Drillyard (both Breakout and Team Deathmatch). Each map is marked with the game types it plays and the players it suits ([Maps](#maps)), and Match setup offers it only for those. Three maps are hidden, not deleted: Relay and Grid (owner's call, 2026-12-05) and Circuit (owner, 2026-12-24: "remove the map circuits for now"). Their plans, looks and bakes stay, and adding one back to `MAP_INFO` (`src/core/map-names.js`) returns it.
 - **Movement:** walk, sprint, crouch, slide, jump, clamber.
 - **Survivability:** shields and health as below, with sprint holding the recharge.
-- **Weapons:** the SMG, Sidearm, Carbine, Scattergun and Longshot, the Ranger marksman's rifle on Bastion, the Hammer rocket launcher on Atrium, and the Anvil support gun on the Range only for now; the Range has one of each (pickups on pads, all out from the start of each round), plus frag grenades. A soldier who dies drops the gun in their hand and their unused grenades.
+- **Weapons:** the SMG, Sidearm, Carbine, Scattergun and Longshot, the Ranger marksman's rifle on Bastion and Drillyard, the Hammer rocket launcher on Atrium and Drillyard, and the Anvil support gun on the Range only for now; the Range has one of each (pickups on pads, all out from the start of each round), plus frag grenades. A soldier who dies drops the gun in their hand and their unused grenades.
 - **Rounds:** Breakout's full flow, with elimination and time-up wins, first to 5, results and rematch; Team Deathmatch's one long round with respawns.
 - **HUD:** the visor HUD, with a reticle per weapon, hit markers by kind (shield, health, shield break, kill), and no damage numbers.
 - **First person:** your forearms and gloves on the gun, with procedural recoil, bob, sway, sprint, slide, landing, swap, reload and grenade motion.
@@ -153,8 +153,8 @@ Chosen in Match setup (Play vs bots) or by the host in the online room ("Match s
 
 | Setting | Breakout | Team Deathmatch |
 |---|---|---|
-| Map | **Bastion**, Atrium | **Atrium** |
-| Teams | 2 v 2, 3 v 3, **4 v 4**, as far as the map's players allow (Atrium: 3 v 3 or 4 v 4) | the same |
+| Map | **Bastion**, Atrium, Drillyard | **Atrium**, Drillyard |
+| Teams | 2 v 2, 3 v 3, **4 v 4**, as far as the map's players allow (Atrium and Drillyard: 3 v 3 or 4 v 4) | the same |
 | Bots | Easy, **Normal**, Hard | the same |
 | To win | Rounds: 3, **5**, 7 | Kills: 15, 25, **40**, 50, 60 |
 | Clock | Round time: 1:30, **2:00**, 3:00 | Time limit: 5:00, **8:00**, 10:00, 15:00 |
@@ -195,7 +195,7 @@ Everyone starts with the **SMG** and **Sidearm** and **2 frags**. The pickups si
 | **SMG** | Start, close range, shield stripper | auto, 15 per second | 5, 1.5× to shields (falls to 60% beyond 15 m) | 48 / 144 | none | loadout, and a pad on the Range |
 | **Sidearm** | Start, precision at range: a Halo 5-style hand cannon | semi-auto, 0.16 s between shots; a press up to 0.12 s early is kept and fires when ready | 12, headshot kills unshielded | 16 / 48 | 2× | loadout, and a pad on the Range |
 | **Carbine** | Pickup, best mid-range | 3-round burst, 0.30 s between bursts | 8 per bullet, headshot kills unshielded | 36 / 72 | 2× | Relay: the north gallery · Bastion: each tunnel roof · Grid: corner towers |
-| **Ranger** | Pickup, marksman's rifle: the long lane | semi-auto, 0.33 s between shots, 2.0 s reload | 24, headshot kills unshielded | 12 / 24 | 3× | Bastion: each forward post's roof, looking at each other down the middle |
+| **Ranger** | Pickup, marksman's rifle: the long lane | semi-auto, 0.33 s between shots, 2.0 s reload | 24, headshot kills unshielded | 12 / 24 | 3× | Drillyard: the control room and the alley under it · Bastion: each forward post's roof, looking at each other down the middle |
 | **Anvil** | Pickup, support gun: hold a lane | auto, 10 per second, 3.5 s reload. It opens wide (0.045 rad) and tightens to 0.012 over 1 s of fire, then loosens in 0.5 s off the trigger. You walk at 60% while firing | 9 (falls to 60% from 30 to 45 m), no headshot bonus | 60 / 60 | none | the Range only, until the owner picks its map |
 | **Scattergun** | Pickup, close quarters | pump, 0.7 s | 10 pellets × 15, full to 4 m, 15% by 9 m, none past 20 m (owner's call, 2026-11-20: it one-shot from too far) | 6 / 6 | none | Relay: the south trench · Bastion: one, in the underpass under the Core · Grid: the north and south arms of the sunken cross · Atrium: none (the Hammer took its place, owner, 2026-12-08) |
 | **Longshot** | Power pickup, sniper | bolt, 0.8 s | 80, any headshot kills | 4 / 4 | 5× / 10× | Relay: the centre doorway between mid and north · Bastion: each tower's alcove · Grid: none. On its pad from the start of the round, like the others (owner's call, 2026-12-06; it used to wait 30 s) |
@@ -222,7 +222,7 @@ The owner asked for more power weapons, each with its own model and AAA-quality 
 | **Hammer** (rocket launcher) | Power pickup, area control | A slow rocket at about 30 m/s, so it can be dodged at range. 1.0 s between shots, 2.5 s reload | 160 at the centre. A direct hit, or a blast within about 3 m, kills from full (shield 70 + health 45), and it breaks a full shield out to about 4.5 m. The blast falls to nothing by 6 m, like a frag. (owner, 2026-12-08: "the rocket launcher needs to be more powerful"; it was 128 over 5 m, a kill only within about 1.5 m). It hurts its owner at half (owner, 2026-12-09), and its blast throws people, its owner too, so it can rocket-jump | 2 / 2 | 2× | A smoke trail and a flyby whoosh. Its pad hums, as the Longshot's does. Atrium: one, in the very middle, at the bottom of the rotunda · the Range: one at each end of the row of pickups |
 | **Lance** (charge rail) | Power pickup, a one-shot kill you can see coming | Hold fire to charge for about 0.9 s. It fires itself when full; let go early and it cancels with nothing spent. It then vents for 1.5 s before the next charge | A hitscan beam that kills whoever it hits, shield or not | 5 / 0 | 2× | Enemies within 40 m see the gun glow and hear it whine while it charges. The beam hangs in the air for 0.6 s, pointing back at the shooter |
 
-- **Pads:** the **Hammer on Atrium**, in the very middle of the rotunda **in place of the Scattergun** (owner, 2026-12-08: "on atrium replace the scattergun with hammer"), and on the Range to try it. **No Hammer on Bastion** (owner, same day: "on bastion, dont put the hammer"). The **Lance** was planned for Circuit, which is hidden, so it needs a new spot before it is built. Each map keeps its Longshot. A new spot is set by the owner before a plan changes. The **Ranger** is Bastion's (owner, 2026-12-26: "Build the Ranger with the service rifle look on Bastion, and also the anvil"); the **Anvil** was named no map, so it waits on the Range for one. A new gun comes back like the Longshot: on its pad from the start of each round in Breakout, and 90 s after it's taken in Team Deathmatch, with an announcement.
+- **Pads:** the **Hammer in the middle of Drillyard's long hall** (0.68.0), **on Atrium**, in the very middle of the rotunda **in place of the Scattergun** (owner, 2026-12-08: "on atrium replace the scattergun with hammer"), and on the Range to try it. **No Hammer on Bastion** (owner, same day: "on bastion, dont put the hammer"). The **Lance** was planned for Circuit, which is hidden, so it needs a new spot before it is built. Each map keeps its Longshot. A new spot is set by the owner before a plan changes. The **Ranger** is Bastion's (owner, 2026-12-26: "Build the Ranger with the service rifle look on Bastion, and also the anvil"); the **Anvil** was named no map, so it waits on the Range for one. A new gun comes back like the Longshot: on its pad from the start of each round in Breakout, and 90 s after it's taken in Team Deathmatch, with an announcement.
 - **Bots:**
   - With the Hammer, a bot aims at the target's feet, leads a moving target, and won't fire inside its own blast.
   - With the Lance, a bot charges only while it has a target in sight.
@@ -239,8 +239,9 @@ The owner asked for more power weapons, each with its own model and AAA-quality 
 |---|---|---|---|
 | Bastion | Breakout | 4–8 | 2 v 2, 3 v 3, 4 v 4 |
 | Atrium | Breakout, Team Deathmatch | 6–8 | 3 v 3, 4 v 4 |
+| Drillyard | Breakout, Team Deathmatch | 6–8 | 3 v 3, 4 v 4 |
 
-A map marked for Team Deathmatch must have `respawn` points in its plan (a test checks). Bastion is Breakout only because its two bases can be camped with respawns. **Hiding Circuit leaves Team Deathmatch on Atrium alone, at 3 v 3 and 4 v 4:** nothing is marked for a 2 v 2 of it, and a saved setup or an online room that still says Circuit moves to a map and size that fit.
+A map marked for Team Deathmatch must have `respawn` points in its plan (a test checks). Bastion is Breakout only because its two bases can be camped with respawns. **With Circuit hidden, Team Deathmatch is on Atrium and Drillyard, at 3 v 3 and 4 v 4:** nothing is marked for a 2 v 2 of it, and a saved setup or an online room that still says Circuit moves to a map and size that fit.
 
 Every map is **mirrored across the centre line** (Red at −x, Blue at +x), so every spawn, pad, sightline and cover block has a twin. They're blockouts: blocks, ramps and team trim, built from one kit, and each has its own look (its light, sky and far skyline are in [STYLE.md](STYLE.md)). The exact floor plans, with a 1 m grid, heights and every point of interest, are in `concept/maps/*.svg`. Those plans are the source for the Blender blockout, and the AI overview images are only for mood.
 
@@ -262,6 +263,29 @@ Added in 0.34.0 (owner, 2026-12-06: "I want the map to take inspiration from San
 - **The flanks are broken up** (same request: "the sides of the map are too wide open"): the walkways' landings and ramps stand in both flanks, a tall wall crosses each flank between the keep and the middle, and head-high blocks and a pier fill the lines left: no line at eye height runs from one end of a flank to the other (tested).
 - **A room on each flank** (owner, 2026-12-08: "the right side of the middle to be an upper level, that is like a room, there shouldn't be space between the existing ramp and the platform on the far right, and the left side should be a mirror of that"; it replaced the north arcade and the south ledge): a floor at the deck's height, 26 m long, along the outer wall, under a roof on pillars, with windows (a railing below, a header above) looking toward the middle. It is built hard against the walkway: the walkway's ramp climbs along the room's wall and both open into it at the top, through a door onto the landing. A ramp in at each end from the bases' sides. The two rooms are the same, north and south; the **Longshot** is in the middle of the south one. A test checks both rooms, the ramp meeting each room's wall with no gap, that each is reached by the walkway and by its end ramps, and that nothing sits on any ramp.
 - **Spawn spots (Team Deathmatch):** sixteen, in six places: each keep's roof terrace (the starting points), and a walled bay in each corner, open toward the base. The starting points are on open roofs (owner's layout, 2026-12-08), so they can be seen from the middle, though never from the other keep; the spawn rating moves you to a bay while they are watched. For the eight bay spots, no place on the map sees more than 4 and most of it sees none; with four enemies anywhere, a spot none can see or stands near exists over 99% of the time.
+
+### Drillyard (108 × 84 m)
+**Look: First call.** A pale training yard in early light, tall cranes on the northern skyline ([STYLE.md](STYLE.md#environment-style-drillyard-first-call)).
+
+Added in 0.68.0 (owner, 2026-12-30: "I want to make a map like the pitt. It should follow the same layout of the bases and the middle sections, matching the elevations as best as possible"; approved from a draft page). **It follows the layout of Halo 3's The Pit on purpose**, section for section, unlike Atrium, which only borrows ideas from its inspiration. The name, look, guns and every piece of art are Livefire's own. For Breakout and Team Deathmatch, 3 v 3 or 4 v 4. Mirrored east to west; north and south are different.
+- **Where the numbers come from:** the plan was traced from a floor plan of The Pit and made about a fifth to a quarter longer each way, for sprint. **No heights are published for it, so they are read from pictures** and rounded to what a Livefire soldier can climb. Change one in `drillyard()` in `concept/maps/build_plans.py` (the constants at its top), then re-bake.
+- **Size:** 113 m of running from start to start, 12.4 s at a sprint (Atrium: 9.4 s). The outer walls are 9 m, not 6, because the bases stand on ground 3.6 m up.
+- **Clear sections** (owner, 2026-12-30: "Make these maps bigger, with clear separation between sections"): from a spot anywhere on the map you see 13% of it on average, and 27% from the most open one (Atrium 22% on average).
+
+| Section | Height | What it is |
+|---|---|---|
+| Alley | −2 m | Sunk below the runway wall, under the control room: a ramp at each end and one out under the bridge. A Ranger |
+| Runway and yard | 0 | The runway is the long open line past the alley's ends to the other side, 86 m, left open as in the draft. The yard lies between tower and centre platform. A Longshot in each tower's ground room |
+| South yard | 1.2 m | A step up from the yard |
+| Basin | 2.4 m | Between the south yard and the long hall |
+| Control room | 3 m | A ring of corridor round a small room with the other Ranger; a ramp up from each yard and a bridge to the centre platform |
+| Base, centre platform, long hall | 3.6 m | The base room (four starting points) opens on the base deck with its Carbine; a corridor runs round the back, past the Scattergun, into the long hall that joins the two bases. The **Hammer** is in the middle of the long hall |
+| Cross hall | 4.6 m | Through the centre block, side to side, with a Carbine in the middle |
+| Tower | 5 m | The highest ground: over the yard, up a ramp from the base deck or a stair by the outer wall |
+
+- **Team Deathmatch:** 22 places to come back: the starting points and seven more on each side, none in view from the far end of the runway.
+- **Bots** have three routes: over the tower and through the control room, across the yard onto the centre platform, and through the long hall. In bot matches the first hit comes about 10 s into a round and Breakout rounds last about 30 s.
+- **Slanted walls** are half-metre strips to collide with, drawn as true slants (the plan's `poly` shapes), within 0.3 m of each other (tested).
 
 ### Circuit (48 × 40 m), hidden for now
 **Look: First light.** A pale arena at dawn, a gantry on the northern skyline.
@@ -338,6 +362,7 @@ A courtyard of cover blocks around a **sunken cross** (1.5 m deep) with the Core
 |---|---|---|
 | Halo 5: Breakout | Rounds, one life each, equal starts, a neutral flag as the tiebreak, small symmetric arenas, a clean "simulation" setting, teammates' shields on the HUD | Its names, maps, armour, weapons, sounds and announcer lines. Everything here is original. Breakout's shields didn't recharge; ours do |
 | Halo (series) | Shields plus health, long time to kill, melee, frags, zoom flinch, pickup weapons on pads | No vehicles, dual-wielding, equipment or Spartan abilities (thrust was tried and removed, owner's call) |
+| Halo 3: The Pit | Drillyard's layout: its bases, middle sections and heights, at the owner's request ([Drillyard](#drillyard-108--84-m)) | Its name, look, art and exact measurements |
 | Halo Infinite / Apex | Sprint, slide and clamber feel, slide camera tilt | No abilities, no loadout picks |
 | Counter-Strike / Valorant | Round tension, footsteps as information, spectating your team after death | No economy or buy phase: fair starts every round |
 
@@ -385,7 +410,7 @@ Sample-based, spatial and adaptive. The full spec, with an event table, is in [S
 
 ## Scope
 **Phase 1 (the first release, 0.45.0; owner, 2026-12-09: "it doesn't need to be perfect")**
-- **Modes and maps:** Breakout on Bastion and Atrium, Team Deathmatch on Atrium, in 2v2, 3v3 and 4v4 (as each map's players allow), with bots filling empty slots; and the Shooting Range.
+- **Modes and maps:** Breakout on Bastion, Atrium and Drillyard, Team Deathmatch on Atrium and Drillyard, in 2v2, 3v3 and 4v4 (as each map's players allow), with bots filling empty slots; and the Shooting Range.
 - **Movement:** walk, sprint, jump, crouch, slide, clamber.
 - **Weapons:** SMG, Sidearm, Carbine, Scattergun, Longshot, the Hammer, frags, melee; drops on death; pings.
 - **Online and offline:** online through the kit's `net.js` (host runs the match and picks its setup, clients move themselves and report hits), and solo vs bots offline.
@@ -441,6 +466,10 @@ The owner wants Team Slayer, a bomb mode, more guns and more maps later (2026-12
 - **Tiebreak objective:** with the Core removed, time-up goes to players alive, then total shield and health. Whether a Core mode comes back is open.
 
 ## Changelog
+- 0.68.0 (owner, 2026-12-31: "yes, build Drillyard into the game"):
+  - **Drillyard**, a new map for Breakout and Team Deathmatch, 3 v 3 or 4 v 4, laid out after The Pit ([Drillyard](#drillyard-108--84-m)). The biggest map so far, at 108 × 84 m.
+  - **Slanted walls:** a plan can hold `poly` shapes, blocks on any outline. Collision is in half-metre strips; the bake draws them true. Trenches can now join without a wall between them.
+  - The tests that list which maps are offered, and where the Hammer and Ranger are, now include Drillyard.
 - 0.67.1 (owner, 2026-12-27: "Remove the preset picker, it's confusing"):
   - **No more match presets:** the Quick Breakout, TDM Warm-up and Custom tabs from 0.65.0 are gone from Match setup and the online room's Match settings, with X's "Next preset". Both pages are laid out as before them. Anyone who had left it on a preset gets their own setup back. The room still shows everyone the clock and the respawn wait.
 - 0.67.0 (owner, 2026-12-26: "Build the Ranger with the service rifle look on Bastion, and also the anvil"; the looks were picked from a page of concepts):

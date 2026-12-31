@@ -5,7 +5,7 @@ import { skyColour, landmarkBoxes, hexRgb } from '../src/render/skyline.js'
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
 const THEMES = json('concept/maps/themes.json')
-const MATCH_MAPS = ['relay', 'bastion', 'grid', 'circuit', 'atrium']
+const MATCH_MAPS = ['relay', 'bastion', 'grid', 'circuit', 'atrium', 'drillyard']
 const ALL_MAPS = [...MATCH_MAPS, 'range']
 const luma = (hex) => { const [r, g, b] = hexRgb(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
 const chroma = (hex) => Math.max(...hexRgb(hex)) - Math.min(...hexRgb(hex))
@@ -87,7 +87,7 @@ test("both teams fight in the same light: a match map's sun has no lean toward e
   assert.equal(THEMES.grid.bake.sun[2], 0)
   assert.ok(mirrored(landmarkBoxes(THEMES.grid.backdrop.kind).solids, 'z'))
   // Every other map's north doesn't look like its south: the skyline tells you which way you face
-  for (const name of ['relay', 'bastion', 'circuit', 'atrium']) assert.ok(!mirrored(landmarkBoxes(THEMES[name].backdrop.kind).solids, 'z'), `${name}: north and south differ`)
+  for (const name of ['relay', 'bastion', 'circuit', 'atrium', 'drillyard']) assert.ok(!mirrored(landmarkBoxes(THEMES[name].backdrop.kind).solids, 'z'), `${name}: north and south differ`)
 })
 
 test('the skyline stands well outside the arena and rises above its 6 m walls', () => {

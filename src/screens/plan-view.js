@@ -6,6 +6,7 @@
 //   padLabels(plan.points, view, box, (weapon) => w, h) → [{ weapon, x, y, lx, ly, w, h }]
 //     x, y: the pad on screen; lx, ly, w, h: its label's box, inside the box and clear of the
 //     other labels, the pads and the start points wherever there is room
+//   outlines(plan) → [{ kind, pts }]     the plan's blocks as outlines to fill, slanted ones true
 
 const MARGIN = { x: 12, y: 10 } // px kept clear inside the box
 const GAP = 10 // px from a pad to its label
@@ -50,4 +51,29 @@ export function padLabels(points, view, box, widthOf, h) {
 
 function clampInto(r, box) {
   return { ...r, lx: Math.min(Math.max(r.lx, box.x), box.x + box.w - r.w), ly: Math.min(Math.max(r.ly, box.y), box.y + box.h - r.h) }
+}
+
+const inOutline = (pts, x, z) => pts.reduce((hit, [xa, za], i) => {
+  const [xb, zb] = pts[(i + 1) % pts.length]
+  return za <= z !== zb <= z && x < xa + ((z - za) / (zb - za)) * (xb - xa) ? !hit : hit
+}, false)
+
+/**
+ * A plan's blocks as outlines to draw: { kind, pts: [[x, z]…] }. A slanted block (a `poly` shape) is one
+ * outline, in place of the half-metre strips it is made of for collision.
+ */
+export function outlines(plan) {
+  if (!drawn.has(plan)) drawn.set(plan, outline(plan)) // drawn every frame, worked out once
+  return drawn.get(plan)
+}
+
+const drawn = new WeakMap()
+
+function outline({ boxes, shapes = [] }) {
+  const polys = shapes.filter((s) => s.kind === 'poly')
+  const strip = (b) => polys.some((s) => s.surface === b.kind && s.y0 === b.y0 && s.y1 === b.y1 && inOutline(s.pts, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2))
+  return [
+    ...boxes.filter((b) => !strip(b)).map((b) => ({ kind: b.kind, pts: [[b.x0, b.z0], [b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1]] })),
+    ...polys.map((s) => ({ kind: s.surface, pts: s.pts }))
+  ]
 }

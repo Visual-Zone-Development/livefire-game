@@ -42,7 +42,7 @@ export const KINDS = [
   { id: 'dummy', label: 'Dummy', marker: true, symbol: 'square', colour: '#9aa3b0', r: 0.5 },
   { id: 'dummy-move', label: 'Moving dummy', marker: true, symbol: 'square', colour: '#f28c28', r: 0.5 },
   { id: 'pad', label: 'Weapon pad', marker: true, symbol: 'diamond', colour: '#ffd166', r: 0.6, labelled: true, showLabel: true },
-  { id: 'respawn', label: 'Come-back spot', marker: true, colour: '#c8d0dc', r: 0.5 }, // Team Deathmatch respawn points (Circuit, Atrium)
+  { id: 'respawn', label: 'Come-back spot', marker: true, colour: '#c8d0dc', r: 0.5 }, // Team Deathmatch respawn points (Circuit, Atrium, Drillyard)
 ]
 const TEAMED = new Set(['spawn', 'goal'])
 // offered in the palette only on a map that already has one

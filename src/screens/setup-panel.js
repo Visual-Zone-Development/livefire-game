@@ -4,7 +4,7 @@
 // Map row, like every other setting. All of it is read from the plan and the tuning, so a new map
 // or gun shows up here without a change.
 import { MAPS, MAP_NAMES, mapTag } from '../core/maps.js'
-import { fitPlan, padLabels } from './plan-view.js'
+import { fitPlan, outlines, padLabels } from './plan-view.js'
 import { LOADOUT, TUNING, WEAPONS } from '../core/tuning.js'
 import { TEAM_TEXT } from '../core/teams.js'
 import { HUD, diamond, font } from '../hud/canvas.js'
@@ -29,19 +29,24 @@ function drawPlan(ctx, plan, view) {
     const [px, py] = at(b.x0, b.z1)
     ctx.fillRect(px, py, (b.x1 - b.x0) * s, (b.z1 - b.z0) * s)
   }
+  const fill = ({ pts }) => {
+    ctx.beginPath()
+    for (const [x, z] of pts) ctx.lineTo(...at(x, z))
+    ctx.fill()
+  }
   const tint = (b, base) => (b.kind.endsWith('-red') ? TEAM_TEXT.red : b.kind.endsWith('-blue') ? TEAM_TEXT.blue : base)
-  const boxes = plan.boxes.filter((b) => !SKIP.includes(b.kind))
+  const boxes = outlines(plan).filter((b) => !SKIP.includes(b.kind))
   ctx.fillStyle = PLAN.floor
-  for (const b of boxes) if (b.kind === 'floor') rect(b)
+  for (const b of boxes) if (b.kind === 'floor') fill(b)
   ctx.fillStyle = PLAN.deck
-  for (const b of boxes) if (DECKS.includes(b.kind)) rect(b)
+  for (const b of boxes) if (DECKS.includes(b.kind)) fill(b)
   ctx.fillStyle = PLAN.ramp
   for (const r of plan.ramps) rect(r)
   for (const b of boxes) {
     if (b.kind === 'floor' || DECKS.includes(b.kind)) continue
     const solid = b.kind.startsWith('wall') || b.kind.startsWith('outer') || b.kind === 'pillar'
     ctx.fillStyle = tint(b, solid ? PLAN.wall : PLAN.cover)
-    rect(b)
+    fill(b)
   }
   for (const p of plan.points) {
     if (p.kind !== 'spawn') continue
